@@ -499,6 +499,9 @@
           <p class="adm-page-sub">Theo sát khách hàng từ lúc nhắn tin đến khi chốt đơn, đo lường chi phí Meta Ads thực tế.</p>
         </div>
         <div class="head-btn-group">
+          <button v-if="currentTab === 'CARE'" class="ios-action-pill secondary" @click="exportFacebookCustomersCsv" title="Xuất danh sách khách hàng Facebook ra file Excel (CSV)">
+            📥 Xuất Excel (CSV)
+          </button>
           <button v-if="currentTab === 'CARE'" class="ios-action-pill" @click="showCreate = !showCreate">
             ＋ Thêm Khách Mới
           </button>
@@ -1664,6 +1667,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute } from 'vue-router'
 import { useAdminStore } from '../../stores/adminStore'
 import { apiRequest } from '../../utils/api'
+import { exportRowsToCsv } from '../../utils/csvExport'
 import { VIETNAM_PROVINCES } from '../../../server/vietnamProvinces.js'
 const adminStore = useAdminStore()
 const channelFilter = ref('ALL') // 'ALL' | 'MESSENGER' | 'COMMENT'
@@ -2304,6 +2308,25 @@ function applyCustomDateRange() {
 function switchTab(tab) { currentTab.value = tab; if (tab === 'ANALYTICS') loadAnalytics() }
 function filterByCampaign(adId) { currentTab.value = 'CARE'; adFilter.value = adId }
 function selectNewArrival(customer) { select(customer); newArrivals.value = newArrivals.value.filter(item => item.id !== customer.id) }
+function exportFacebookCustomersCsv() {
+  const rows = customers.value || []
+  exportRowsToCsv(
+    `danh-sach-khach-facebook-${new Date().toISOString().slice(0, 10)}.csv`,
+    [
+      { label: 'Mã Khách', value: r => r.id },
+      { label: 'Tên Khách Hàng', value: r => r.customerName || 'Khách Facebook' },
+      { label: 'Số Điện Thoại', value: r => r.phone || '' },
+      { label: 'Tỉnh / Thành Phố', value: r => r.province || '' },
+      { label: 'Địa Chỉ Chi Tiết', value: r => r.address || '' },
+      { label: 'Nhu Cầu Thiết Bị', value: r => r.interest || '' },
+      { label: 'Trạng Thái', value: r => r.status || '' },
+      { label: 'Nguồn Khách', value: r => r.source || 'FACEBOOK' },
+      { label: 'Ngày Tạo', value: r => r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') : '' },
+      { label: 'Ghi Chú', value: r => r.notes || '' }
+    ],
+    rows
+  )
+}
 async function createCustomer() { busy.value = true; error.value = ''; orderSyncNotice.value = ''; try { const r = await apiRequest('/admin/facebook-care', { method: 'POST', body: JSON.stringify(draft) }); customers.value.unshift(r.data); select(r.data); if (r.syncedOrders) orderSyncNotice.value = `Đã đồng bộ thông tin sang ${r.syncedOrders} đơn chưa giao.`; Object.assign(draft, blank()); showCreate.value = false } catch (e) { error.value = e.message } finally { busy.value = false } }
 async function save() { if (!selected.value) return; try { const r = await apiRequest(`/admin/facebook-care/${selected.value.id}`, { method: 'PATCH', body: JSON.stringify(edit) }); Object.assign(selected.value, r.data); orderSyncNotice.value = r.syncedOrders ? `Đã đồng bộ thông tin sang ${r.syncedOrders} đơn chưa giao.` : '' } catch (e) { error.value = e.message } }
 async function setStatusQuick(key) {

@@ -3,7 +3,12 @@
  */
 export function exportRowsToCsv(filename, headers, rows) {
   const escapeCell = (value) => {
-    const raw = value === null || value === undefined ? '' : String(value)
+    if (value === null || value === undefined) return ''
+    const raw = String(value).trim()
+    // Giữ nguyên số 0 đầu cho Số Điện Thoại khi mở trên Microsoft Excel
+    if (/^0\d{8,11}$/.test(raw)) {
+      return `="${raw}"`
+    }
     if (/[",\r\n]/.test(raw)) {
       return `"${raw.replace(/"/g, '""')}"`
     }
@@ -11,8 +16,20 @@ export function exportRowsToCsv(filename, headers, rows) {
   }
 
   const headerLine = headers.map((h) => escapeCell(h.label)).join(',')
-  const bodyLines = rows.map((row) =>
-    headers.map((h) => escapeCell(typeof h.get === 'function' ? h.get(row) : row[h.key])).join(',')
+  const bodyLines = (rows || []).map((row) =>
+    headers.map((h) => {
+      let cellVal = ''
+      if (typeof h.value === 'function') {
+        cellVal = h.value(row)
+      } else if (typeof h.get === 'function') {
+        cellVal = h.get(row)
+      } else if (h.key && row[h.key] !== undefined) {
+        cellVal = row[h.key]
+      } else if (h.value !== undefined) {
+        cellVal = h.value
+      }
+      return escapeCell(cellVal)
+    }).join(',')
   )
 
   const csvContent = '\uFEFF' + [headerLine, ...bodyLines].join('\r\n')
