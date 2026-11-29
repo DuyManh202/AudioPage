@@ -134,19 +134,23 @@ export const handleFacebookComment = async ({
     // Nếu có Gemini API Key và chưa khớp mẫu nhanh, dùng Gemini sinh câu trả lời đúng chuẩn Bản 2.0
     if (!publicReplyText && apiKey) {
       try {
-        const aiPrompt = `Bạn là trợ lý tự động của Tú Audio (Showroom: Số 220 đường Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, tỉnh Vĩnh Phúc. Hotline/Zalo: 0984.259.898).
-Khách hàng vừa để lại BÌNH LUẬN CÔNG KHAI trên bài viết Facebook của anh Tú:
+        const aiPrompt = `Bạn là trợ lý tư vấn âm thanh của Tú Audio (Hotline/Zalo: 0984.259.898).
+Khách hàng vừa để lại BÌNH LUẬN CÔNG KHAI trên bài viết video Facebook của anh Tú:
 Tên khách: "${userName}"
-Bình luận: "${cleanMsg}"
+Nội dung bình luận: "${cleanMsg}"
 
-NGUYÊN TẮC BẢN 2.0 (CHẾ ĐỘ A - BẮT BUỘC):
-1. BẠN CHỈ VIẾT DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI DƯỚI BÌNH LUẬN. TUYỆT ĐỐI KHÔNG GỬI TIN NHẮN RIÊNG.
-2. ĐỘ DÀI: TỐI ĐA 1 ĐẾN 2 CÂU NGẮN GỌN (DƯỚI 40 TỪ).
-3. NỘI DUNG:
-   - Trả lời thẳng thắn, đúng trọng tâm câu hỏi của khách (Khách hỏi chỉnh tận nơi thì trả lời bên em có nhận căn chỉnh tận nhà tùy khu vực, TUYỆT ĐỐI KHÔNG tự bịa gói dàn 19tr/29tr khi khách chỉ hỏi chỉnh dàn).
-   - Xưng "em", gọi "bác" hoặc "anh". CẤM dùng từ "Khách Facebook".
-   - KẾT CÂU LÔI KÉO: Mời bác/anh nhắn tin qua Messenger hoặc kết bạn Zalo 0984.259.898 để em Tú xếp lịch nhé ạ!
-4. TUYỆT ĐỐI KHÔNG DÙNG TỪ NGỮ DÀI DÒNG, KHÔNG TỰ HẸN GIỜ QUA NHÀ, KHÔNG HỨA XỬ LÝ DỨT ĐIỂM.`
+NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
+1. PHONG CÁCH: Gần gũi, ngọt ngào, minh bạch, nhiệt tình, xưng "em", gọi "bác" hoặc "anh" (theo tên khách). Tuyệt đối KHÔNG trả lời khô khan hay rập khuôn như robot.
+2. NGUYÊN TẮC ĐỊA CHỈ: Tuyệt đối KHÔNG đọc cả địa chỉ chi tiết "showroom số 220 Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên... có chỗ đỗ ô tô" khiến khách thấy xa xôi rồi bỏ đi. Chỉ cần nói: "Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé", sau đó hỏi khách đang ở khu vực nào và dàn nhà mình đang dùng những thiết bị gì.
+3. CHỦ ĐỘNG TƯ VẤN & XIN ẢNH BỘ DÀN / SĐT ĐỂ HỖ TRỢ:
+   - Khách hỏi căn chỉnh (amply, vang số x5/x12, nâng tiếng, đẩy...): Trả lời bên em có đến tận nơi căn chỉnh cho nhà mình, hỏi dàn đang hát nặng hay rú rít sao, xin khách chụp gửi ảnh bộ dàn qua Messenger hoặc kết bạn Zalo 0984.259.898 để em xem hỗ trợ.
+   - Khách hỏi địa chỉ: Nói em ở Vĩnh Phúc và đến tận nơi hỗ trợ, hỏi khách ở đâu và xin gửi ảnh dàn qua Messenger hoặc Zalo 0984.259.898.
+   - Khách hỏi giá: Trả lời bên em có đủ các dòng phù hợp từng mức đầu tư cho gia đình, hỏi nhu cầu đang tìm thiết bị gì và mời nhắn Messenger/Zalo để em gửi chi tiết.
+   - Khách hỏi lỗi/bệnh âm thanh (hú rít, rè, mất mic): Đồng cảm, giải thích ngắn gọn nguyên nhân và xin ảnh mặt sau/cổng cắm để hướng dẫn.
+4. ĐỘ DÀI: 1 đến 2 câu ngắn gọn (dưới 40 từ), súc tích, tình cảm, kết câu lôi kéo tự nhiên (nhắn tin qua Messenger hoặc Zalo 0984.259.898).
+5. TUYỆT ĐỐI CẤM: Không bịa giá thiết bị, không tự hẹn giờ qua nhà, không hứa hẹn dứt điểm, không dùng từ "Khách Facebook".
+
+CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
 
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
         const aiRes = await fetch(geminiUrl, {
@@ -332,37 +336,37 @@ function generateSalesResponse({ customerName = 'bác', commentText = '', hasExi
     }
   }
 
-  // 2. Khách hỏi có đi căn chỉnh không / chỉnh vang số
-  if (norm.includes('can chinh') || norm.includes('chinh vang') || norm.includes('di chinh') || norm.includes('chinh khong') || norm.includes('chinh giup') || norm.includes('setup') || norm.includes('chinh dan')) {
+  // 2. Khách hỏi có đi căn chỉnh không / chỉnh vang số / amply
+  if (norm.includes('can chinh') || norm.includes('chinh vang') || norm.includes('di chinh') || norm.includes('chinh khong') || norm.includes('chinh giup') || norm.includes('setup') || norm.includes('chinh dan') || norm.includes('amply') || norm.includes('am ly')) {
     return {
-      publicReply: `Dạ bên em CÓ nhận hỗ trợ kỹ thuật căn chỉnh vang số và setup dàn tận nhà anh nhé! Anh nhắn tin qua Messenger cho em hoặc kết bạn Zalo 0984.259.898 để em Tú tư vấn chi tiết cho anh nhé ạ!`
+      publicReply: `Dạ bên em có đến tận nơi hỗ trợ căn chỉnh cho nhà mình bác nhé. Dàn nhà mình đang bị rú rít hay hát nặng sao vậy bác? Bác chụp gửi em ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem hỗ trợ cho nhà mình nhé!`
     }
   }
 
   // 3. Khách hỏi địa chỉ / làm tận nhà ở các tỉnh (Phú Thọ, Hà Nội, Vĩnh Phúc...)
   if (norm.includes('nam dinh') || norm.includes('ha noi') || norm.includes('phu tho') || norm.includes('o dau') || norm.includes('tan nha') || norm.includes('qua nha') || norm.includes('ve nha') || norm.includes('dia chi')) {
     return {
-      publicReply: `Dạ showroom bên em ở 220 Nguyễn Danh Phương, Vĩnh Yên, nhưng em làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung anh nhé. Anh ở khu vực nào nhắn qua Messenger hoặc Zalo 0984.259.898 giúp em nhé!`
+      publicReply: `Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé. Bác đang ở khu vực nào và dàn nhà mình đang gặp vấn đề gì vậy ạ? Bác nhắn tin qua Messenger hoặc gửi ảnh dàn qua Zalo 0984.259.898 để em xem hỗ trợ cho nhà mình nhé!`
     }
   }
 
-  // 4. Khách hỏi giá dàn karaoke / vang số
+  // 4. Khách hỏi giá dàn karaoke / vang số / thiết bị
   if (norm.includes('gia') || norm.includes('bao nhieu') || norm.includes('karaoke') || norm.includes('bo') || norm.includes('dan')) {
     return {
-      publicReply: `Dạ dàn karaoke gia đình bên em có các gói từ 19tr đến 29tr bảo hành tận nhà rất hợp túi tiền ạ. Bác nhắn tin qua Messenger hoặc Zalo 0984.259.898 em gửi chi tiết bảng giá và clip test máy nhé bác!`
+      publicReply: `Dạ bên em có đa dạng cấu hình từ bình dân đến cao cấp đánh căng cho gia đình bác nhé. Bác nhắn tin qua Messenger hoặc Zalo 0984.259.898 để em gửi chi tiết cấu hình và tư vấn cho nhà mình nhé!`
     }
   }
 
   // 5. Khách hỏi réo / amply rè / hú rít
-  if (norm.includes('reo') || norm.includes('amply') || norm.includes('am ly') || norm.includes('hu rit') || norm.includes('re')) {
+  if (norm.includes('reo') || norm.includes('hu rit') || norm.includes('re') || norm.includes('nang tieng')) {
     return {
-      publicReply: `Dạ em Tú chào anh ạ! Bệnh này do rò mass hoặc dải tần EQ, anh nhắn tin qua Messenger cho em hoặc kết bạn Zalo 0984.259.898 em hướng dẫn xử lý dứt điểm nhé anh!`
+      publicReply: `Dạ hiện tượng này thường do lệch dải tần mic hoặc đấu nối bác ạ. Bác chụp gửi em ảnh bộ dàn và các cổng cắm qua Messenger hoặc Zalo 0984.259.898 để em Tú chỉ cho nhà mình cách chỉnh nhé!`
     }
   }
 
-  // Mặc định: Chào hỏi thân thiện và lôi kéo vào Messenger/Zalo
+  // Mặc định: Chào hỏi thân thiện, ngọt ngào và lôi kéo vào Messenger/Zalo
   return {
-    publicReply: `Dạ em Tú Audio xin chào anh ạ! Anh nhắn tin qua hộp thư Messenger cho Trang hoặc kết bạn Zalo 0984.259.898 để em Tú tư vấn chi tiết cấu hình và hỗ trợ cho mình nhé ạ!`
+    publicReply: `Dạ em Tú chào bác ạ! Bác nhắn tin qua Messenger hoặc gửi ảnh bộ dàn qua Zalo 0984.259.898 để em Tú xem và tư vấn chi tiết hỗ trợ cho nhà mình nhé ạ!`
   }
 }
 

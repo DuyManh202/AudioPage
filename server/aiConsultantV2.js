@@ -548,5 +548,9 @@ export const TEMPLATES = {
   M02_DIA_CHI: 'Dạ em ở Vĩnh Phúc anh nhé. Bác đang ở khu vực nào vậy ạ?',
   M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em đã lưu số ${phone} rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay nhé!`,
   M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ với bác sớm nhất nhé ạ!',
-  M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!'
+  M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!',
+  C01_DIA_CHI: 'Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé. Bác đang ở khu vực nào vậy ạ? Bác nhắn tin qua Messenger hoặc kết bạn Zalo 0984.259.898 gửi ảnh bộ dàn để em xem hỗ trợ cho nhà mình nhé!',
+  C02_HOI_GIA: 'Dạ bên em có đa dạng cấu hình từ bình dân đến cao cấp đánh căng cho gia đình bác nhé. Bác nhắn tin qua Messenger hoặc Zalo 0984.259.898 để em gửi chi tiết cấu hình và báo giá cho nhà mình tham khảo nhé ạ!',
+  C03_TAN_NHA: 'Dạ bên em có đến tận nơi hỗ trợ căn chỉnh cho nhà mình bác nhé. Dàn nhà mình đang bị rú rít hay hát nặng sao vậy bác? Bác chụp gửi em ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem hỗ trợ cho nhà mình nhé!',
+  C04_KHEN_CAM_ON: 'Dạ em Tú cảm ơn bác nhiều ạ! Chúc bác và gia đình luôn có những giây phút ca hát thật vui vẻ nhé ạ!'
 }
