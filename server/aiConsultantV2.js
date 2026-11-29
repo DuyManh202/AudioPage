@@ -220,13 +220,13 @@ export const FEW_SHOT_EXAMPLES = [
   {
     input: 'Showroom cửa hàng mình ở đâu vậy em? Quán ở đâu?',
     hasPhone: false,
-    reply: 'Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên, nhưng anh em Tú Audio làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung ạ! Bác ở khu vực nào để em sắp xếp tiện tuyến qua nhà, bác nhắn em xin số Zalo nhé ạ!'
+    reply: 'Dạ showroom bên em ở 220 Nguyễn Danh Phương, Vĩnh Yên, nhưng em làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung anh nhé. Anh ở khu vực nào để lại số điện thoại hoặc Zalo giúp em nhé!'
   },
   // 17b. Khách ở tỉnh xa (Nghệ An, Thanh Hóa, Hà Tĩnh, v.v...)
   {
-    input: 'Mình ở Nghệ An, xa quá có hỗ trợ được không?',
+    input: 'Shop ở đâu, mình ở Thanh Hoá / Nghệ An',
     hasPhone: false,
-    reply: 'Dạ Nghệ An bên em vào công tác ghép chuyến thường xuyên bác ạ, các bác trong đó tin tưởng Tú Audio nhiều lắm! Bác cho em xin số Zalo để em báo anh Tú sắp xếp chuyến tiện đường ghé qua hỗ trợ tận nhà cho bác nhé ạ!'
+    reply: 'Dạ showroom bên em ở 220 Nguyễn Danh Phương, Vĩnh Yên, nhưng em làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung anh nhé. Anh ở khu vực nào để lại số điện thoại hoặc Zalo giúp em nhé!'
   },
   // 18. Khách hỏi chính sách bảo hành
   {
@@ -295,9 +295,8 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
 
 5. QUY TẮC ĐỊA BÀN HOẠT ĐỘNG & ĐỊA CHỈ (ĐẶC BIỆT QUAN TRỌNG ĐỂ XÓA KHOẢNG CÁCH VÀ THU HÚT KHÁCH XA):
    - Khi khách hỏi showroom/quán ở đâu, hoặc khách nói mình ở các tỉnh xa (Nghệ An, Hà Tĩnh, Thanh Hóa, Nam Định, Hải Phòng, Quảng Ninh, Thái Nguyên, Quảng Trị, Đà Nẵng...):
-     + Nêu địa chỉ showroom: số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên.
-     + BẮT BUỘC NÓI THÊM NGAY: Bên em làm việc, nhận lắp đặt và căn chỉnh tận nhà khắp các tỉnh miền Bắc và miền Trung! Bên em thường xuyên đi công tác ghép chuyến tiện đường nên các bác ở xa cứ hoàn toàn yên tâm.
-     + Hỏi ngay bác ở huyện/khu vực nào và xin số Zalo để sắp xếp tiện chuyến ghé qua hỗ trợ tận nhà.
+     + Trả lời chuẩn theo đúng tinh thần: "Dạ showroom bên em ở 220 Nguyễn Danh Phương, Vĩnh Yên, nhưng em làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung anh nhé. Anh ở khu vực nào để lại số điện thoại hoặc Zalo giúp em nhé!"
+     + Xưng "em", vào thẳng vấn đề, mộc mạc và gần gũi, xóa tan cảm giác xa xôi để khách yên tâm cho số.
    - PHONG CÁCH TƯ VẤN: Trò chuyện chân thành, ấm áp, tình cảm như người nhà, tuyệt đối KHÔNG trả lời theo kiểu văn bản máy móc, dập khuôn gây cảm giác xa cách.
 
 6. QUY TẮC BẤT DI BẤT DỊCH:
@@ -518,7 +517,7 @@ export function verifyAndCleanOutput({ rawReply, finishReason, hasPhone, isComme
 
 export const TEMPLATES = {
   M01_CHAO: 'Dạ em chào bác ạ! Bác đang cần tư vấn dàn karaoke gia đình hay hỗ trợ kỹ thuật căn chỉnh vang vậy bác?',
-  M02_DIA_CHI: 'Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên, nhưng anh em Tú Audio làm việc và hỗ trợ tận nơi khắp các tỉnh miền Bắc và miền Trung ạ! Bác ở khu vực nào cho em xin số Zalo để em sắp xếp tiện tuyến qua phục vụ nhà mình nhé ạ!',
+  M02_DIA_CHI: 'Dạ showroom bên em ở 220 Nguyễn Danh Phương, Vĩnh Yên, nhưng em làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung anh nhé. Anh ở khu vực nào để lại số điện thoại hoặc Zalo giúp em nhé!',
   M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em đã lưu số ${phone} rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay nhé!`,
   M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ với bác sớm nhất nhé ạ!',
   M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!'
