@@ -481,7 +481,9 @@ const isSystemFacebookNotice = (body) => {
     str.includes('Đoạn chat này chưa dùng được tính năng phản hồi bằng AI') ||
     str.includes('Bạn có muốn được chỉ định cho cuộc trò chuyện này') ||
     str.includes('Bạn đã được chỉ định cho cuộc trò chuyện này') ||
-    str.includes('Dạ em chào bác') && str.includes('Em là trợ lý âm thanh của Tú Audio')
+    (str.includes('Dạ em chào bác') && str.includes('Em là trợ lý âm thanh của Tú Audio')) ||
+    str.includes('phường Vĩnh Yên, tỉnh Phú thọ ạ') ||
+    str.includes('Có chỗ đỗ xe ô tô ạ')
   )
 }
 
@@ -947,6 +949,8 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           AND body NOT ILIKE '%Đã thêm nhãn%'
           AND body NOT ILIKE '%Facebook tạo đoạn chat%'
           AND body NOT ILIKE '%Để thay đổi hoặc gỡ lời chào này%'
+          AND body NOT ILIKE '%phường Vĩnh Yên, tỉnh Phú thọ%'
+          AND body NOT ILIKE '%Có chỗ đỗ xe ô tô%'
         ORDER BY created_at DESC, id DESC LIMIT 1
       `, [customerId]),
       query('SELECT id, direction, body, created_by, created_at, platform_message_id FROM facebook_care_messages WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 25', [customerId]),
