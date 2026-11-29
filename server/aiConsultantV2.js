@@ -252,6 +252,12 @@ export const FEW_SHOT_EXAMPLES = [
     hasPhone: false,
     reply: 'Dạ em đã nhận được hình ảnh bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để trao đổi cụ thể về vị trí và thời gian ghép chuyến qua hỗ trợ nhà mình nhé!'
   },
+  // 19d. Khách gửi cả hình ảnh và video quay bộ dàn máy
+  {
+    input: '[Khách gửi cả hình ảnh và video quay bộ dàn]',
+    hasPhone: false,
+    reply: 'Dạ em đã nhận được cả hình ảnh và video quay bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để trao đổi cụ thể về vị trí và thời gian ghép chuyến qua hỗ trợ nhà mình nhé!'
+  },
   // 20. Khách hỏi giờ mở cửa
   {
     input: 'Cửa hàng mấy giờ mở cửa để mình ghé qua test loa?',

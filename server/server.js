@@ -571,7 +571,9 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
                 const hasVideo = attachments.some(a => a.type === 'video')
                 const hasAudio = attachments.some(a => a.type === 'audio')
                 const hasImage = attachments.some(a => a.type === 'image')
-                if (hasVideo) {
+                if (hasVideo && hasImage) {
+                  text = fromPage ? '[Trang gửi hình ảnh và video]' : '[Khách gửi cả hình ảnh và video quay bộ dàn]'
+                } else if (hasVideo) {
                   text = fromPage ? '[Trang gửi video]' : '[Khách gửi video quay bộ dàn]'
                 } else if (hasAudio) {
                   text = fromPage ? '[Trang gửi ghi âm]' : '[Khách gửi đoạn ghi âm tiếng hát]'
@@ -1415,7 +1417,9 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
             const hasVideo = webhookAttachments.some(a => a.type === 'video')
             const hasAudio = webhookAttachments.some(a => a.type === 'audio')
             const hasImage = webhookAttachments.some(a => a.type === 'image')
-            if (hasVideo) {
+            if (hasVideo && hasImage) {
+              text = '[Khách gửi cả hình ảnh và video quay bộ dàn]'
+            } else if (hasVideo) {
               text = '[Khách gửi video quay bộ dàn]'
             } else if (hasAudio) {
               text = '[Khách gửi đoạn ghi âm tiếng hát]'
