@@ -14,9 +14,13 @@
         </p>
       </div>
       <div class="adm-head-actions">
-        <button type="button" class="adm-btn adm-btn-export" @click="exportLeadsCsv">
+        <button type="button" class="adm-btn adm-btn-export" @click="exportLeadsCsv(true)" :title="`Chỉ xuất ${pagedLeads.length} khách hàng trên trang ${currentPage} đang xem`">
           <AdminIcon name="download" :size="15" />
-          <span>Xuất Excel (CSV)</span>
+          <span>Xuất Trang Này ({{ pagedLeads.length }})</span>
+        </button>
+        <button v-if="totalPages > 1" type="button" class="adm-btn adm-btn-secondary" @click="exportLeadsCsv(false)" :title="`Xuất toàn bộ ${visibleLeads.length} khách hàng qua tất cả các trang`">
+          <AdminIcon name="download" :size="15" />
+          <span>Xuất Tất Cả ({{ visibleLeads.length }})</span>
         </button>
         <button type="button" class="adm-btn adm-btn-gold" @click="openCreateModal">
           <AdminIcon name="plus" :size="16" />
@@ -656,9 +660,14 @@ const handleDelete = async (leadId) => {
   }
 }
 
-const exportLeadsCsv = () => {
+const exportLeadsCsv = (onlyCurrentPage = true) => {
+  const targetRows = onlyCurrentPage ? pagedLeads.value : visibleLeads.value
+  const filename = onlyCurrentPage
+    ? `danh-sach-khach-hang-trang-${currentPage.value}-${new Date().toISOString().slice(0, 10)}.csv`
+    : `danh-sach-khach-hang-tat-ca-${new Date().toISOString().slice(0, 10)}.csv`
+
   exportRowsToCsv(
-    `danh-sach-khach-hang-${new Date().toISOString().slice(0, 10)}.csv`,
+    filename,
     [
       { label: 'Mã Lead', value: r => r.id },
       { label: 'Ngày tạo', value: r => r.createdAt },
@@ -672,7 +681,7 @@ const exportLeadsCsv = () => {
       { label: 'Thông tin phòng', value: r => r.roomInfo || '' },
       { label: 'Ghi chú', value: r => cleanLeadNote(r.note) }
     ],
-    visibleLeads.value
+    targetRows
   )
 }
 

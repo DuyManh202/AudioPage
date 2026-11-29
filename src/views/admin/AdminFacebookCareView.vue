@@ -499,8 +499,8 @@
           <p class="adm-page-sub">Theo sát khách hàng từ lúc nhắn tin đến khi chốt đơn, đo lường chi phí Meta Ads thực tế.</p>
         </div>
         <div class="head-btn-group">
-          <button v-if="currentTab === 'CARE'" class="ios-action-pill secondary" @click="exportFacebookCustomersCsv" title="Xuất danh sách khách hàng Facebook ra file Excel (CSV)">
-            📥 Xuất Excel (CSV)
+          <button v-if="currentTab === 'CARE'" class="ios-action-pill secondary" @click="exportFacebookCustomersCsv" :title="`Xuất ${visibleCustomers.length} khách hàng đang hiển thị trên trang ra file Excel (CSV)`">
+            📥 Xuất Trang Này ({{ visibleCustomers.length }})
           </button>
           <button v-if="currentTab === 'CARE'" class="ios-action-pill" @click="showCreate = !showCreate">
             ＋ Thêm Khách Mới
@@ -2309,7 +2309,7 @@ function switchTab(tab) { currentTab.value = tab; if (tab === 'ANALYTICS') loadA
 function filterByCampaign(adId) { currentTab.value = 'CARE'; adFilter.value = adId }
 function selectNewArrival(customer) { select(customer); newArrivals.value = newArrivals.value.filter(item => item.id !== customer.id) }
 function exportFacebookCustomersCsv() {
-  const rows = customers.value || []
+  const rows = visibleCustomers.value || []
   exportRowsToCsv(
     `danh-sach-khach-facebook-${new Date().toISOString().slice(0, 10)}.csv`,
     [
