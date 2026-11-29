@@ -416,6 +416,10 @@ const isFacebookAiEnabled = async () => {
   const enabled = await getSystemSetting('facebook_ai_enabled', false)
   return Boolean(enabled)
 }
+const isFacebookAiTestOnly = async () => {
+  const testOnly = await getSystemSetting('facebook_ai_test_only', false)
+  return Boolean(testOnly)
+}
 const isFacebookCommentAiEnabled = async () => {
   const apiKey = await getGeminiApiKey()
   if (!apiKey) return false
@@ -952,17 +956,18 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     const customer = customerResult.rows[0]
     if (!customer) return
 
-    // =========================================================================
-    // KHÓA CỨNG AN TOÀN TUYỆT ĐỐI THEO YÊU CẦU ANH TÚ:
-    // TUYỆT ĐỐI CHỈ DUY NHẤT NICK TEST NGUYỄN DUY MẠNH ĐƯỢC PHÉP NHẬN PHẢN HỒI TỰ ĐỘNG!
-    // TẤT CẢ KHÁCH HÀNG KHÁC ĐỀU BỊ CHẶN 100%, KHÔNG AI ĐƯỢC GỬI TIN NHẮN TỰ ĐỘNG.
-    // =========================================================================
-    const isTester = isWhitelistedTestCustomer(customer, customerId, psid)
-    if (!isTester) {
-      console.log(`[Facebook AI Iron Gate] Bỏ qua khách ${customerId} (${customer.customer_name}) - CHỈ CHO PHÉP nick Nguyễn Duy Mạnh`)
-      return
+    // Kiểm tra chế độ test only hay chạy toàn bộ khách hàng
+    const testOnly = await isFacebookAiTestOnly()
+    if (testOnly) {
+      const isTester = isWhitelistedTestCustomer(customer, customerId, psid)
+      if (!isTester) {
+        console.log(`[Facebook AI Iron Gate] Bỏ qua khách ${customerId} (${customer.customer_name}) - Đang ở chế độ Test Only (chỉ nick test)`)
+        return
+      }
+      console.log(`[Facebook AI Test Mode] Kích hoạt AI phản hồi cho nick test: ${customer.customer_name} (${customerId})`)
+    } else {
+      console.log(`[Facebook AI Live Mode] Kích hoạt AI phản hồi cho khách: ${customer.customer_name} (${customerId})`)
     }
-    console.log(`[Facebook AI Test Mode] Kích hoạt AI phản hồi cho nick test: ${customer.customer_name} (${customerId})`)
 
     // Kiểm tra cờ ai_enabled theo từng khách hàng
     if (customer.ai_enabled === false) {
