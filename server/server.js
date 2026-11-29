@@ -568,7 +568,18 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
               if (isSticker) {
                 text = fromPage ? '[Trang gửi icon / nhãn dán 👍]' : '[Khách gửi icon / nhãn dán 👍]'
               } else {
-                text = fromPage ? '[Trang gửi hình ảnh / tệp đính kèm]' : '[Khách gửi hình ảnh / tệp đính kèm]'
+                const hasVideo = attachments.some(a => a.type === 'video')
+                const hasAudio = attachments.some(a => a.type === 'audio')
+                const hasImage = attachments.some(a => a.type === 'image')
+                if (hasVideo) {
+                  text = fromPage ? '[Trang gửi video]' : '[Khách gửi video quay bộ dàn]'
+                } else if (hasAudio) {
+                  text = fromPage ? '[Trang gửi ghi âm]' : '[Khách gửi đoạn ghi âm tiếng hát]'
+                } else if (hasImage) {
+                  text = fromPage ? '[Trang gửi hình ảnh]' : '[Khách gửi hình ảnh bộ dàn]'
+                } else {
+                  text = fromPage ? '[Trang gửi hình ảnh / tệp đính kèm]' : '[Khách gửi hình ảnh / tệp đính kèm]'
+                }
               }
             }
             const createdAt = m.created_time && !Number.isNaN(Date.parse(m.created_time)) ? new Date(m.created_time).toISOString() : new Date().toISOString()
@@ -1401,7 +1412,18 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
           if (isSticker) {
             text = '[Khách gửi icon / nhãn dán 👍]'
           } else if (webhookAttachments.length) {
-            text = '[Khách gửi hình ảnh / tệp đính kèm]'
+            const hasVideo = webhookAttachments.some(a => a.type === 'video')
+            const hasAudio = webhookAttachments.some(a => a.type === 'audio')
+            const hasImage = webhookAttachments.some(a => a.type === 'image')
+            if (hasVideo) {
+              text = '[Khách gửi video quay bộ dàn]'
+            } else if (hasAudio) {
+              text = '[Khách gửi đoạn ghi âm tiếng hát]'
+            } else if (hasImage) {
+              text = '[Khách gửi hình ảnh bộ dàn]'
+            } else {
+              text = '[Khách gửi hình ảnh / tệp đính kèm]'
+            }
           }
         }
         const referral = event.referral || event.message?.referral || event.postback?.referral || {}

@@ -240,6 +240,18 @@ export const FEW_SHOT_EXAMPLES = [
     hasPhone: false,
     reply: 'Dạ tiếng hú rít thường do căn chỉnh dải Mid-Hi và cắt tần số rú chưa đúng âm học phòng bác ạ. Bác gửi số Zalo trước để bên em lưu lại và hỗ trợ bắt đúng bệnh cho dàn nhà mình nhé!'
   },
+  // 19b. Khách gửi video quay bộ dàn máy
+  {
+    input: '[Khách gửi video quay bộ dàn]',
+    hasPhone: false,
+    reply: 'Dạ em đã nhận được video quay bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để trao đổi cụ thể về vị trí và thời gian ghép chuyến qua hỗ trợ nhà mình nhé!'
+  },
+  // 19c. Khách gửi hình ảnh bộ dàn máy
+  {
+    input: '[Khách gửi hình ảnh bộ dàn]',
+    hasPhone: false,
+    reply: 'Dạ em đã nhận được hình ảnh bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để trao đổi cụ thể về vị trí và thời gian ghép chuyến qua hỗ trợ nhà mình nhé!'
+  },
   // 20. Khách hỏi giờ mở cửa
   {
     input: 'Cửa hàng mấy giờ mở cửa để mình ghé qua test loa?',
@@ -362,8 +374,8 @@ export function checkReply(reply, {
     return { ok: false, reason: 'CONTAINS_FORBIDDEN_PROMISE_WORD' }
   }
 
-  // 4. Chặn từ hứa hẹn gửi video
-  if (/\b(video|clip|quay ruột)\b/i.test(trimmed)) {
+  // 4. Chặn hứa hẹn gửi video/clip test ruột gan
+  if (/\b(gửi (?:cho (?:anh|bác) )?(?:video|clip)|quay ruột|gửi clip|gửi video)\b/i.test(trimmed)) {
     return { ok: false, reason: 'CONTAINS_VIDEO_PROMISE' }
   }
 
