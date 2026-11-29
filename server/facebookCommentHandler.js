@@ -334,7 +334,7 @@ function generateSalesResponse({ customerName = 'bác', commentText = '', hasExi
   // 3. Khách hỏi địa chỉ / làm tận nhà ở các tỉnh (Phú Thọ, Hà Nội, Vĩnh Phúc...)
   if (norm.includes('nam dinh') || norm.includes('ha noi') || norm.includes('phu tho') || norm.includes('o dau') || norm.includes('tan nha') || norm.includes('qua nha') || norm.includes('ve nha') || norm.includes('dia chi')) {
     return {
-      publicReply: `Dạ showroom Tú Audio ở tại số 220 đường Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, tỉnh Vĩnh Phúc và bên em CÓ nhận hỗ trợ tận nhà ạ. Bác nhắn tin qua Messenger hoặc Zalo 0984.259.898 em gửi định vị chi tiết nhé ạ!`
+      publicReply: `Dạ showroom Tú Audio ở tại số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên, nhưng bên em nhận làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung ạ! Bác nhắn tin qua Messenger hoặc Zalo 0984.259.898 em sắp xếp lịch ghép chuyến qua hỗ trợ nhà mình nhé ạ!`
     }
   }
 

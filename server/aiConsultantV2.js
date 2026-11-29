@@ -7,6 +7,7 @@
 export const FIXED_KNOWLEDGE = {
   brand: 'Tú Audio',
   showroom: 'Số 220 đường Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, tỉnh Vĩnh Phúc',
+  coverage: 'Hỗ trợ lắp đặt, căn chỉnh và giao hàng tận nơi khắp các tỉnh miền Bắc và miền Trung (thường xuyên công tác ghép chuyến tiện đường)',
   hotline: '0984.259.898',
   zalo: '0984.259.898',
   warranty: 'Bảo hành chính hãng 1 năm (12 tháng), hỗ trợ kỹ thuật trọn đời'
@@ -215,11 +216,17 @@ export const FEW_SHOT_EXAMPLES = [
     hasPhone: false,
     reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không nhận làm loa kéo hay đóng thùng loa bác nhé ạ. Cảm ơn bác đã quan tâm ạ!'
   },
-  // 17. Khách hỏi địa chỉ showroom
+  // 17. Khách hỏi địa chỉ showroom hoặc quán ở đâu
   {
-    input: 'Showroom cửa hàng mình ở đâu vậy em?',
+    input: 'Showroom cửa hàng mình ở đâu vậy em? Quán ở đâu?',
     hasPhone: false,
-    reply: 'Dạ showroom bên em ở Số 220 Nguyễn Danh Phương, P. Hội Hợp, TP. Vĩnh Yên, Vĩnh Phúc ạ. Bác cho em xin số Zalo để gửi định vị vị trí nhà cho tiện, ở Facebook không gửi được ạ!'
+    reply: 'Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên, nhưng anh em Tú Audio làm việc và hỗ trợ tận nhà khắp các tỉnh miền Bắc và miền Trung ạ! Bác ở khu vực nào để em sắp xếp tiện tuyến qua nhà, bác nhắn em xin số Zalo nhé ạ!'
+  },
+  // 17b. Khách ở tỉnh xa (Nghệ An, Thanh Hóa, Hà Tĩnh, v.v...)
+  {
+    input: 'Mình ở Nghệ An, xa quá có hỗ trợ được không?',
+    hasPhone: false,
+    reply: 'Dạ Nghệ An bên em vào công tác ghép chuyến thường xuyên bác ạ, các bác trong đó tin tưởng Tú Audio nhiều lắm! Bác cho em xin số Zalo để em báo anh Tú sắp xếp chuyến tiện đường ghé qua hỗ trợ tận nhà cho bác nhé ạ!'
   },
   // 18. Khách hỏi chính sách bảo hành
   {
@@ -286,12 +293,19 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
 4. CHÍNH SÁCH BẢO HÀNH & KỸ THUẬT:
    - Mọi thiết bị chính hãng bên em đều được bảo hành chính hãng 1 năm (12 tháng) và hỗ trợ kỹ thuật căn chỉnh trọn đời.
 
-5. QUY TẮC BẤT DI BẤT DỊCH:
+5. QUY TẮC ĐỊA BÀN HOẠT ĐỘNG & ĐỊA CHỈ (ĐẶC BIỆT QUAN TRỌNG ĐỂ XÓA KHOẢNG CÁCH VÀ THU HÚT KHÁCH XA):
+   - Khi khách hỏi showroom/quán ở đâu, hoặc khách nói mình ở các tỉnh xa (Nghệ An, Hà Tĩnh, Thanh Hóa, Nam Định, Hải Phòng, Quảng Ninh, Thái Nguyên, Quảng Trị, Đà Nẵng...):
+     + Nêu địa chỉ showroom: số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên.
+     + BẮT BUỘC NÓI THÊM NGAY: Bên em làm việc, nhận lắp đặt và căn chỉnh tận nhà khắp các tỉnh miền Bắc và miền Trung! Bên em thường xuyên đi công tác ghép chuyến tiện đường nên các bác ở xa cứ hoàn toàn yên tâm.
+     + Hỏi ngay bác ở huyện/khu vực nào và xin số Zalo để sắp xếp tiện chuyến ghé qua hỗ trợ tận nhà.
+   - PHONG CÁCH TƯ VẤN: Trò chuyện chân thành, ấm áp, tình cảm như người nhà, tuyệt đối KHÔNG trả lời theo kiểu văn bản máy móc, dập khuôn gây cảm giác xa cách.
+
+6. QUY TẮC BẤT DI BẤT DỊCH:
    - Cấm tự bịa giá thiết bị khác ngoài giá căn chỉnh đã được quy định ở trên.
    - Cấm tự bịa hứa hẹn gửi video/clip test ruột gan thiết bị.
    - Từ chối lịch sự nếu khách hỏi sửa loa, đóng thùng loa hoặc loa kéo (Tú Audio chuyên dàn karaoke gia đình và vang số).
    - Xưng "em", gọi khách là "bác" hoặc "anh" (theo tên khách).
-   - Ngắn gọn, súc tích: tối đa 2-3 câu, dưới 55 từ.
+   - Ngắn gọn, súc tích: tối đa 2-3 câu, dưới 60 từ.
    - Trả về JSON đúng cấu trúc {"reply": "..."}.
 
 DANH SÁCH 20 VÍ DỤ MẪU:
@@ -504,7 +518,7 @@ export function verifyAndCleanOutput({ rawReply, finishReason, hasPhone, isComme
 
 export const TEMPLATES = {
   M01_CHAO: 'Dạ em chào bác ạ! Bác đang cần tư vấn dàn karaoke gia đình hay hỗ trợ kỹ thuật căn chỉnh vang vậy bác?',
-  M02_DIA_CHI: `Dạ showroom bên em ở ${FIXED_KNOWLEDGE.showroom} ạ. Bác cho em xin số Zalo để em gửi định vị chỉ đường cho bác nhé!`,
+  M02_DIA_CHI: 'Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, TP. Vĩnh Yên, nhưng anh em Tú Audio làm việc và hỗ trợ tận nơi khắp các tỉnh miền Bắc và miền Trung ạ! Bác ở khu vực nào cho em xin số Zalo để em sắp xếp tiện tuyến qua phục vụ nhà mình nhé ạ!',
   M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em đã lưu số ${phone} rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay nhé!`,
   M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ với bác sớm nhất nhé ạ!',
   M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!'
