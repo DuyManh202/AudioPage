@@ -377,14 +377,14 @@ export function checkReply(reply, {
     const isAllowedSetupPrice = allPrices.every(p => {
       const cleanP = p.replace(/\s+/g, '').toLowerCase()
       return /^(500k|1tr|1triệu|2triệu|500000đ?|1000000đ?|2000000đ?)$/i.test(cleanP)
-    }) && /(căn chỉnh|setup|chỉnh vang|thợ ngoài|2 triệu|miễn phí)/i.test(trimmed)
+    }) && /(căn chỉnh|setup|chỉnh vang|thợ ngoài|2 triệu|miễn phí|hỗ trợ|chi phí|tận nơi|đến nhà|tiền công|xăng xe)/i.test(trimmed)
 
     if (!isAllowedSetupPrice) {
       return { ok: false, reason: 'CONTAINS_UNAUTHORIZED_PRICE' }
     }
   }
 
-  // 3. Chặn từ cam kết ảo / khan hiếm / khuyến mãi lừa đảo (Cho phép 'miễn phí' khi nói về căn chỉnh ghép chuyến, cho phép 'bảo hành 1 năm')
+  // 3. Chặn từ cam kết ảo / khan hiếm / khuyến mãi lừa đảo (Cho phép 'bảo hành 1 năm')
   const forbiddenPromoRegex = /\b(cam kết|đảm bảo|chỉ hôm nay|duy nhất|trả góp|giảm giá sốc|bảo hành (?:2|3|5|10)\s*năm)\b/i
   if (forbiddenPromoRegex.test(trimmed)) {
     return { ok: false, reason: 'CONTAINS_FORBIDDEN_PROMISE_WORD' }
