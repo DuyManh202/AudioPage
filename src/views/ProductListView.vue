@@ -131,64 +131,173 @@
       </div>
 
       <template v-if="productStore.selectedCategory !== 'dan-karaoke'">
-        <!-- Hàng Bộ Lọc Phụ Chi Tiết -->
+        <!-- Hàng Bộ Lọc Phụ Chi Tiết Chuẩn Apple iOS HIG -->
         <div class="filters-sub-bar">
           <div class="filter-dropdowns-group">
-            <div class="select-chip-wrapper">
-              <span class="chip-icon" aria-hidden="true">💰</span>
-              <select v-model="selectedPrice" class="chip-select" aria-label="Lọc theo mức giá">
-                <option value="all">Mức Giá: Tất cả ▾</option>
-                <option value="under_6m">Dưới 6 triệu</option>
-                <option value="6m_10m">Từ 6 - 10 triệu</option>
-                <option value="over_10m">Trên 10 triệu</option>
-              </select>
+            <!-- iOS Dropdown: Mức Giá -->
+            <div class="ios-dropdown-container" :class="{ 'is-open': activeDropdown === 'price', 'is-active': selectedPrice !== 'all' }">
+              <button
+                type="button"
+                class="ios-select-trigger"
+                @click="toggleDropdown('price', $event)"
+                aria-haspopup="listbox"
+                :aria-expanded="activeDropdown === 'price'"
+              >
+                <span class="trigger-icon" aria-hidden="true">💰</span>
+                <span class="trigger-text">{{ currentPriceLabel }}</span>
+                <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <transition name="ios-popover">
+                <div v-if="activeDropdown === 'price'" class="ios-popover-menu" role="listbox">
+                  <button
+                    v-for="opt in priceOptions"
+                    :key="opt.value"
+                    type="button"
+                    class="ios-menu-item"
+                    :class="{ selected: selectedPrice === opt.value }"
+                    @click="selectDropdownValue('price', opt.value)"
+                    role="option"
+                    :aria-selected="selectedPrice === opt.value"
+                  >
+                    <span class="item-text">{{ opt.label }}</span>
+                    <svg v-if="selectedPrice === opt.value" class="ios-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
+              </transition>
             </div>
 
-            <div class="select-chip-wrapper">
-              <span class="chip-icon" aria-hidden="true">📏</span>
-              <select v-model="selectedBass" class="chip-select" aria-label="Lọc theo cỡ Bass">
-                <option value="all">Cỡ Bass: Tất cả ▾</option>
-                <option value="25 cm">Bass 25 cm</option>
-                <option value="30 cm">Bass 30 cm</option>
-                <option value="40 cm">Bass 40 cm</option>
-              </select>
+            <!-- iOS Dropdown: Cỡ Bass -->
+            <div class="ios-dropdown-container" :class="{ 'is-open': activeDropdown === 'bass', 'is-active': selectedBass !== 'all' }">
+              <button
+                type="button"
+                class="ios-select-trigger"
+                @click="toggleDropdown('bass', $event)"
+                aria-haspopup="listbox"
+                :aria-expanded="activeDropdown === 'bass'"
+              >
+                <span class="trigger-icon" aria-hidden="true">📏</span>
+                <span class="trigger-text">{{ currentBassLabel }}</span>
+                <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <transition name="ios-popover">
+                <div v-if="activeDropdown === 'bass'" class="ios-popover-menu" role="listbox">
+                  <button
+                    v-for="opt in bassOptions"
+                    :key="opt.value"
+                    type="button"
+                    class="ios-menu-item"
+                    :class="{ selected: selectedBass === opt.value }"
+                    @click="selectDropdownValue('bass', opt.value)"
+                    role="option"
+                    :aria-selected="selectedBass === opt.value"
+                  >
+                    <span class="item-text">{{ opt.label }}</span>
+                    <svg v-if="selectedBass === opt.value" class="ios-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
+              </transition>
             </div>
 
-            <div class="select-chip-wrapper">
-              <span class="chip-icon" aria-hidden="true">🏠</span>
-              <select v-model="selectedRoom" class="chip-select" aria-label="Lọc theo diện tích phòng">
-                <option value="all">Diện Tích: Tất cả ▾</option>
-                <option value="small">Dưới 22m² (Chung cư)</option>
-                <option value="medium">20 - 35m² (Phòng khách)</option>
-                <option value="large">Trên 35m² (Không gian rộng)</option>
-              </select>
+            <!-- iOS Dropdown: Diện Tích -->
+            <div class="ios-dropdown-container" :class="{ 'is-open': activeDropdown === 'room', 'is-active': selectedRoom !== 'all' }">
+              <button
+                type="button"
+                class="ios-select-trigger"
+                @click="toggleDropdown('room', $event)"
+                aria-haspopup="listbox"
+                :aria-expanded="activeDropdown === 'room'"
+              >
+                <span class="trigger-icon" aria-hidden="true">🏠</span>
+                <span class="trigger-text">{{ currentRoomLabel }}</span>
+                <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <transition name="ios-popover">
+                <div v-if="activeDropdown === 'room'" class="ios-popover-menu" role="listbox">
+                  <button
+                    v-for="opt in roomOptions"
+                    :key="opt.value"
+                    type="button"
+                    class="ios-menu-item"
+                    :class="{ selected: selectedRoom === opt.value }"
+                    @click="selectDropdownValue('room', opt.value)"
+                    role="option"
+                    :aria-selected="selectedRoom === opt.value"
+                  >
+                    <span class="item-text">{{ opt.label }}</span>
+                    <svg v-if="selectedRoom === opt.value" class="ios-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
+              </transition>
             </div>
           </div>
 
-          <!-- Nút gạt bộ lọc nhanh -->
+          <!-- Nút gạt bộ lọc nhanh kiểu Apple Capsule -->
           <div class="filter-toggles-group">
-            <label :class="['toggle-pill', { checked: onlyHotSale }]">
+            <label :class="['toggle-pill', 'hot-pill', { checked: onlyHotSale }]">
               <input type="checkbox" v-model="onlyHotSale" />
               <span class="toggle-dot" aria-hidden="true"></span>
               <span class="toggle-label">🔥 Khuyến Mãi % HOT</span>
             </label>
 
-            <label :class="['toggle-pill', { checked: onlyWithVideo }]">
+            <label :class="['toggle-pill', 'video-pill', { checked: onlyWithVideo }]">
               <input type="checkbox" v-model="onlyWithVideo" />
               <span class="toggle-dot" aria-hidden="true"></span>
               <span class="toggle-label">🎬 Có Video Test</span>
             </label>
           </div>
 
-          <!-- Sắp xếp -->
+          <!-- Sắp xếp kiểu iOS Popover -->
           <div class="filter-sort-group">
-            <span class="sort-icon" aria-hidden="true">⇅</span>
-            <select v-model="sortBy" class="sort-modern-select" aria-label="Sắp xếp sản phẩm">
-              <option value="default">Sắp xếp: Bán chạy</option>
-              <option value="discount_desc">Khuyến mãi % cao</option>
-              <option value="price_asc">Giá: Thấp đến cao</option>
-              <option value="price_desc">Giá: Cao đến thấp</option>
-            </select>
+            <div class="ios-dropdown-container is-sort" :class="{ 'is-open': activeDropdown === 'sort', 'is-active': sortBy !== 'default' }">
+              <button
+                type="button"
+                class="ios-select-trigger is-sort-trigger"
+                @click="toggleDropdown('sort', $event)"
+                aria-haspopup="listbox"
+                :aria-expanded="activeDropdown === 'sort'"
+              >
+                <span class="trigger-icon sort-icon" aria-hidden="true">⇅</span>
+                <span class="trigger-text">Sắp xếp: <strong>{{ currentSortLabel }}</strong></span>
+                <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <transition name="ios-popover">
+                <div v-if="activeDropdown === 'sort'" class="ios-popover-menu popover-align-right" role="listbox">
+                  <button
+                    v-for="opt in sortOptions"
+                    :key="opt.value"
+                    type="button"
+                    class="ios-menu-item"
+                    :class="{ selected: sortBy === opt.value }"
+                    @click="selectDropdownValue('sort', opt.value)"
+                    role="option"
+                    :aria-selected="sortBy === opt.value"
+                  >
+                    <span class="item-text">{{ opt.label }}</span>
+                    <svg v-if="sortBy === opt.value" class="ios-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
+              </transition>
+            </div>
           </div>
         </div>
 
@@ -288,7 +397,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useProductStore } from '../stores/productStore'
 import ProductCard from '../components/product/ProductCard.vue'
 import ComboOffers from '../components/home/ComboOffers.vue'
@@ -300,6 +409,72 @@ const selectedRoom = ref('all')
 const onlyHotSale = ref(false)
 const onlyWithVideo = ref(false)
 const sortBy = ref('default')
+
+// Apple iOS Dropdown States & Options
+const activeDropdown = ref(null) // 'price' | 'bass' | 'room' | 'sort' | null
+
+const priceOptions = [
+  { value: 'all', label: 'Tất cả mức giá' },
+  { value: 'under_6m', label: 'Dưới 6 triệu' },
+  { value: '6m_10m', label: 'Từ 6 - 10 triệu' },
+  { value: 'over_10m', label: 'Trên 10 triệu' }
+]
+
+const bassOptions = [
+  { value: 'all', label: 'Tất cả cỡ Bass' },
+  { value: '25 cm', label: 'Bass 25 cm' },
+  { value: '30 cm', label: 'Bass 30 cm' },
+  { value: '40 cm', label: 'Bass 40 cm' }
+]
+
+const roomOptions = [
+  { value: 'all', label: 'Tất cả diện tích' },
+  { value: 'small', label: 'Dưới 22m² (Chung cư)' },
+  { value: 'medium', label: '20 - 35m² (Phòng khách)' },
+  { value: 'large', label: 'Trên 35m² (Không gian rộng)' }
+]
+
+const sortOptions = [
+  { value: 'default', label: 'Bán chạy nhất' },
+  { value: 'discount_desc', label: 'Khuyến mãi % cao' },
+  { value: 'price_asc', label: 'Giá: Thấp đến cao' },
+  { value: 'price_desc', label: 'Giá: Cao đến thấp' }
+]
+
+const toggleDropdown = (id, event) => {
+  event?.stopPropagation()
+  activeDropdown.value = activeDropdown.value === id ? null : id
+}
+
+const selectDropdownValue = (type, val) => {
+  if (type === 'price') selectedPrice.value = val
+  else if (type === 'bass') selectedBass.value = val
+  else if (type === 'room') selectedRoom.value = val
+  else if (type === 'sort') sortBy.value = val
+  activeDropdown.value = null
+}
+
+const handleGlobalClick = (event) => {
+  if (!event.target.closest('.ios-dropdown-container')) {
+    activeDropdown.value = null
+  }
+}
+
+const handleKeydown = (event) => {
+  if (event.key === 'Escape') {
+    activeDropdown.value = null
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('click', handleGlobalClick)
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('click', handleGlobalClick)
+  window.removeEventListener('keydown', handleKeydown)
+})
 
 const getShortCatName = (cat) => {
   const shortMap = {
@@ -349,6 +524,28 @@ const roomFilterLabel = computed(() => {
   if (selectedRoom.value === 'medium') return '20 - 35m²'
   if (selectedRoom.value === 'large') return 'Trên 35m²'
   return ''
+})
+
+const currentPriceLabel = computed(() => {
+  const opt = priceOptions.find(o => o.value === selectedPrice.value)
+  return selectedPrice.value === 'all' ? 'Mức Giá: Tất cả' : (opt?.label || 'Mức Giá')
+})
+
+const currentBassLabel = computed(() => {
+  return selectedBass.value === 'all' ? 'Cỡ Bass: Tất cả' : `Bass ${selectedBass.value}`
+})
+
+const currentRoomLabel = computed(() => {
+  if (selectedRoom.value === 'all') return 'Diện Tích: Tất cả'
+  if (selectedRoom.value === 'small') return 'Dưới 22m²'
+  if (selectedRoom.value === 'medium') return '20 - 35m²'
+  if (selectedRoom.value === 'large') return 'Trên 35m²'
+  return 'Diện Tích'
+})
+
+const currentSortLabel = computed(() => {
+  const opt = sortOptions.find(o => o.value === sortBy.value)
+  return opt ? opt.label : 'Bán chạy'
 })
 
 const displayProducts = computed(() => {
@@ -551,15 +748,17 @@ const resetFilter = () => {
 }
 
 /* ==========================================================================
-   2. KHUNG LỌC BỘ CHỌN THIẾT BỊ (FILTER PANEL)
+   2. KHUNG LỌC BỘ CHỌN THIẾT BỊ (APPLE iOS HIG STYLE)
    ========================================================================== */
 .filter-panel {
-  background: #ffffff;
-  border: 1px solid #dce4f0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(25px) saturate(180%);
+  -webkit-backdrop-filter: blur(25px) saturate(180%);
+  border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 20px;
-  padding: 20px 22px;
-  margin-bottom: 28px;
-  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.07);
+  padding: 18px 22px;
+  margin-bottom: 26px;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -584,10 +783,11 @@ const resetFilter = () => {
 }
 
 .picker-label {
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1d1d1f;
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .picker-status-group {
@@ -599,11 +799,13 @@ const resetFilter = () => {
 
 .cat-total-count {
   font-size: 0.82rem;
-  color: #64748b;
+  color: #86868b;
+  font-weight: 500;
 }
 
 .cat-total-count strong {
-  color: #1d4ed8;
+  color: #007aff;
+  font-weight: 700;
 }
 
 .active-search-pill {
@@ -612,9 +814,9 @@ const resetFilter = () => {
   gap: 6px;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #b45309;
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
+  color: #ea580c;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
   padding: 3px 10px;
   border-radius: 999px;
 }
@@ -629,12 +831,12 @@ const resetFilter = () => {
   padding: 0 2px;
 }
 
-/* Dải thẻ danh mục cuộn ngang kiểu mới */
+/* Dải thẻ danh mục dạng Apple Segmented Capsules */
 .category-cards-scroll {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -648,11 +850,11 @@ const resetFilter = () => {
 }
 
 .category-cards-scroll::-webkit-scrollbar {
-  height: 5px;
+  height: 4px;
 }
 
 .category-cards-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(0, 0, 0, 0.12);
   border-radius: 999px;
 }
 
@@ -660,80 +862,84 @@ const resetFilter = () => {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 13px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #334155;
+  gap: 9px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: rgba(120, 120, 128, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  color: #1d1d1f;
   cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: all 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   user-select: none;
 }
 
 .cat-visual-card:hover {
-  background: #ffffff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.16);
+  background: rgba(120, 120, 128, 0.14);
+  color: #007aff;
+  transform: translateY(-1px);
+}
+
+.cat-visual-card:active {
+  transform: scale(0.96);
 }
 
 .cat-visual-card.active {
-  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 55%, #1e3a8a 100%);
-  border-color: #1d4ed8;
+  background: #007aff;
+  border-color: #007aff;
   color: #ffffff;
-  box-shadow: 0 8px 22px -6px rgba(29, 78, 216, 0.42);
-  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.35);
+  transform: translateY(-1px);
 }
 
 .cat-icon-wrap {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 9px;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1e293b;
-  border: 1px solid #e2e8f0;
+  color: #1d1d1f;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   transition: all 0.2s;
   flex-shrink: 0;
 }
 
 .cat-visual-card:hover .cat-icon-wrap {
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  color: #007aff;
 }
 
 .cat-visual-card.active .cat-icon-wrap {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
   border-color: rgba(255, 255, 255, 0.3);
   color: #ffffff;
+  box-shadow: none;
 }
 
 .cat-svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 
 .cat-text-wrap {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .cat-card-name {
-  font-size: 0.81rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 600;
   white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 
 .cat-card-count {
-  font-size: 0.69rem;
-  font-weight: 800;
-  background: #e2e8f0;
-  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.06);
+  color: #636366;
   padding: 2px 7px;
   border-radius: 999px;
   line-height: 1.2;
@@ -750,9 +956,9 @@ const resetFilter = () => {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #f1f5f9;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .filter-dropdowns-group {
@@ -762,38 +968,148 @@ const resetFilter = () => {
   flex-wrap: wrap;
 }
 
-.select-chip-wrapper {
+/* Apple iOS Dropdown Container & Trigger */
+.ios-dropdown-container {
+  position: relative;
+  display: inline-block;
+}
+
+.ios-select-trigger {
   display: inline-flex;
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  padding: 2px 8px 2px 10px;
-  transition: all 0.2s;
+  gap: 7px;
+  background: rgba(120, 120, 128, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 12px;
+  padding: 7px 12px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: #1d1d1f;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  user-select: none;
 }
 
-.select-chip-wrapper:focus-within {
+.ios-select-trigger:hover {
+  background: rgba(120, 120, 128, 0.14);
+}
+
+.ios-select-trigger:active {
+  transform: scale(0.97);
+}
+
+.ios-dropdown-container.is-active .ios-select-trigger {
+  background: #eff6ff;
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.ios-dropdown-container.is-open .ios-select-trigger {
   background: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: #007aff;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
 }
 
-.chip-icon {
-  font-size: 0.82rem;
-  margin-right: 4px;
+.trigger-icon {
+  font-size: 0.84rem;
+  line-height: 1;
 }
 
-.chip-select {
+.trigger-text {
+  letter-spacing: -0.01em;
+}
+
+.ios-chevron {
+  width: 14px;
+  height: 14px;
+  color: #8e8e93;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  flex-shrink: 0;
+}
+
+.ios-dropdown-container.is-active .ios-chevron {
+  color: #007aff;
+}
+
+.ios-dropdown-container.is-open .ios-chevron {
+  transform: rotate(180deg);
+  color: #007aff;
+}
+
+/* Floating iOS Popover Menu */
+.ios-popover-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 195px;
+  z-index: 150;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(25px) saturate(190%);
+  -webkit-backdrop-filter: blur(25px) saturate(190%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.04);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.popover-align-right {
+  left: auto;
+  right: 0;
+}
+
+.ios-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 9px;
   background: transparent;
   border: none;
-  color: #1e293b;
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 6px 4px;
-  outline: none;
+  color: #1c1c1e;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
   cursor: pointer;
+  width: 100%;
+  transition: background 0.15s, color 0.15s;
 }
 
+.ios-menu-item:hover {
+  background: #f2f2f7;
+  color: #007aff;
+}
+
+.ios-menu-item.selected {
+  color: #007aff;
+  font-weight: 700;
+  background: rgba(0, 122, 255, 0.08);
+}
+
+.ios-check-icon {
+  width: 15px;
+  height: 15px;
+  color: #007aff;
+  flex-shrink: 0;
+}
+
+/* Popover Animation */
+.ios-popover-enter-active,
+.ios-popover-leave-active {
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top center;
+}
+
+.ios-popover-enter-from,
+.ios-popover-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+}
+
+/* Nút gạt bộ lọc nhanh kiểu Apple Capsule */
 .filter-toggles-group {
   display: flex;
   align-items: center;
@@ -804,16 +1120,16 @@ const resetFilter = () => {
 .toggle-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  gap: 7px;
+  background: rgba(120, 120, 128, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #475569;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #3a3a3c;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   user-select: none;
 }
 
@@ -825,54 +1141,61 @@ const resetFilter = () => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #94a3b8;
+  background: #8e8e93;
   transition: all 0.2s;
 }
 
 .toggle-pill:hover {
-  background: #ffffff;
-  border-color: #94a3b8;
+  background: rgba(120, 120, 128, 0.14);
 }
 
-.toggle-pill.checked {
+.toggle-pill:active {
+  transform: scale(0.96);
+}
+
+.toggle-pill.hot-pill.checked {
+  background: #fff7ed;
+  border-color: #f97316;
+  color: #ea580c;
+  font-weight: 700;
+}
+
+.toggle-pill.hot-pill.checked .toggle-dot {
+  background: #f97316;
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.6);
+}
+
+.toggle-pill.video-pill.checked {
   background: #eff6ff;
-  border-color: #3b82f6;
-  color: #1d4ed8;
+  border-color: #007aff;
+  color: #007aff;
+  font-weight: 700;
 }
 
-.toggle-pill.checked .toggle-dot {
-  background: #2563eb;
-  box-shadow: 0 0 6px rgba(37, 99, 235, 0.6);
+.toggle-pill.video-pill.checked .toggle-dot {
+  background: #007aff;
+  box-shadow: 0 0 8px rgba(0, 122, 255, 0.6);
 }
 
 .filter-sort-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   margin-left: auto;
 }
 
-.sort-icon {
-  font-size: 0.85rem;
-  color: #1d4ed8;
-  font-weight: 900;
+.is-sort-trigger {
+  font-weight: 600;
 }
 
-.sort-modern-select {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  padding: 6px 10px;
-  font-size: 0.8rem;
+.is-sort-trigger strong {
+  color: #007aff;
   font-weight: 700;
-  color: #1d4ed8;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.2s;
 }
 
-.sort-modern-select:focus {
-  border-color: #2563eb;
+.sort-icon {
+  font-size: 0.95rem;
+  color: #007aff;
+  font-weight: 900;
 }
 
 /* Thanh bộ lọc đang áp dụng */
@@ -1223,62 +1546,47 @@ const resetFilter = () => {
     padding: 1px 5px;
   }
 
-  /* Đưa toàn bộ các chip lọc phụ lên 1 hàng cuộn ngang mượt mà, không bị xếp chồng 5 dòng */
+  /* Bố cục bộ lọc phụ trên Mobile chuẩn Apple iOS */
   .filters-sub-bar {
     display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 6px;
-    padding-top: 8px;
-    padding-bottom: 4px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .filters-sub-bar::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    overflow: visible;
   }
 
   .filter-dropdowns-group {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
-    flex-shrink: 0;
+    width: 100%;
   }
 
-  .select-chip-wrapper {
-    flex-shrink: 0;
-    white-space: nowrap;
-    padding: 2px 6px 2px 8px;
+  .ios-select-trigger {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    border-radius: 10px;
+    gap: 5px;
   }
 
-  .chip-select {
-    font-size: 0.74rem;
-    padding: 4px 2px;
+  .ios-popover-menu {
+    min-width: 175px;
+    max-width: calc(100vw - 32px);
   }
 
   .filter-toggles-group {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
-    flex-shrink: 0;
   }
 
   .toggle-pill {
-    flex-shrink: 0;
-    white-space: nowrap;
-    padding: 4px 9px;
-    font-size: 0.72rem;
+    padding: 5px 10px;
+    font-size: 0.74rem;
   }
 
   .filter-sort-group {
-    flex-shrink: 0;
-    margin-left: 0;
-  }
-
-  .sort-modern-select {
-    padding: 4px 8px;
-    font-size: 0.74rem;
+    margin-left: auto;
   }
 
   .top-hot-box {
