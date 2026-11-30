@@ -317,6 +317,7 @@ watchEffect(() => {
         }
       }
     ],
+    'mpn': p.slug || p.id || String(route.params.id),
     'offers': {
       '@type': 'Offer',
       'url': pageUrl,
@@ -329,6 +330,41 @@ watchEffect(() => {
         '@type': 'Organization',
         'name': 'Tú Audio',
         'url': siteUrl
+      },
+      'hasMerchantReturnPolicy': {
+        '@type': 'MerchantReturnPolicy',
+        'applicableCountry': 'VN',
+        'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        'merchantReturnDays': 30,
+        'returnMethod': 'https://schema.org/ReturnInStore',
+        'returnFees': 'https://schema.org/FreeReturn'
+      },
+      'shippingDetails': {
+        '@type': 'OfferShippingDetails',
+        'shippingRate': {
+          '@type': 'MonetaryAmount',
+          'value': '0',
+          'currency': 'VND'
+        },
+        'shippingDestination': {
+          '@type': 'DefinedRegion',
+          'addressCountry': 'VN'
+        },
+        'deliveryTime': {
+          '@type': 'ShippingDeliveryTime',
+          'handlingTime': {
+            '@type': 'QuantitativeValue',
+            'minValue': 0,
+            'maxValue': 1,
+            'unitCode': 'DAY'
+          },
+          'transitTime': {
+            '@type': 'QuantitativeValue',
+            'minValue': 1,
+            'maxValue': 3,
+            'unitCode': 'DAY'
+          }
+        }
       }
     }
   }
