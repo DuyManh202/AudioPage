@@ -804,7 +804,7 @@ const syncFacebookPageComments = async () => {
       try {
         const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(pageId)}/${endpoint}`)
         u.searchParams.set('fields', 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent}')
-        u.searchParams.set('limit', '15')
+        u.searchParams.set('limit', '30')
         const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
         const d = await r.json().catch(() => ({}))
         return Array.isArray(d.data) ? d.data : []
@@ -813,15 +813,34 @@ const syncFacebookPageComments = async () => {
       }
     }
 
-    const [publishedPosts, videoPosts, feedPosts] = await Promise.all([
+    // Các bài viết/video quảng cáo trọng điểm của Tú Audio (kể cả bài chạy Ads cũ từ 2024 có nhiều lượt cmt)
+    const prioritizedPostIds = [
+      '113264562724469_1386352129277299', // Nhận Căn Chỉnh Miễn Phí Vang Số, Thu Cũ Đổi Mới...
+      '113264562724469_2041778220401350'  // Nhận xử lý tiếng nhạc tiếng mic hay hơn...
+    ]
+
+    const fetchSpecificPost = async (fullPostId) => {
+      try {
+        const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(fullPostId)}`)
+        u.searchParams.set('fields', 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent}')
+        const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
+        const d = await r.json().catch(() => ({}))
+        return d?.id ? d : null
+      } catch {
+        return null
+      }
+    }
+
+    const [publishedPosts, videoPosts, feedPosts, ...priorityPosts] = await Promise.all([
       fetchPostsFromEndpoint('published_posts'),
       fetchPostsFromEndpoint('videos'),
-      fetchPostsFromEndpoint('feed')
+      fetchPostsFromEndpoint('feed'),
+      ...prioritizedPostIds.map(fetchSpecificPost)
     ])
 
     // Ghép và lọc trùng lặp post
     const postMap = new Map()
-    for (const p of [...publishedPosts, ...videoPosts, ...feedPosts]) {
+    for (const p of [...publishedPosts, ...videoPosts, ...feedPosts, ...priorityPosts]) {
       if (p?.id && !postMap.has(p.id)) postMap.set(p.id, p)
     }
     const allPosts = Array.from(postMap.values())
