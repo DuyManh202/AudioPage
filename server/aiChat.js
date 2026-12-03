@@ -155,14 +155,15 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
-  // 6. Khách hỏi Thu cũ đổi mới thiết bị
+  // 6. Khách hỏi Thu mua dàn cũ / Thu cũ đổi mới thiết bị
   if (
-    norm.includes('thu cu') || norm.includes('doi moi') || norm.includes('doi vang') ||
-    norm.includes('len doi') || norm.includes('doi cac') || norm.includes('doi cu')
+    norm.includes('thu cu') || norm.includes('thu mua') || norm.includes('doi moi') || norm.includes('doi vang') ||
+    norm.includes('len doi') || norm.includes('doi cac') || norm.includes('doi cu') || norm.includes('mua lai') ||
+    norm.includes('thanh ly')
   ) {
     return {
       type: 'TRADE_IN',
-      reply: 'Dạ bên em CÓ nhận thu cũ đổi mới lên vang số chống hú ạ. Anh cho em xin số Zalo gửi ảnh máy cũ em định giá hỗ trợ mình cụ thể nhé anh!'
+      reply: 'Dạ bên em CÓ nhận thu mua và thu cũ đổi mới dàn âm thanh cũ anh nhé. Anh cho em xin số Zalo gửi ảnh bộ dàn cũ để em định giá hỗ trợ anh cụ thể ạ!'
     }
   }
 
@@ -358,7 +359,7 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
 
 3. NGUYÊN TẮC CỐT LÕI VỀ DỊCH VỤ & SẢN PHẨM:
    - DỊCH VỤ CĂN CHỈNH / TƯ VẤN KỸ THUẬT: Khẳng định bên em CÓ nhận hỗ trợ kỹ thuật căn chỉnh vang số và setup dàn âm thanh. Nhưng KHÔNG HẸN TRƯỚC TRÊN TIN NHẮN, CHỈ XIN SỐ XONG CẢM ƠN THÔI.
-   - NÂNG CẤP ĐỒ CŨ & THU CŨ ĐỔI MỚI: Luôn ưu tiên giữ lại món đồ nào còn tốt để tiết kiệm tiền cho khách, chỉ tư vấn nâng cấp món thực sự cần thiết.
+   - THU MUA DÀN CŨ, NÂNG CẤP ĐỒ CŨ & THU CŨ ĐỔI MỚI: Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (cấm từ chối). Xin số Zalo/ảnh bộ dàn để định giá hỗ trợ, đồng thời luôn ưu tiên giữ lại món đồ nào còn tốt để tiết kiệm tiền cho khách.
    - ĐÃ CÓ VANG SỐ THÌ KHÔNG CẦN LỌC XÌ (EQUALIZER): Thợ bán cố vẽ ra để lấy tiền, tín hiệu qua nhiều tầng bị méo pha; giải pháp gốc rễ là chỉnh chuẩn EQ trong vang số.
    - THỨ TỰ KẾT NỐI DÀN CÓ NÂNG TIẾNG (MIC + VANG + NÂNG TIẾNG + CỤC ĐẨY): Khi khách hỏi thứ tự kết nối/đấu nối bộ dàn có nâng tiếng, BẮT BUỘC trả lời đúng chuẩn: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Tuyệt đối cấm chỉ cắm vang xuống nâng tiếng rồi xuống cục đẩy).
    - TUYỆT ĐỐI CẤM DUY NHẤT: KHÔNG bán loa kéo di động, KHÔNG nhận sửa chữa đồ điện tử hư hỏng mạch công suất cháy nổ. Lịch sự định hướng khách sang dàn karaoke gia đình.

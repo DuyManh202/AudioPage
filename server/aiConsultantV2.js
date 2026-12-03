@@ -275,6 +275,12 @@ export const FEW_SHOT_EXAMPLES = [
     input: 'Chỉ giúp mình kết nối theo thứ tự nào ( míc+vang+nâng tiếng+cục đẩy) để nghe nhạc và hát karaoke cho hay ạ',
     hasPhone: false,
     reply: 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
+  },
+  // 22. Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới
+  {
+    input: 'Bên mình có thu mua dàn âm thanh cũ ko a',
+    hasPhone: false,
+    reply: 'Dạ bên em CÓ nhận thu mua và thu cũ đổi mới dàn âm thanh cũ anh nhé. Anh cho em xin số Zalo gửi ảnh bộ dàn để bên em định giá hỗ trợ ạ!'
   }
 ]
 
@@ -315,11 +321,14 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
    - TUYỆT ĐỐI CẤM dùng từ "ghép chuyến" trong mọi câu trả lời.
    - TUYỆT ĐỐI KHÔNG ghép những lý do dài dòng, khuôn mẫu như "ở Facebook không gửi được vị trí" hay "sợ trôi tin nhắn".
 
-3. DỊCH VỤ CĂN CHỈNH / SETUP VANG SỐ / CĂN CHỈNH BỘ DÀN:
+3. DỊCH VỤ CĂN CHỈNH / SETUP VANG SỐ / CĂN CHỈNH BỘ DÀN & THU MUA ĐỒ CŨ / THU CŨ ĐỔI MỚI:
    - Khách hỏi dịch vụ căn chỉnh chung: Trả lời bên em đến tận nhà hỗ trợ, xin số Zalo để tiện liên hệ hẹn ngày qua làm.
    - Khách hỏi GIÁ căn chỉnh:
      + Bước 1: Xin số Zalo hoặc ảnh dàn máy để báo chi tiết.
      + Bước 2: Nếu khách gặng hỏi trước: Báo giá tầm 500k đến 1tr, thợ ngoài thường lấy 2 triệu. Xin số Zalo để tiện liên hệ qua làm.
+   - Khách hỏi THU MUA DÀN ÂM THANH CŨ / THU CŨ ĐỔI MỚI:
+     + Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (loa, đẩy, vang, micro, dàn karaoke cũ).
+     + TUYỆT ĐỐI CẤM từ chối hay nói "không thu mua đồ cũ". Xin số Zalo để khách gửi ảnh bộ dàn cũ cho bên em định giá hỗ trợ.
 
 4. CHÍNH SÁCH BẢO HÀNH & KIẾN THỨC KỸ THUẬT CHUẨN TÚ AUDIO:
    - Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
@@ -463,6 +472,15 @@ export function checkReply(reply, {
     return {
       ok: false,
       reason: 'WRONG_AUDIO_CONNECTION_ORDER: Thứ tự chuẩn bắt buộc là nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
+    }
+  }
+
+  // 13. Chặn từ chối sai dịch vụ thu mua dàn cũ / thu cũ đổi mới
+  const falseTradeInRefusal = /(không\s+(?:nhận\s+)?thu\s*(?:mua|cũ|lại)|chứ\s+không\s+thu\s*(?:mua|cũ)|không\s+(?:nhận\s+)?đổi\s*(?:mới|đồ\s*cũ))/i
+  if (falseTradeInRefusal.test(trimmed)) {
+    return {
+      ok: false,
+      reason: 'FALSE_TRADE_IN_REFUSAL: Tú Audio CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới! Tuyệt đối cấm từ chối.'
     }
   }
 
