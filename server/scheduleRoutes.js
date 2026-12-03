@@ -506,7 +506,45 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
     }
   })
 
-  // 6. Sửa một mục lịch (dành cho anh Tú)
+  // 6. Cập nhật cài đặt Mã bí mật & Google Calendar (phải đặt TRƯỚC route /:id)
+  app.put('/api/v1/schedule/settings', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để lưu cài đặt.' })
+      }
+
+      if (req.body?.newSecret && String(req.body.newSecret).trim().length >= 4) {
+        await upsertSetting('schedule_secret_code', String(req.body.newSecret).trim())
+      }
+      if (req.body?.calendarId !== undefined) {
+        await upsertSetting('schedule_gcal_id', String(req.body.calendarId).trim())
+      }
+      if (req.body?.embedUrl !== undefined) {
+        await upsertSetting('schedule_gcal_embed_url', String(req.body.embedUrl).trim())
+      }
+      if (req.body?.webhookUrl !== undefined) {
+        await upsertSetting('schedule_gcal_webhook_url', String(req.body.webhookUrl).trim())
+      }
+
+      const updatedSettings = await getScheduleSettings()
+      res.json({
+        success: true,
+        message: 'Đã lưu cài đặt Lịch Trình & Google Calendar thành công!',
+        data: {
+          calendarId: updatedSettings.calendarId,
+          embedUrl: updatedSettings.embedUrl,
+          rawEmbedUrl: updatedSettings.rawEmbedUrl,
+          webhookUrl: updatedSettings.webhookUrl,
+          hasWebhook: Boolean(updatedSettings.webhookUrl)
+        }
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 7. Sửa một mục lịch (dành cho anh Tú)
   app.put('/api/v1/schedule/:id', async (req, res) => {
     try {
       const access = await verifyOwnerAccess(req)
@@ -552,7 +590,7 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
     }
   })
 
-  // 7. Xóa lịch (dành cho anh Tú)
+  // 8. Xóa lịch (dành cho anh Tú)
   app.delete('/api/v1/schedule/:id', async (req, res) => {
     try {
       const access = await verifyOwnerAccess(req)
@@ -569,44 +607,6 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
         await syncToGoogleCalendar('delete', deleted)
       }
       res.json({ success: true, message: 'Đã xóa mục lịch thành công.' })
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message })
-    }
-  })
-
-  // 8. Cập nhật cài đặt Mã bí mật & Google Calendar (dành cho anh Tú)
-  app.put('/api/v1/schedule/settings', async (req, res) => {
-    try {
-      const access = await verifyOwnerAccess(req)
-      if (!access.ok) {
-        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để lưu cài đặt.' })
-      }
-
-      if (req.body?.newSecret && String(req.body.newSecret).trim().length >= 4) {
-        await upsertSetting('schedule_secret_code', String(req.body.newSecret).trim())
-      }
-      if (req.body?.calendarId !== undefined) {
-        await upsertSetting('schedule_gcal_id', String(req.body.calendarId).trim())
-      }
-      if (req.body?.embedUrl !== undefined) {
-        await upsertSetting('schedule_gcal_embed_url', String(req.body.embedUrl).trim())
-      }
-      if (req.body?.webhookUrl !== undefined) {
-        await upsertSetting('schedule_gcal_webhook_url', String(req.body.webhookUrl).trim())
-      }
-
-      const updatedSettings = await getScheduleSettings()
-      res.json({
-        success: true,
-        message: 'Đã lưu cài đặt Lịch Trình & Google Calendar thành công!',
-        data: {
-          calendarId: updatedSettings.calendarId,
-          embedUrl: updatedSettings.embedUrl,
-          rawEmbedUrl: updatedSettings.rawEmbedUrl,
-          webhookUrl: updatedSettings.webhookUrl,
-          hasWebhook: Boolean(updatedSettings.webhookUrl)
-        }
-      })
     } catch (err) {
       res.status(500).json({ success: false, message: err.message })
     }
