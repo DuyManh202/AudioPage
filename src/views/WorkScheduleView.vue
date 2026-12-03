@@ -154,45 +154,9 @@
 
     <!-- 3. BỐ CỤC CHÍNH 2 CỘT: LỊCH CÔNG KHAI & GOOGLE CALENDAR (TRÁI) + FORM ĐẶT LỊCH KHÁCH (PHẢI) -->
     <div class="schedule-main-grid">
-      <!-- CỘT TRÁI: LỊCH THÁNG TRỰC QUAN + TAB GOOGLE CALENDAR -->
+      <!-- CỘT TRÁI: LỊCH THÁNG TRỰC QUAN -->
       <section class="calendar-panel-card">
-        <div class="panel-top-bar">
-          <div class="ios-segmented-control">
-            <button
-              type="button"
-              :class="['seg-btn', { active: calendarTab === 'visual' }]"
-              @click="calendarTab = 'visual'"
-            >
-              🗓️ Lịch Trực Quan
-            </button>
-            <button
-              type="button"
-              :class="['seg-btn', { active: calendarTab === 'google' }]"
-              @click="calendarTab = 'google'"
-            >
-              📆 Google Calendar
-            </button>
-          </div>
-
-          <button type="button" class="btn-refresh-cal" @click="fetchSchedule(false)" :disabled="isLoading">
-            {{ isLoading ? 'Đang tải...' : '↻ Làm mới' }}
-          </button>
-        </div>
-
-        <!-- Chú thích màu sắc chuẩn theo yêu cầu -->
-        <div class="color-legend-bar">
-          <div class="legend-item">
-            <span class="legend-swatch swatch-owner"></span>
-            <span><strong>Màu Xanh Dương:</strong> Lịch anh Tú lên &amp; Lịch khách <u>đã xác nhận OK</u></span>
-          </div>
-          <div class="legend-item">
-            <span class="legend-swatch swatch-pending"></span>
-            <span><strong>Màu Cam Vàng:</strong> Lịch khách mới đặt (<em>Chờ anh Tú xác nhận</em>)</span>
-          </div>
-        </div>
-
-        <!-- TAB 1: LỊCH THÁNG TRỰC QUAN -->
-        <div v-if="calendarTab === 'visual'" class="visual-calendar-wrap">
+        <div class="visual-calendar-wrap">
           <div class="cal-month-nav">
             <button type="button" class="cal-nav-btn" @click="changeMonth(-1)" aria-label="Tháng trước">‹</button>
             <div class="cal-month-title">
@@ -287,25 +251,6 @@
                 <p v-if="ev.note && ev.entryType === 'OWNER_TRIP'" class="event-note-line">📝 {{ ev.note }}</p>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- TAB 2: NHÚNG GOOGLE CALENDAR CÔNG KHAI -->
-        <div v-else class="google-calendar-wrap">
-          <div v-if="googleCalendar.embedUrl" class="gcal-iframe-box">
-            <iframe
-              :src="googleCalendar.embedUrl"
-              class="gcal-iframe"
-              frameborder="0"
-              scrolling="no"
-              title="Google Calendar Lịch Công Tác Tú Audio"
-            ></iframe>
-          </div>
-
-          <div v-else class="gcal-setup-empty">
-            <div class="gcal-empty-icon">📆</div>
-            <h3>Lịch Google Calendar đang được đồng bộ</h3>
-            <p>Anh/chị vui lòng xem ở tab <strong>🗓️ Lịch Trực Quan</strong> bên cạnh để tra cứu lịch mới nhất nhé!</p>
           </div>
         </div>
       </section>
