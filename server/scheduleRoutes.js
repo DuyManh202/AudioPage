@@ -122,7 +122,8 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
     )
     const map = {}
     for (const r of res.rows || []) {
-      map[r.key] = r.value || ''
+      const val = r.value
+      map[r.key] = typeof val === 'string' ? val : (val && typeof val === 'object' && typeof val.value === 'string' ? val.value : String(val ?? ''))
     }
     return {
       secretCode: (map.schedule_secret_code || '').trim() || DEFAULT_SECRET_CODE,
@@ -136,9 +137,9 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
   async function upsertSetting(key, value) {
     await query(
       `INSERT INTO system_settings (key, value, updated_at)
-       VALUES ($1, $2, CURRENT_TIMESTAMP)
+       VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
-      [key, String(value ?? '')]
+      [key, JSON.stringify(String(value ?? ''))]
     )
   }
 
