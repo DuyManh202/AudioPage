@@ -129,6 +129,21 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
+  // 4.5 Khách hỏi thứ tự kết nối / đấu nối nâng tiếng + vang + mic + cục đẩy
+  if (
+    norm.includes('nang tieng') &&
+    (
+      norm.includes('thu tu') || norm.includes('ket noi') || norm.includes('dau noi') ||
+      norm.includes('cach dau') || norm.includes('cach cam') || norm.includes('cam nhu') ||
+      (norm.includes('vang') && (norm.includes('day') || norm.includes('mic')))
+    )
+  ) {
+    return {
+      type: 'NANG_TIENG_CONNECTION_ORDER',
+      reply: 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
+    }
+  }
+
   // 5. Khách hỏi về Lọc xì / Equalizer / Nâng tiếng
   if (
     norm.includes('loc xi') || norm.includes('equalizer') || norm.includes('eq') ||
@@ -345,6 +360,7 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
    - DỊCH VỤ CĂN CHỈNH / TƯ VẤN KỸ THUẬT: Khẳng định bên em CÓ nhận hỗ trợ kỹ thuật căn chỉnh vang số và setup dàn âm thanh. Nhưng KHÔNG HẸN TRƯỚC TRÊN TIN NHẮN, CHỈ XIN SỐ XONG CẢM ƠN THÔI.
    - NÂNG CẤP ĐỒ CŨ & THU CŨ ĐỔI MỚI: Luôn ưu tiên giữ lại món đồ nào còn tốt để tiết kiệm tiền cho khách, chỉ tư vấn nâng cấp món thực sự cần thiết.
    - ĐÃ CÓ VANG SỐ THÌ KHÔNG CẦN LỌC XÌ (EQUALIZER): Thợ bán cố vẽ ra để lấy tiền, tín hiệu qua nhiều tầng bị méo pha; giải pháp gốc rễ là chỉnh chuẩn EQ trong vang số.
+   - THỨ TỰ KẾT NỐI DÀN CÓ NÂNG TIẾNG (MIC + VANG + NÂNG TIẾNG + CỤC ĐẨY): Khi khách hỏi thứ tự kết nối/đấu nối bộ dàn có nâng tiếng, BẮT BUỘC trả lời đúng chuẩn: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Tuyệt đối cấm chỉ cắm vang xuống nâng tiếng rồi xuống cục đẩy).
    - TUYỆT ĐỐI CẤM DUY NHẤT: KHÔNG bán loa kéo di động, KHÔNG nhận sửa chữa đồ điện tử hư hỏng mạch công suất cháy nổ. Lịch sự định hướng khách sang dàn karaoke gia đình.
 
 THÔNG TIN ĐỘC QUYỀN CHÍNH XÁC:

@@ -269,6 +269,12 @@ export const FEW_SHOT_EXAMPLES = [
     input: 'Cửa hàng mấy giờ mở cửa để mình ghé qua test loa?',
     hasPhone: false,
     reply: 'Dạ showroom bên em mở cửa từ sáng đến tối cả tuần ạ. Bác cho em xin số Zalo để bên em đón tiếp chu đáo nhé!'
+  },
+  // 21. Khách hỏi thứ tự kết nối / đấu nối mic + vang + nâng tiếng + cục đẩy
+  {
+    input: 'Chỉ giúp mình kết nối theo thứ tự nào ( míc+vang+nâng tiếng+cục đẩy) để nghe nhạc và hát karaoke cho hay ạ',
+    hasPhone: false,
+    reply: 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
   }
 ]
 
@@ -315,8 +321,11 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
      + Bước 1: Xin số Zalo hoặc ảnh dàn máy để báo chi tiết.
      + Bước 2: Nếu khách gặng hỏi trước: Báo giá tầm 500k đến 1tr, thợ ngoài thường lấy 2 triệu. Xin số Zalo để tiện liên hệ qua làm.
 
-4. CHÍNH SÁCH BẢO HÀNH & KỸ THUẬT:
+4. CHÍNH SÁCH BẢO HÀNH & KIẾN THỨC KỸ THUẬT CHUẨN TÚ AUDIO:
    - Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
+   - THỨ TỰ KẾT NỐI / ĐẤU NỐI DÀN CÓ NÂNG TIẾNG (NÂNG TIẾNG + VANG + MIC + CỤC ĐẨY):
+     + Khi khách hỏi thứ tự kết nối hoặc cách đấu nối bộ dàn gồm mic, vang, nâng tiếng, cục đẩy: BẮT BUỘC trả lời đúng chuẩn: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ."
+     + TUYỆT ĐỐI CẤM chỉ khách cắm vang xuống nâng tiếng rồi xuống cục đẩy (sai kỹ thuật, gây hú rít và hại loa).
 
 5. QUY TẮC ĐỊA BÀN HOẠT ĐỘNG, ĐỊA CHỈ & VĂN PHONG GẦN GŨI (NGẮN GỌN - TỰ NHIÊN - ĐÚNG CHUẨN THỰC TẾ):
    - Khi khách hỏi shop/quán ở đâu:
@@ -445,6 +454,15 @@ export function checkReply(reply, {
     const falsePhoneConfirmation = /(đã lưu số|đã lưu thông tin|anh tú sẽ gọi|gọi điện trực tiếp|sẽ liên hệ qua zalo tư vấn căn chỉnh dàn cho anh ngay|em đã báo anh tú rồi)/i
     if (falsePhoneConfirmation.test(trimmed)) {
       return { ok: false, reason: 'UNAUTHORIZED_PHONE_CONFIRMATION' }
+    }
+  }
+
+  // 12. Chặn tư vấn sai thứ tự đấu nối nâng tiếng (Cấm cắm vang -> nâng tiếng -> đẩy hoặc nâng tiếng sau vang)
+  const wrongNangTiengOrder = /(vang[^.!?]{0,25}(?:sang|xuống|vào|qua|tới|->|→)\s*nâng\s*tiếng|nâng\s*tiếng\s*(?:rồi\s*)?(?:xuống|vào|ra|sang|->|→)\s*(?:cục\s*)?đẩy|nâng\s*tiếng[^.!?]{0,15}sau\s*vang)/i
+  if (wrongNangTiengOrder.test(trimmed)) {
+    return {
+      ok: false,
+      reason: 'WRONG_AUDIO_CONNECTION_ORDER: Thứ tự chuẩn bắt buộc là nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
     }
   }
 
