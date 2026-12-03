@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto'
+import { randomUUID, createSign } from 'crypto'
 import jwt from 'jsonwebtoken'
 
 const DEFAULT_SECRET_CODE = process.env.SCHEDULE_SECRET_CODE || 'TUAUDIO2026'
@@ -117,7 +117,8 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
         'schedule_secret_code',
         'schedule_gcal_id',
         'schedule_gcal_embed_url',
-        'schedule_gcal_webhook_url'
+        'schedule_gcal_webhook_url',
+        'schedule_gcal_service_account'
       )`
     )
     const map = {}
@@ -130,7 +131,8 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       calendarId: (map.schedule_gcal_id || '').trim(),
       embedUrl: buildGoogleEmbedUrl(map.schedule_gcal_id, map.schedule_gcal_embed_url),
       rawEmbedUrl: (map.schedule_gcal_embed_url || '').trim(),
-      webhookUrl: (map.schedule_gcal_webhook_url || '').trim()
+      webhookUrl: (map.schedule_gcal_webhook_url || '').trim(),
+      serviceAccountJson: (map.schedule_gcal_service_account || '').trim()
     }
   }
 
@@ -168,11 +170,51 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
     return { ok: false }
   }
 
-  // Đồng bộ sự kiện sang Google Calendar thông qua Apps Script Webhook (nếu anh Tú đã cấu hình)
+  // Lấy Google OAuth2 Access Token từ Service Account JSON (không cần OAuth popup, không bao giờ bị Google chặn)
+  async function getServiceAccountAccessToken(serviceAccountJson) {
+    const sa = typeof serviceAccountJson === 'string' ? JSON.parse(serviceAccountJson) : serviceAccountJson
+    if (!sa?.client_email || !sa?.private_key) {
+      throw new Error('Thiếu client_email hoặc private_key trong Service Account JSON')
+    }
+    const now = Math.floor(Date.now() / 1000)
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url')
+    const claim = Buffer.from(JSON.stringify({
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/calendar.events',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: now,
+      exp: now + 3500
+    })).toString('base64url')
+
+    const signer = createSign('RSA-SHA256')
+    signer.update(`${header}.${claim}`)
+    signer.end()
+    const signature = signer.sign(sa.private_key, 'base64url')
+    const assertion = `${header}.${claim}.${signature}`
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion
+      }),
+      signal: AbortSignal.timeout(10000)
+    })
+    const tokenData = await tokenRes.json().catch(() => ({}))
+    if (!tokenData.access_token) {
+      throw new Error(tokenData.error_description || tokenData.error || 'Không lấy được Google Access Token')
+    }
+    return tokenData.access_token
+  }
+
+  // Đồng bộ sự kiện sang Google Calendar (Ưu tiên Google Calendar API v3 qua Service Account; dự phòng Apps Script Webhook)
   async function syncToGoogleCalendar(action, record) {
     try {
       const settings = await getScheduleSettings()
-      if (!settings.webhookUrl) return { synced: false, reason: 'NO_WEBHOOK' }
+      const hasSA = Boolean(settings.serviceAccountJson && settings.calendarId)
+      const hasWebhook = Boolean(settings.webhookUrl)
+      if (!hasSA && !hasWebhook) return { synced: false, reason: 'NOT_CONFIGURED' }
 
       const isConfirmed = record.entry_type === 'OWNER_TRIP' || record.status === 'CONFIRMED'
       const locationText = [record.district, record.province].filter(Boolean).join(', ')
@@ -193,21 +235,97 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       ].filter(Boolean).join('\n')
 
       // Google Calendar Event colorId:
-      // '9' = Blueberry (Xanh dương đậm - màu lịch anh Tú & khách đã xác nhận)
-      // '5' = Banana / '6' = Tangerine (Vàng/Cam - màu lịch khách vừa đặt chờ xác nhận)
+      // '9' = Blueberry (Xanh dương đậm - màu lịch anh Tú & khách đã xác nhận OK)
+      // '6' = Tangerine (Cam vàng - màu lịch khách vừa đặt chờ xác nhận)
+      const colorId = isConfirmed ? '9' : '6'
+      const startDateStr = normalizeDateStr(record.start_date)
+      const endDateStr = normalizeDateStr(record.end_date) || startDateStr
+      const startTimeStr = normalizeTimeStr(record.start_time, '08:00')
+      let endTimeStr = normalizeTimeStr(record.end_time, '18:00')
+      if (endDateStr === startDateStr && endTimeStr <= startTimeStr) {
+        endTimeStr = addHoursToTime(startTimeStr, 2)
+      }
+
+      // ƯU TIÊN 1: Gọi trực tiếp Google Calendar REST API v3 qua Service Account
+      if (hasSA) {
+        const accessToken = await getServiceAccountAccessToken(settings.serviceAccountJson)
+        const calEnc = encodeURIComponent(settings.calendarId)
+        const baseEventsUrl = `https://www.googleapis.com/calendar/v3/calendars/${calEnc}/events`
+
+        if (action === 'delete') {
+          if (!record.google_event_id) return { synced: true }
+          const delRes = await fetch(`${baseEventsUrl}/${encodeURIComponent(record.google_event_id)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(12000)
+          })
+          return { synced: delRes.ok || delRes.status === 404 || delRes.status === 410 }
+        }
+
+        const eventBody = {
+          summary: title,
+          location: locationText,
+          description: descriptionLines,
+          colorId,
+          start: {
+            dateTime: `${startDateStr}T${startTimeStr}:00+07:00`,
+            timeZone: 'Asia/Ho_Chi_Minh'
+          },
+          end: {
+            dateTime: `${endDateStr}T${endTimeStr}:00+07:00`,
+            timeZone: 'Asia/Ho_Chi_Minh'
+          }
+        }
+
+        let apiRes
+        if (record.google_event_id) {
+          apiRes = await fetch(`${baseEventsUrl}/${encodeURIComponent(record.google_event_id)}`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(eventBody),
+            signal: AbortSignal.timeout(12000)
+          })
+        }
+        if (!apiRes || apiRes.status === 404) {
+          apiRes = await fetch(baseEventsUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(eventBody),
+            signal: AbortSignal.timeout(12000)
+          })
+        }
+
+        const evData = await apiRes.json().catch(() => ({}))
+        if (!apiRes.ok) {
+          console.warn('[Google Calendar API v3 Error]:', apiRes.status, evData?.error?.message || JSON.stringify(evData))
+          return { synced: false, error: evData?.error?.message || `HTTP ${apiRes.status}` }
+        }
+        if (evData?.id && evData.id !== record.google_event_id) {
+          await query('UPDATE work_schedules SET google_event_id = $1 WHERE id = $2', [evData.id, record.id])
+        }
+        return { synced: true, eventId: evData?.id || record.google_event_id || '' }
+      }
+
+      // DỰ PHÒNG 2: Google Apps Script Webhook
       const payload = {
-        action, // 'upsert' | 'delete'
+        action,
         calendarId: settings.calendarId || 'primary',
         eventId: record.google_event_id || '',
         localId: record.id,
         title,
         location: locationText,
         description: descriptionLines,
-        startDate: normalizeDateStr(record.start_date),
-        endDate: normalizeDateStr(record.end_date),
-        startTime: normalizeTimeStr(record.start_time, '08:00'),
-        endTime: normalizeTimeStr(record.end_time, '18:00'),
-        colorId: isConfirmed ? '9' : '6',
+        startDate: startDateStr,
+        endDate: endDateStr,
+        startTime: startTimeStr,
+        endTime: endTimeStr,
+        colorId,
         status: record.status
       }
 
@@ -321,6 +439,8 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
             rawEmbedUrl: isOwner ? settings.rawEmbedUrl : '',
             webhookUrl: isOwner ? settings.webhookUrl : '',
             hasWebhook: Boolean(settings.webhookUrl),
+            hasServiceAccount: Boolean(settings.serviceAccountJson),
+            autoSyncEnabled: Boolean((settings.serviceAccountJson && settings.calendarId) || settings.webhookUrl),
             icsFeedUrl
           }
         }
@@ -527,6 +647,18 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       if (req.body?.webhookUrl !== undefined) {
         await upsertSetting('schedule_gcal_webhook_url', String(req.body.webhookUrl).trim())
       }
+      if (req.body?.serviceAccountJson !== undefined) {
+        const rawSa = String(req.body.serviceAccountJson).trim()
+        if (rawSa) {
+          const parsedSa = JSON.parse(rawSa)
+          if (!parsedSa.client_email || !parsedSa.private_key) {
+            return res.status(400).json({ success: false, message: 'JSON Service Account không hợp lệ (thiếu client_email hoặc private_key).' })
+          }
+          await upsertSetting('schedule_gcal_service_account', JSON.stringify(parsedSa))
+        } else {
+          await upsertSetting('schedule_gcal_service_account', '')
+        }
+      }
 
       const updatedSettings = await getScheduleSettings()
       res.json({
@@ -537,7 +669,9 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
           embedUrl: updatedSettings.embedUrl,
           rawEmbedUrl: updatedSettings.rawEmbedUrl,
           webhookUrl: updatedSettings.webhookUrl,
-          hasWebhook: Boolean(updatedSettings.webhookUrl)
+          hasWebhook: Boolean(updatedSettings.webhookUrl),
+          hasServiceAccount: Boolean(updatedSettings.serviceAccountJson),
+          autoSyncEnabled: Boolean((updatedSettings.serviceAccountJson && updatedSettings.calendarId) || updatedSettings.webhookUrl)
         }
       })
     } catch (err) {
