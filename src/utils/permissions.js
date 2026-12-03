@@ -170,6 +170,7 @@ export const canAccessMenu = (userOrRole, menuKey) => {
     'leads': ['leads.view'],
     'facebook-care': ['facebookcare.view'],
     'customer-map': ['customermap.view'],
+    'work-schedule': ['dashboard.view', 'leads.view'],
     'orders': ['orders.view'],
     'trade-ins': ['tradeins.view'],
     'products': ['products.view'],

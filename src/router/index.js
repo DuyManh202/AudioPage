@@ -86,6 +86,12 @@ const routes = [
         meta: { requiresAuth: true, menuKey: 'customer-map' }
       },
       {
+        path: 'work-schedule',
+        name: 'AdminWorkSchedule',
+        component: () => import('../views/admin/AdminWorkScheduleView.vue'),
+        meta: { requiresAuth: true, menuKey: 'work-schedule' }
+      },
+      {
         path: 'orders',
         name: 'AdminOrders',
         component: () => import('../views/admin/AdminOrdersView.vue'),

@@ -1,21 +1,12 @@
 <template>
   <div class="schedule-page container">
-    <!-- 1. HERO TRẠNG THÁI TRỰC TIẾP HÔM NAY & HÀNH TRÌNH SẮP ĐẾN -->
+    <!-- 1. HERO TRẠNG THÁI TRỰC TIẾP HÔM NAY & HÀNH TRÌNH SẮP ĐẾN (CHỈ DÀNH CHO KHÁCH) -->
     <section class="schedule-hero-card">
       <div class="hero-top-row">
         <div class="hero-live-pill">
           <span class="live-pulse-dot" aria-hidden="true"></span>
           <span>LỊCH CÔNG TÁC CÔNG KHAI • CẬP NHẬT TRỰC TIẾP</span>
         </div>
-        <button
-          type="button"
-          class="owner-quick-toggle"
-          :class="{ unlocked: isOwner }"
-          @click="openOwnerPanel"
-        >
-          <span>{{ isOwner ? '🔓 Đang mở quyền Anh Tú' : '🔐 Anh Tú lên lịch' }}</span>
-          <span v-if="pendingCount > 0" class="pending-badge">{{ pendingCount }} chờ duyệt</span>
-        </button>
       </div>
 
       <h1 class="hero-title">
@@ -161,7 +152,7 @@
       </transition>
     </section>
 
-    <!-- 3. BỐ CỤC CHÍNH 2 CỘT: LỊCH TRỰC QUAN & GOOGLE CALENDAR (TRÁI) + FORM 2 BÊN (PHẢI) -->
+    <!-- 3. BỐ CỤC CHÍNH 2 CỘT: LỊCH CÔNG KHAI & GOOGLE CALENDAR (TRÁI) + FORM ĐẶT LỊCH KHÁCH (PHẢI) -->
     <div class="schedule-main-grid">
       <!-- CỘT TRÁI: LỊCH THÁNG TRỰC QUAN + TAB GOOGLE CALENDAR -->
       <section class="calendar-panel-card">
@@ -200,7 +191,7 @@
           </div>
         </div>
 
-        <!-- TAB 1: LỊCH THÁNG TRỰC QUAN (REAL-TIME ĐỔI MÀU) -->
+        <!-- TAB 1: LỊCH THÁNG TRỰC QUAN -->
         <div v-if="calendarTab === 'visual'" class="visual-calendar-wrap">
           <div class="cal-month-nav">
             <button type="button" class="cal-nav-btn" @click="changeMonth(-1)" aria-label="Tháng trước">‹</button>
@@ -252,7 +243,7 @@
             </div>
           </div>
 
-          <!-- Chi tiết ngày đang chọn -->
+          <!-- Chi tiết ngày đang chọn (công khai, không lộ SĐT khách) -->
           <div class="selected-day-detail">
             <div class="day-detail-head">
               <div>
@@ -272,83 +263,34 @@
                 :key="ev.id"
                 :class="['event-detail-card', ev.isConfirmed ? 'card-owner-confirmed' : 'card-customer-pending']"
               >
-                <div class="event-card-top">
-                  <div class="event-badges">
-                    <span :class="['status-pill', ev.isConfirmed ? 'badge-confirmed' : 'badge-pending']">
-                      {{
-                        ev.entryType === 'OWNER_TRIP'
-                          ? '🚗 Lịch anh Tú lên'
-                          : ev.isConfirmed
-                            ? '✅ Khách đặt — Đã xác nhận OK'
-                            : '⏳ Khách đặt — Chờ xác nhận'
-                      }}
-                    </span>
-                    <span class="time-pill">🕒 {{ ev.startTime }} - {{ ev.endTime }}</span>
-                    <span v-if="ev.endDate > ev.startDate" class="range-pill">
-                      📆 {{ formatDateRangeShort(ev.startDate, ev.endDate) }}
-                    </span>
-                  </div>
+                <div class="event-badges">
+                  <span :class="['status-pill', ev.isConfirmed ? 'badge-confirmed' : 'badge-pending']">
+                    {{
+                      ev.entryType === 'OWNER_TRIP'
+                        ? '🚗 Lịch công tác Anh Tú'
+                        : ev.isConfirmed
+                          ? '✅ Lịch hẹn đã xác nhận'
+                          : '⏳ Khách mới đặt — Chờ xác nhận'
+                    }}
+                  </span>
+                  <span class="time-pill">🕒 {{ ev.startTime }} - {{ ev.endTime }}</span>
+                  <span v-if="ev.endDate > ev.startDate" class="range-pill">
+                    📆 {{ formatDateRangeShort(ev.startDate, ev.endDate) }}
+                  </span>
                 </div>
 
-                <div class="event-card-body">
-                  <div class="event-location-line">
-                    <strong>📍 {{ ev.province }}</strong>
-                    <span v-if="ev.district"> — {{ ev.district }}</span>
-                  </div>
-
-                  <div v-if="ev.entryType === 'CUSTOMER_BOOKING'" class="event-customer-line">
-                    <span>👤 {{ ev.customerName }}</span>
-                    <template v-if="isOwner && ev.customerPhone">
-                      <a :href="`tel:${ev.customerPhone}`" class="owner-phone-link">📞 {{ ev.customerPhone }}</a>
-                      <a
-                        :href="`https://zalo.me/${ev.customerPhone}`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="owner-zalo-link"
-                      >
-                        💬 Zalo
-                      </a>
-                    </template>
-                  </div>
-
-                  <p v-if="ev.note" class="event-note-line">📝 {{ ev.note }}</p>
+                <div class="event-location-line">
+                  <strong>📍 {{ ev.province }}</strong>
+                  <span v-if="ev.district"> — {{ ev.district }}</span>
                 </div>
 
-                <!-- Nút hành động dành riêng cho Anh Tú -->
-                <div v-if="isOwner" class="event-owner-actions">
-                  <button
-                    v-if="ev.entryType === 'CUSTOMER_BOOKING' && !ev.isConfirmed"
-                    type="button"
-                    class="btn-confirm-ok"
-                    :disabled="busyEventId === ev.id"
-                    @click="confirmBooking(ev, 'CONFIRMED')"
-                  >
-                    {{ busyEventId === ev.id ? 'Đang xử lý...' : '✅ Xác nhận OK (Đổi sang màu lịch anh Tú)' }}
-                  </button>
-                  <button
-                    v-else-if="ev.entryType === 'CUSTOMER_BOOKING' && ev.isConfirmed"
-                    type="button"
-                    class="btn-revert-pending"
-                    :disabled="busyEventId === ev.id"
-                    @click="confirmBooking(ev, 'PENDING')"
-                  >
-                    ↩️ Chuyển lại Chờ XN
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-delete-ev"
-                    :disabled="busyEventId === ev.id"
-                    @click="deleteScheduleItem(ev)"
-                  >
-                    🗑️ Xóa
-                  </button>
-                </div>
+                <p v-if="ev.note && ev.entryType === 'OWNER_TRIP'" class="event-note-line">📝 {{ ev.note }}</p>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 2: NHÚNG GOOGLE CALENDAR -->
+        <!-- TAB 2: NHÚNG GOOGLE CALENDAR CÔNG KHAI -->
         <div v-else class="google-calendar-wrap">
           <div v-if="googleCalendar.embedUrl" class="gcal-iframe-box">
             <iframe
@@ -362,54 +304,20 @@
 
           <div v-else class="gcal-setup-empty">
             <div class="gcal-empty-icon">📆</div>
-            <h3>Chưa gắn link nhúng Google Calendar</h3>
-            <p>
-              Anh Tú bấm vào mục <strong>🔐 Anh Tú lên lịch → ⚙️ Cài đặt Google Calendar</strong> để nhập Gmail / Calendar ID của anh. Nhúng xong lịch Google Calendar sẽ hiển thị trực tiếp ngay tại đây.
-            </p>
-            <button type="button" class="btn-match-book" @click="openOwnerSettings">
-              ⚙️ Mở Cài Đặt Google Calendar
-            </button>
-          </div>
-
-          <!-- Thanh đăng ký iCalendar (.ics) -->
-          <div class="ics-sync-bar">
-            <div class="ics-info">
-              <strong>📲 Đồng bộ lịch về điện thoại / Google Calendar (Feed .ics):</strong>
-              <code>{{ googleCalendar.icsFeedUrl }}</code>
-            </div>
-            <button type="button" class="btn-copy-small" @click="copyText(googleCalendar.icsFeedUrl, 'Đã copy link lịch .ics!')">
-              📋 Copy link .ics
-            </button>
+            <h3>Lịch Google Calendar đang được đồng bộ</h3>
+            <p>Anh/chị vui lòng xem ở tab <strong>🗓️ Lịch Trực Quan</strong> bên cạnh để tra cứu lịch mới nhất nhé!</p>
           </div>
         </div>
       </section>
 
-      <!-- CỘT PHẢI: FORM ĐẶT LỊCH CHO KHÁCH & QUẢN LÝ LỊCH CHO ANH TÚ -->
+      <!-- CỘT PHẢI: FORM ĐẶT LỊCH DÀNH RIÊNG CHO KHÁCH HÀNG -->
       <aside id="schedule-form-panel" class="form-panel-card">
-        <div class="ios-segmented-control form-mode-switch">
-          <button
-            type="button"
-            :class="['seg-btn', { active: formTab === 'customer' }]"
-            @click="formTab = 'customer'"
-          >
-            👤 Khách Đặt Lịch
-          </button>
-          <button
-            type="button"
-            :class="['seg-btn', { active: formTab === 'owner' }]"
-            @click="formTab = 'owner'"
-          >
-            🔐 Anh Tú Lên Lịch
-            <span v-if="pendingCount > 0" class="seg-badge">{{ pendingCount }}</span>
-          </button>
-        </div>
-
-        <!-- ==================== FORM PHÍA KHÁCH ==================== -->
-        <div v-if="formTab === 'customer'" class="customer-form-box">
+        <div class="customer-form-box">
           <div class="form-box-header">
+            <span class="form-tag-pill">ĐẶT LỊCH NHANH 30 GIÂY</span>
             <h2>📅 Đặt Lịch Làm Tận Nhà</h2>
             <p>
-              Điền khu vực và thời gian anh muốn làm. Gửi xong lịch sẽ <strong>tự động lên bảng lịch (màu cam vàng)</strong> để anh Tú liên hệ xác nhận ngay!
+              Điền nơi muốn làm và thời gian thuận tiện. Gửi xong lịch sẽ <strong>tự động lên bảng lịch (màu cam vàng)</strong>; sau khi anh Tú liên hệ xác nhận OK, ô lịch sẽ chuyển sang màu xanh chính thức!
             </p>
           </div>
 
@@ -514,284 +422,6 @@
             </button>
           </form>
         </div>
-
-        <!-- ==================== PHÍA ANH TÚ (MÃ BÍ MẬT) ==================== -->
-        <div v-else class="owner-panel-box">
-          <!-- CHƯA MỞ KHÓA -> NHẬP MÃ BÍ MẬT -->
-          <div v-if="!isOwner" class="secret-lock-box">
-            <div class="lock-icon-circle">🔐</div>
-            <h3>Khu vực dành riêng cho Anh Tú</h3>
-            <p>Nhập mã bí mật để lên lịch công tác nhiều ngày, xác nhận đổi màu lịch khách và cài đặt Google Calendar.</p>
-
-            <form @submit.prevent="verifyOwnerSecret" class="ios-form">
-              <div class="form-group">
-                <label>Mã bí mật</label>
-                <input
-                  v-model="secretInput"
-                  type="password"
-                  class="ios-input"
-                  placeholder="Nhập mã bí mật của anh Tú..."
-                  autocomplete="off"
-                  required
-                />
-              </div>
-              <div v-if="secretError" class="form-alert error">{{ secretError }}</div>
-              <button type="submit" class="btn-submit-owner" :disabled="verifyingSecret">
-                {{ verifyingSecret ? 'Đang kiểm tra...' : '🔓 Mở Khóa Quản Lý Lịch' }}
-              </button>
-            </form>
-          </div>
-
-          <!-- ĐÃ MỞ KHÓA -> QUẢN LÝ ĐẦY ĐỦ -->
-          <div v-else class="owner-unlocked-wrap">
-            <div class="owner-bar-top">
-              <span class="owner-verified-pill">🔓 Đã xác thực Anh Tú</span>
-              <button type="button" class="btn-lock-out" @click="lockOwnerMode">Khóa lại</button>
-            </div>
-
-            <div class="owner-sub-tabs">
-              <button
-                type="button"
-                :class="['sub-tab-btn', { active: ownerSubTab === 'create' }]"
-                @click="ownerSubTab = 'create'"
-              >
-                ➕ Lên Lịch Đi Làm
-              </button>
-              <button
-                type="button"
-                :class="['sub-tab-btn', { active: ownerSubTab === 'pending' }]"
-                @click="ownerSubTab = 'pending'"
-              >
-                ⏳ Duyệt Khách
-                <span v-if="pendingBookings.length > 0" class="mini-count">{{ pendingBookings.length }}</span>
-              </button>
-              <button
-                type="button"
-                :class="['sub-tab-btn', { active: ownerSubTab === 'settings' }]"
-                @click="ownerSubTab = 'settings'"
-              >
-                ⚙️ Google Cal
-              </button>
-            </div>
-
-            <!-- SUB-TAB 1: ANH TÚ LÊN LỊCH CÔNG TÁC (HỖ TRỢ NHIỀU NGÀY) -->
-            <form v-if="ownerSubTab === 'create'" @submit.prevent="submitOwnerTrip" class="ios-form">
-              <div class="form-group">
-                <label>Tỉnh / Thành phố công tác <span class="req">*</span></label>
-                <input
-                  v-model="ownerForm.province"
-                  list="vietnam-provinces-list"
-                  type="text"
-                  class="ios-input"
-                  placeholder="VD: Nghệ An, Thanh Hóa, Hà Nội..."
-                  required
-                />
-              </div>
-
-              <div class="form-group">
-                <label>Quận / Huyện / Tuyến đường</label>
-                <input
-                  v-model="ownerForm.district"
-                  type="text"
-                  class="ios-input"
-                  placeholder="VD: TP. Vinh - Cửa Lò - Diễn Châu"
-                />
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label>Từ ngày <span class="req">*</span></label>
-                  <input
-                    v-model="ownerForm.startDate"
-                    type="date"
-                    class="ios-input"
-                    required
-                    @change="syncOwnerEndDate"
-                  />
-                </div>
-                <div class="form-group">
-                  <label>Đến ngày (cả đợt)</label>
-                  <input
-                    v-model="ownerForm.endDate"
-                    type="date"
-                    class="ios-input"
-                    :min="ownerForm.startDate"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label>Từ giờ</label>
-                  <input v-model="ownerForm.startTime" type="time" class="ios-input" required />
-                </div>
-                <div class="form-group">
-                  <label>Đến giờ</label>
-                  <input v-model="ownerForm.endTime" type="time" class="ios-input" required />
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label>Ghi chú hành trình (hiển thị công khai)</label>
-                <textarea
-                  v-model="ownerForm.note"
-                  rows="2"
-                  class="ios-input ios-textarea"
-                  placeholder="VD: Đợt công tác lắp dàn & căn chỉnh vang số miễn phí tuyến QL1A..."
-                ></textarea>
-              </div>
-
-              <div v-if="ownerFeedback.message" :class="['form-alert', ownerFeedback.type]">
-                {{ ownerFeedback.message }}
-              </div>
-
-              <button type="submit" class="btn-submit-owner" :disabled="submittingOwner">
-                {{ submittingOwner ? 'Đang lưu...' : '🚗 Đăng Lịch Công Tác (Màu Xanh Anh Tú)' }}
-              </button>
-            </form>
-
-            <!-- SUB-TAB 2: DUYỆT LỊCH KHÁCH ĐẶT (BẤM OK ĐỔI MÀU) -->
-            <div v-else-if="ownerSubTab === 'pending'" class="pending-list-wrap">
-              <div v-if="pendingBookings.length === 0" class="pending-empty-box">
-                <span>✅</span>
-                <p>Không có lịch khách nào đang chờ xác nhận.</p>
-              </div>
-
-              <div v-else class="pending-cards-stack">
-                <div v-for="bk in pendingBookings" :key="bk.id" class="pending-booking-card">
-                  <div class="pb-head">
-                    <strong>👤 {{ bk.customerName }}</strong>
-                    <span class="pb-date">📅 {{ formatDateVN(bk.startDate) }} • {{ bk.startTime }}</span>
-                  </div>
-                  <div class="pb-location">📍 {{ bk.province }} — {{ bk.district }}</div>
-                  <div class="pb-contact">
-                    <a :href="`tel:${bk.customerPhone}`" class="owner-phone-link">📞 {{ bk.customerPhone }}</a>
-                    <a
-                      :href="`https://zalo.me/${bk.customerPhone}`"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="owner-zalo-link"
-                    >
-                      💬 Nhắn Zalo
-                    </a>
-                  </div>
-                  <p v-if="bk.note" class="pb-note">📝 {{ bk.note }}</p>
-                  <div class="pb-actions">
-                    <button
-                      type="button"
-                      class="btn-confirm-ok"
-                      :disabled="busyEventId === bk.id"
-                      @click="confirmBooking(bk, 'CONFIRMED')"
-                    >
-                      {{ busyEventId === bk.id ? 'Đang xác nhận...' : '✅ Xác nhận OK (Đổi sang màu lịch anh Tú)' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-delete-ev"
-                      :disabled="busyEventId === bk.id"
-                      @click="deleteScheduleItem(bk)"
-                    >
-                      🗑️ Hủy
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- SUB-TAB 3: CÀI ĐẶT GOOGLE CALENDAR & ĐỔI MÃ BÍ MẬT -->
-            <form v-else @submit.prevent="saveScheduleSettings" class="ios-form">
-              <div class="form-alert" :class="googleCalendar.autoSyncEnabled ? 'success' : 'error'" style="margin-bottom: 4px;">
-                {{
-                  googleCalendar.hasServiceAccount
-                    ? '✅ Đã kết nối Google Calendar API v3 (Service Account) — Tự động đẩy lịch & đổi màu Cam → Xanh dương tức thì!'
-                    : googleCalendar.hasWebhook
-                      ? '✅ Đã kết nối Google Calendar qua Apps Script Webhook.'
-                      : '⚠️ Đã nhúng lịch xem công khai. Nạp file JSON Service Account bên dưới để bật tự đẩy & tự đổi màu 2 chiều.'
-                }}
-              </div>
-
-              <div class="form-group">
-                <label>Nạp file JSON Google Service Account (.json)</label>
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  class="ios-input"
-                  @change="onServiceAccountFileChange"
-                />
-                <span v-if="settingsForm.serviceAccountFileName" class="field-hint" style="color: #047857; font-weight: 700;">
-                  Đã chọn file: {{ settingsForm.serviceAccountFileName }} (bấm Lưu Cài Đặt để kích hoạt)
-                </span>
-              </div>
-
-              <div class="form-group">
-                <label>Google Calendar ID</label>
-                <input
-                  v-model="settingsForm.calendarId"
-                  type="text"
-                  class="ios-input"
-                  placeholder="VD: tuaudio.vn@gmail.com"
-                />
-                <span class="field-hint">Dùng để tự động nhúng Google Calendar vào tab Google Calendar trên trang web (nhớ bật chế độ Công khai trong cài đặt lịch Google).</span>
-              </div>
-
-              <div class="form-group">
-                <label>Hoặc dán trực tiếp URL nhúng (Embed URL / thẻ iframe)</label>
-                <input
-                  v-model="settingsForm.embedUrl"
-                  type="text"
-                  class="ios-input"
-                  placeholder="https://calendar.google.com/calendar/embed?src=..."
-                />
-              </div>
-
-              <div class="form-group">
-                <label>Google Apps Script Webhook URL (Tự đẩy &amp; tự đổi màu Google Calendar)</label>
-                <input
-                  v-model="settingsForm.webhookUrl"
-                  type="url"
-                  class="ios-input"
-                  placeholder="https://script.google.com/macros/s/.../exec"
-                />
-                <div class="script-helper-row">
-                  <button type="button" class="btn-copy-small" @click="copyAppsScriptCode">
-                    📋 Copy mã Google Apps Script chuẩn
-                  </button>
-                  <button type="button" class="btn-link-guide" @click="showScriptGuide = !showScriptGuide">
-                    {{ showScriptGuide ? 'Ẩn hướng dẫn' : 'Xem cách gắn (1 phút)' }}
-                  </button>
-                </div>
-                <div v-if="showScriptGuide" class="script-guide-box">
-                  <ol>
-                    <li>Mở <a href="https://script.google.com" target="_blank" rel="noopener noreferrer">script.google.com</a> bằng Gmail chứa lịch của anh → bấm <strong>Dự án mới</strong>.</li>
-                    <li>Bấm nút <strong>Copy mã Google Apps Script chuẩn</strong> ở trên → dán đè toàn bộ vào trình soạn thảo.</li>
-                    <li>Bấm <strong>Triển khai (Deploy) → Triển khai mới → Ứng dụng web (Web app)</strong> → Chọn <em>Ai có quyền truy cập: Bất kỳ ai (Anyone)</em> → bấm <strong>Triển khai</strong> &amp; cấp quyền Calendar.</li>
-                    <li>Copy đường link <code>https://script.google.com/macros/s/.../exec</code> dán vào ô trên rồi bấm <strong>Lưu cài đặt</strong>.</li>
-                  </ol>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label>Đổi mã bí mật mới (để trống nếu giữ nguyên)</label>
-                <input
-                  v-model="settingsForm.newSecret"
-                  type="password"
-                  class="ios-input"
-                  placeholder="Nhập mã mới (tối thiểu 4 ký tự)..."
-                  autocomplete="new-password"
-                />
-              </div>
-
-              <div v-if="settingsFeedback.message" :class="['form-alert', settingsFeedback.type]">
-                {{ settingsFeedback.message }}
-              </div>
-
-              <button type="submit" class="btn-submit-owner" :disabled="savingSettings">
-                {{ savingSettings ? 'Đang lưu cài đặt...' : '💾 Lưu Cài Đặt' }}
-              </button>
-            </form>
-          </div>
-        </div>
       </aside>
     </div>
 
@@ -812,33 +442,19 @@ import {
   normalizeProvinceQuery
 } from '../data/vietnamProvinces'
 
-const SECRET_STORAGE_KEY = 'tuaudio_schedule_secret'
 const adminStore = useAdminStore()
 
 const isLoading = ref(false)
 const todayDate = ref(new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10))
-const isOwner = ref(false)
-const ownerSecret = ref(sessionStorage.getItem(SECRET_STORAGE_KEY) || '')
-
 const todayLocations = ref([])
 const upcomingTrips = ref([])
-const pendingCount = ref(0)
-const pendingBookings = ref([])
 const allItems = ref([])
 const googleCalendar = ref({
-  calendarId: '',
-  embedUrl: '',
-  rawEmbedUrl: '',
-  webhookUrl: '',
-  hasWebhook: false,
-  icsFeedUrl: 'https://api.amek.io.vn/api/v1/schedule/calendar.ics'
+  embedUrl: ''
 })
 
 // UI Tabs
 const calendarTab = ref('visual')
-const formTab = ref('customer')
-const ownerSubTab = ref('create')
-const showScriptGuide = ref(false)
 
 // Tra cứu nhanh theo tỉnh
 const checkProvinceQuery = ref('')
@@ -849,7 +465,6 @@ const initDate = new Date()
 const currentYear = ref(initDate.getFullYear())
 const currentMonth = ref(initDate.getMonth())
 const selectedDateStr = ref(todayDate.value)
-const busyEventId = ref('')
 
 // Form phía khách
 const customerForm = reactive({
@@ -863,63 +478,6 @@ const customerForm = reactive({
 })
 const submittingCustomer = ref(false)
 const customerFeedback = reactive({ type: '', message: '' })
-
-// Form mở khóa & lên lịch phía anh Tú
-const secretInput = ref('')
-const verifyingSecret = ref(false)
-const secretError = ref('')
-
-const ownerForm = reactive({
-  province: '',
-  district: '',
-  startDate: todayDate.value,
-  endDate: todayDate.value,
-  startTime: '08:00',
-  endTime: '18:00',
-  note: ''
-})
-const submittingOwner = ref(false)
-const ownerFeedback = reactive({ type: '', message: '' })
-
-// Form cài đặt Google Calendar & Mã bí mật
-const settingsForm = reactive({
-  calendarId: '',
-  embedUrl: '',
-  webhookUrl: '',
-  serviceAccountJson: '',
-  serviceAccountFileName: '',
-  newSecret: ''
-})
-
-function onServiceAccountFileChange(event) {
-  const file = event.target?.files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(String(reader.result || ''))
-      if (!parsed.client_email || !parsed.private_key) {
-        settingsFeedback.type = 'error'
-        settingsFeedback.message = 'File JSON không phải khóa Google Service Account hợp lệ.'
-        return
-      }
-      settingsForm.serviceAccountJson = JSON.stringify(parsed)
-      settingsForm.serviceAccountFileName = file.name
-      settingsFeedback.type = 'success'
-      settingsFeedback.message = `Đã đọc khóa Service Account (${parsed.client_email}). Bấm "Lưu Cài Đặt" để kết nối!`
-    } catch {
-      settingsFeedback.type = 'error'
-      settingsFeedback.message = 'Không đọc được nội dung file JSON.'
-    }
-  }
-  reader.readAsText(file)
-}
-const savingSettings = ref(false)
-const settingsFeedback = reactive({ type: '', message: '' })
-
-function getOwnerHeaders() {
-  return ownerSecret.value ? { 'x-schedule-secret': ownerSecret.value } : {}
-}
 
 function isSameProvince(a, b) {
   const na = normalizeProvinceQuery(a)
@@ -948,7 +506,6 @@ function formatDateRangeVN(startStr, endStr) {
   return `${formatDateVN(startStr)} → ${formatDateVN(endStr)}`
 }
 
-// Danh sách chuyến đi khớp với tỉnh khách đang tra cứu
 const matchedProvinceTrips = computed(() => {
   const q = normalizeProvinceQuery(checkProvinceQuery.value)
   if (!q) return []
@@ -959,12 +516,10 @@ const matchedProvinceTrips = computed(() => {
   })
 })
 
-// Sinh các ô lịch tháng (T2 -> CN)
 const calendarCells = computed(() => {
   const year = currentYear.value
   const month = currentMonth.value
   const firstDay = new Date(year, month, 1)
-  // JS getDay(): 0=CN, 1=T2 ... 6=T7 -> quy đổi 0=T2 ... 6=CN
   const startOffset = (firstDay.getDay() + 6) % 7
   const gridStart = new Date(year, month, 1 - startOffset)
 
@@ -975,7 +530,6 @@ const calendarCells = computed(() => {
     const m = String(dt.getMonth() + 1).padStart(2, '0')
     const d = String(dt.getDate()).padStart(2, '0')
     const dateStr = `${y}-${m}-${d}`
-
     const dayEvents = allItems.value.filter(ev => ev.startDate <= dateStr && ev.endDate >= dateStr)
 
     cells.push({
@@ -1018,7 +572,6 @@ function selectCalendarDay(dateStr) {
 }
 
 function scrollToBookingForm() {
-  formTab.value = 'customer'
   const el = document.getElementById('schedule-form-panel')
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -1045,86 +598,22 @@ function prefillDateOnly(dateStr) {
   scrollToBookingForm()
 }
 
-function openOwnerPanel() {
-  formTab.value = 'owner'
-  if (isOwner.value && pendingBookings.value.length > 0) {
-    ownerSubTab.value = 'pending'
-  }
-  const el = document.getElementById('schedule-form-panel')
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function openOwnerSettings() {
-  formTab.value = 'owner'
-  ownerSubTab.value = 'settings'
-  const el = document.getElementById('schedule-form-panel')
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function syncOwnerEndDate() {
-  if (!ownerForm.endDate || ownerForm.endDate < ownerForm.startDate) {
-    ownerForm.endDate = ownerForm.startDate
-  }
-}
-
 async function fetchSchedule(silent = true) {
   isLoading.value = true
   try {
-    const res = await apiRequest('/schedule/public', {
-      silent,
-      headers: getOwnerHeaders()
-    })
+    const res = await apiRequest('/schedule/public', { silent })
     if (res?.success && res.data) {
       todayDate.value = res.data.today || todayDate.value
-      isOwner.value = Boolean(res.data.isOwner)
       todayLocations.value = res.data.todayLocations || []
       upcomingTrips.value = res.data.upcomingTrips || []
-      pendingCount.value = res.data.pendingCount || 0
-      pendingBookings.value = res.data.pendingBookings || []
       allItems.value = res.data.items || []
-      googleCalendar.value = res.data.googleCalendar || googleCalendar.value
-
-      if (isOwner.value) {
-        settingsForm.calendarId = googleCalendar.value.calendarId || ''
-        settingsForm.embedUrl = googleCalendar.value.rawEmbedUrl || ''
-        settingsForm.webhookUrl = googleCalendar.value.webhookUrl || ''
-      }
+      googleCalendar.value = res.data.googleCalendar || { embedUrl: '' }
     }
   } catch (err) {
     console.warn('[Schedule fetch warning]:', err.message)
   } finally {
     isLoading.value = false
   }
-}
-
-async function verifyOwnerSecret() {
-  secretError.value = ''
-  verifyingSecret.value = true
-  try {
-    const clean = secretInput.value.trim()
-    const res = await apiRequest('/schedule/verify-secret', {
-      method: 'POST',
-      body: JSON.stringify({ secret: clean })
-    })
-    if (res?.success) {
-      ownerSecret.value = clean
-      sessionStorage.setItem(SECRET_STORAGE_KEY, clean)
-      secretInput.value = ''
-      await fetchSchedule(true)
-      adminStore.showNotice('Đã mở khóa chế độ quản lý lịch của anh Tú!', 'success')
-    }
-  } catch (err) {
-    secretError.value = err.message || 'Mã bí mật không đúng!'
-  } finally {
-    verifyingSecret.value = false
-  }
-}
-
-function lockOwnerMode() {
-  ownerSecret.value = ''
-  sessionStorage.removeItem(SECRET_STORAGE_KEY)
-  isOwner.value = false
-  fetchSchedule(true)
 }
 
 async function submitCustomerBooking() {
@@ -1167,207 +656,6 @@ async function submitCustomerBooking() {
   }
 }
 
-async function submitOwnerTrip() {
-  ownerFeedback.message = ''
-  submittingOwner.value = true
-  try {
-    const res = await apiRequest('/schedule/owner-trip', {
-      method: 'POST',
-      headers: getOwnerHeaders(),
-      body: JSON.stringify({
-        province: ownerForm.province,
-        district: ownerForm.district,
-        startDate: ownerForm.startDate,
-        endDate: ownerForm.endDate || ownerForm.startDate,
-        startTime: ownerForm.startTime,
-        endTime: ownerForm.endTime,
-        note: ownerForm.note
-      })
-    })
-    if (res?.success) {
-      ownerFeedback.type = 'success'
-      ownerFeedback.message = res.googleCalendarSynced
-        ? 'Đã đăng lịch công tác & đồng bộ tự động lên Google Calendar!'
-        : 'Đã đăng lịch công tác công khai lên website!'
-      const tripDate = ownerForm.startDate
-      ownerForm.district = ''
-      ownerForm.note = ''
-      await fetchSchedule(true)
-      if (tripDate) {
-        selectedDateStr.value = tripDate
-        const [y, m] = tripDate.split('-').map(Number)
-        currentYear.value = y
-        currentMonth.value = m - 1
-      }
-      adminStore.showNotice('Đã lên lịch công tác thành công!', 'success')
-    }
-  } catch (err) {
-    ownerFeedback.type = 'error'
-    ownerFeedback.message = err.message || 'Lỗi khi lưu lịch công tác.'
-  } finally {
-    submittingOwner.value = false
-  }
-}
-
-async function confirmBooking(ev, nextStatus = 'CONFIRMED') {
-  busyEventId.value = ev.id
-  try {
-    const res = await apiRequest(`/schedule/${ev.id}/confirm`, {
-      method: 'PATCH',
-      headers: getOwnerHeaders(),
-      body: JSON.stringify({ status: nextStatus })
-    })
-    if (res?.success) {
-      await fetchSchedule(true)
-      adminStore.showNotice(
-        nextStatus === 'CONFIRMED'
-          ? 'Đã xác nhận OK! Ô lịch khách đã đổi sang màu Xanh Dương giống lịch anh Tú.'
-          : 'Đã chuyển lại trạng thái Chờ xác nhận.',
-        'success'
-      )
-    }
-  } catch (err) {
-    adminStore.showNotice(err.message || 'Lỗi xác nhận lịch.', 'error')
-  } finally {
-    busyEventId.value = ''
-  }
-}
-
-async function deleteScheduleItem(ev) {
-  if (!window.confirm(`Xóa lịch "${ev.province}${ev.district ? ' - ' + ev.district : ''}" ngày ${formatDateVN(ev.startDate)}?`)) {
-    return
-  }
-  busyEventId.value = ev.id
-  try {
-    const res = await apiRequest(`/schedule/${ev.id}`, {
-      method: 'DELETE',
-      headers: getOwnerHeaders()
-    })
-    if (res?.success) {
-      await fetchSchedule(true)
-      adminStore.showNotice('Đã xóa lịch thành công.', 'success')
-    }
-  } catch (err) {
-    adminStore.showNotice(err.message || 'Không xóa được lịch.', 'error')
-  } finally {
-    busyEventId.value = ''
-  }
-}
-
-async function saveScheduleSettings() {
-  settingsFeedback.message = ''
-  savingSettings.value = true
-  try {
-    const payload = {
-      calendarId: settingsForm.calendarId,
-      embedUrl: settingsForm.embedUrl,
-      webhookUrl: settingsForm.webhookUrl
-    }
-    if (settingsForm.serviceAccountJson.trim()) {
-      payload.serviceAccountJson = settingsForm.serviceAccountJson.trim()
-    }
-    if (settingsForm.newSecret.trim()) {
-      if (settingsForm.newSecret.trim().length < 4) {
-        settingsFeedback.type = 'error'
-        settingsFeedback.message = 'Mã bí mật mới cần tối thiểu 4 ký tự.'
-        savingSettings.value = false
-        return
-      }
-      payload.newSecret = settingsForm.newSecret.trim()
-    }
-
-    const res = await apiRequest('/schedule/settings', {
-      method: 'PUT',
-      headers: getOwnerHeaders(),
-      body: JSON.stringify(payload)
-    })
-    if (res?.success) {
-      if (payload.newSecret) {
-        ownerSecret.value = payload.newSecret
-        sessionStorage.setItem(SECRET_STORAGE_KEY, payload.newSecret)
-        settingsForm.newSecret = ''
-      }
-      settingsForm.serviceAccountJson = ''
-      settingsForm.serviceAccountFileName = ''
-      settingsFeedback.type = 'success'
-      settingsFeedback.message = 'Đã lưu cài đặt Google Calendar & mã bí mật!'
-      await fetchSchedule(true)
-      adminStore.showNotice('Đã lưu cài đặt Lịch Trình thành công!', 'success')
-    }
-  } catch (err) {
-    settingsFeedback.type = 'error'
-    settingsFeedback.message = err.message || 'Lỗi lưu cài đặt.'
-  } finally {
-    savingSettings.value = false
-  }
-}
-
-const GOOGLE_APPS_SCRIPT_TEMPLATE = `function doPost(e) {
-  try {
-    var data = JSON.parse(e.postData.contents);
-    var cal = data.calendarId && data.calendarId !== 'primary'
-      ? CalendarApp.getCalendarById(data.calendarId)
-      : CalendarApp.getDefaultCalendar();
-
-    if (data.action === 'delete') {
-      if (data.eventId) {
-        var delEv = cal.getEventById(data.eventId);
-        if (delEv) delEv.deleteEvent();
-      }
-      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
-    }
-
-    var start = new Date(data.startDate + 'T' + (data.startTime || '08:00') + ':00+07:00');
-    var end = new Date((data.endDate || data.startDate) + 'T' + (data.endTime || '18:00') + ':00+07:00');
-    if (end <= start) end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-
-    var ev = null;
-    if (data.eventId) {
-      ev = cal.getEventById(data.eventId);
-    }
-
-    if (ev) {
-      ev.setTitle(data.title);
-      ev.setTime(start, end);
-      ev.setLocation(data.location || '');
-      ev.setDescription(data.description || '');
-    } else {
-      ev = cal.createEvent(data.title, start, end, {
-        location: data.location || '',
-        description: data.description || ''
-      });
-    }
-
-    // Đổi màu sự kiện: '9' = Xanh dương (Anh Tú / Đã xác nhận OK), '6' = Cam vàng (Khách chờ xác nhận)
-    if (data.colorId) {
-      ev.setColor(String(data.colorId));
-    }
-
-    return ContentService.createTextOutput(JSON.stringify({
-      ok: true,
-      eventId: ev.getId()
-    })).setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({
-      ok: false,
-      error: err.message
-    })).setMimeType(ContentService.MimeType.JSON);
-  }
-}`
-
-async function copyText(text, successMsg) {
-  try {
-    await navigator.clipboard.writeText(text)
-    adminStore.showNotice(successMsg, 'success')
-  } catch {
-    window.prompt('Copy đoạn mã sau:', text)
-  }
-}
-
-function copyAppsScriptCode() {
-  copyText(GOOGLE_APPS_SCRIPT_TEMPLATE, 'Đã copy mã Google Apps Script chuẩn! Dán vào script.google.com để bật đồng bộ 2 chiều.')
-}
-
 onMounted(() => {
   fetchSchedule(true)
 })
@@ -1381,7 +669,6 @@ onMounted(() => {
   gap: 22px;
 }
 
-/* 1. HERO CARD */
 .schedule-hero-card {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(24px) saturate(180%);
@@ -1431,42 +718,6 @@ onMounted(() => {
   50% { transform: scale(1.35); opacity: 0.55; }
 }
 
-.owner-quick-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  background: rgba(120, 120, 128, 0.08);
-  color: #1d1d1f;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.owner-quick-toggle:hover {
-  background: rgba(0, 122, 255, 0.1);
-  color: #007aff;
-  border-color: rgba(0, 122, 255, 0.25);
-}
-
-.owner-quick-toggle.unlocked {
-  background: #eff6ff;
-  border-color: #007aff;
-  color: #007aff;
-}
-
-.pending-badge {
-  background: #f59e0b;
-  color: #ffffff;
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
 .hero-title {
   margin: 0;
   font-size: clamp(1.55rem, 2.8vw, 2.2rem);
@@ -1488,7 +739,6 @@ onMounted(() => {
   max-width: 780px;
 }
 
-/* Today Live Location Box */
 .today-status-box {
   display: flex;
   align-items: center;
@@ -1581,7 +831,6 @@ onMounted(() => {
   transform: translateY(-1px);
 }
 
-/* Upcoming Strip */
 .upcoming-strip-section {
   display: flex;
   flex-direction: column;
@@ -1687,7 +936,6 @@ onMounted(() => {
   color: #475569;
 }
 
-/* 2. TRA CỨU NHANH THEO TỈNH */
 .province-checker-card {
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(0, 0, 0, 0.07);
@@ -1884,7 +1132,6 @@ onMounted(() => {
   background: #0062cc;
 }
 
-/* 3. MAIN 2-COLUMN GRID */
 .schedule-main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
@@ -1918,16 +1165,6 @@ onMounted(() => {
   gap: 4px;
 }
 
-.form-mode-switch {
-  width: 100%;
-  margin-bottom: 16px;
-}
-
-.form-mode-switch .seg-btn {
-  flex: 1;
-  justify-content: center;
-}
-
 .seg-btn {
   display: inline-flex;
   align-items: center;
@@ -1949,14 +1186,6 @@ onMounted(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
 }
 
-.seg-badge {
-  background: #f59e0b;
-  color: #ffffff;
-  font-size: 0.7rem;
-  padding: 1px 7px;
-  border-radius: 999px;
-}
-
 .btn-refresh-cal {
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: #f8fafc;
@@ -1968,7 +1197,6 @@ onMounted(() => {
   cursor: pointer;
 }
 
-/* Legend */
 .color-legend-bar {
   display: flex;
   flex-wrap: wrap;
@@ -2005,7 +1233,6 @@ onMounted(() => {
   border: 1.5px dashed #f59e0b;
 }
 
-/* Visual Month Calendar */
 .cal-month-nav {
   display: flex;
   align-items: center;
@@ -2139,7 +1366,6 @@ onMounted(() => {
   gap: 3px;
 }
 
-/* MÀU LỊCH CHUẨN PHÂN BIỆT 2 TRẠNG THÁI */
 .cal-event-pill {
   display: flex;
   align-items: center;
@@ -2153,14 +1379,12 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 
-/* Màu anh Tú lên lịch / Khách ĐÃ XÁC NHẬN OK -> Xanh dương đậm chuẩn Apple/Tú Audio */
 .cal-event-pill.pill-owner-confirmed {
   background: #007aff;
   color: #ffffff;
   border: 1px solid #0062cc;
 }
 
-/* Màu khách vừa đặt CHỜ XÁC NHẬN -> Nền Cam Vàng + chữ Nâu Cam đậm + viền nét đứt */
 .cal-event-pill.pill-customer-pending {
   background: #fef3c7;
   color: #b45309;
@@ -2184,7 +1408,6 @@ onMounted(() => {
   padding-left: 3px;
 }
 
-/* Selected Day Detail Panel */
 .selected-day-detail {
   margin-top: 18px;
   padding-top: 16px;
@@ -2289,88 +1512,12 @@ onMounted(() => {
   font-size: 0.94rem;
 }
 
-.event-customer-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 0.84rem;
-  font-weight: 600;
-}
-
-.owner-phone-link {
-  color: #0369a1;
-  font-weight: 800;
-  text-decoration: none;
-  background: #ffffff;
-  padding: 3px 9px;
-  border-radius: 8px;
-  border: 1px solid #bae6fd;
-}
-
-.owner-zalo-link {
-  color: #ffffff;
-  background: #0068ff;
-  font-weight: 700;
-  text-decoration: none;
-  padding: 3px 9px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-}
-
 .event-note-line {
   margin: 0;
   font-size: 0.82rem;
   color: #475569;
 }
 
-.event-owner-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 6px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.btn-confirm-ok {
-  background: #16a34a;
-  color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  padding: 7px 13px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.btn-confirm-ok:hover {
-  background: #15803d;
-}
-
-.btn-revert-pending {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fcd34d;
-  border-radius: 10px;
-  padding: 6px 11px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.btn-delete-ev {
-  background: #fee2e2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  padding: 6px 11px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* Google Calendar Embed */
 .gcal-iframe-box {
   border-radius: 16px;
   overflow: hidden;
@@ -2408,60 +1555,27 @@ onMounted(() => {
 
 .gcal-setup-empty p {
   margin: 0;
-  max-width: 460px;
+  max-width: 440px;
   font-size: 0.86rem;
   color: #475569;
   line-height: 1.5;
 }
 
-.ics-sync-bar {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+.form-tag-pill {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #c2410c;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
 }
 
-.ics-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 0.78rem;
-  color: #334155;
-  word-break: break-all;
-}
-
-.ics-info code {
-  color: #007aff;
-  font-weight: 700;
-}
-
-.btn-copy-small {
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #1d1d1f;
-  border-radius: 9px;
-  padding: 6px 12px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.btn-copy-small:hover {
-  border-color: #007aff;
-  color: #007aff;
-}
-
-/* RIGHT FORM PANEL */
 .form-box-header h2 {
   margin: 0 0 6px;
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 800;
   color: #1d1d1f;
 }
@@ -2593,237 +1707,9 @@ onMounted(() => {
   transform: translateY(-1px);
 }
 
-.btn-submit-owner {
-  background: #007aff;
-  color: #ffffff;
-  border: none;
-  border-radius: 14px;
-  padding: 12px 16px;
-  font-size: 0.9rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.28);
-}
-
-.btn-submit-customer:disabled,
-.btn-submit-owner:disabled {
+.btn-submit-customer:disabled {
   opacity: 0.65;
   cursor: not-allowed;
-}
-
-/* Secret Lock Box */
-.secret-lock-box {
-  text-align: center;
-  padding: 16px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lock-icon-circle {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto;
-  border-radius: 18px;
-  background: #eff6ff;
-  color: #007aff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.6rem;
-}
-
-.secret-lock-box h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  color: #1d1d1f;
-}
-
-.secret-lock-box p {
-  margin: 0 0 6px;
-  font-size: 0.82rem;
-  color: #515154;
-  line-height: 1.5;
-}
-
-.secret-lock-box .ios-form {
-  text-align: left;
-}
-
-/* Owner Unlocked Panel */
-.owner-bar-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.owner-verified-pill {
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: #047857;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.btn-lock-out {
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #64748b;
-  border-radius: 8px;
-  padding: 4px 10px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.owner-sub-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.sub-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 8px 6px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sub-tab-btn.active {
-  background: #007aff;
-  color: #ffffff;
-  border-color: #007aff;
-}
-
-.mini-count {
-  background: #f59e0b;
-  color: #ffffff;
-  font-size: 0.66rem;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
-.pending-empty-box {
-  text-align: center;
-  padding: 28px 14px;
-  background: #f8fafc;
-  border-radius: 14px;
-  color: #64748b;
-  font-size: 0.86rem;
-}
-
-.pending-cards-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 520px;
-  overflow-y: auto;
-}
-
-.pending-booking-card {
-  background: #fffbeb;
-  border: 1.5px dashed #f59e0b;
-  border-radius: 14px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pb-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 0.86rem;
-  color: #78350f;
-}
-
-.pb-date {
-  font-size: 0.76rem;
-  font-weight: 800;
-  color: #b45309;
-}
-
-.pb-location {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #1d1d1f;
-}
-
-.pb-contact {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pb-note {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #475569;
-}
-
-.pb-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-.field-hint {
-  font-size: 0.74rem;
-  color: #6e6e73;
-  line-height: 1.4;
-}
-
-.script-helper-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-.btn-link-guide {
-  background: none;
-  border: none;
-  color: #007aff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0;
-  text-decoration: underline;
-}
-
-.script-guide-box {
-  margin-top: 6px;
-  padding: 10px 12px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  border-radius: 12px;
-  font-size: 0.78rem;
-  color: #0f172a;
-}
-
-.script-guide-box ol {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
 }
 
 .fade-up-enter-active,
