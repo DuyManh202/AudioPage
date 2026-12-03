@@ -281,6 +281,12 @@ export const FEW_SHOT_EXAMPLES = [
     input: 'Bên mình có thu mua dàn âm thanh cũ ko a',
     hasPhone: false,
     reply: 'Dạ bên em CÓ nhận thu mua và thu cũ đổi mới dàn âm thanh cũ anh nhé. Anh cho em xin số Zalo gửi ảnh bộ dàn để bên em định giá hỗ trợ ạ!'
+  },
+  // 23. Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch làm
+  {
+    input: 'Bao giờ anh đi qua Thanh Hóa vậy, tôi muốn đặt lịch chỉnh dàn?',
+    hasPhone: false,
+    reply: 'Dạ anh xem lịch công tác các tỉnh và đặt lịch trực tiếp tại https://www.amek.io.vn/lich-trinh giúp em nhé, anh Tú sẽ liên hệ xác nhận ngay ạ!'
   }
 ]
 
@@ -329,6 +335,8 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
    - Khách hỏi THU MUA DÀN ÂM THANH CŨ / THU CŨ ĐỔI MỚI:
      + Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (loa, đẩy, vang, micro, dàn karaoke cũ).
      + TUYỆT ĐỐI CẤM từ chối hay nói "không thu mua đồ cũ". Xin số Zalo để khách gửi ảnh bộ dàn cũ cho bên em định giá hỗ trợ.
+   - Khách hỏi LỊCH CÔNG TÁC / KHI NÀO ĐẾN TỈNH NÀO / MUỐN ĐẶT LỊCH LÀM:
+     + Gửi đường link form lịch công tác & đặt lịch chính thức: https://www.amek.io.vn/lich-trinh để khách kiểm tra tỉnh anh Tú đang ở, ngày sắp đến và điền thông tin đặt lịch trực tiếp lên lịch của anh Tú.
 
 4. CHÍNH SÁCH BẢO HÀNH & KIẾN THỨC KỸ THUẬT CHUẨN TÚ AUDIO:
    - Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
@@ -429,8 +437,9 @@ export function checkReply(reply, {
     return { ok: false, reason: 'REDUNDANT_PHONE_REQUEST' }
   }
 
-  // 7. Chuẩn hóa để đếm câu chính xác
+  // 7. Chuẩn hóa để đếm câu chính xác (không tách dấu chấm trong URL hoặc số)
   const normalizedForSentenceCount = trimmed
+    .replace(/https?:\/\/\S+/gi, 'LINK') // tránh đếm dấu chấm trong URL thành nhiều câu
     .replace(/(?<=\d)\.(?=\d)/g, '') // xóa chấm trong số
     .replace(/(?<!\p{L})(tp|p)\./giu, '$1') // chỉ khớp TP. và P.
     .replace(/^(dạ\s+(?:em\s+)?(?:chào|cảm ơn)[^.!?…\n]{1,35})[!]/iu, '$1,') // gộp dấu ! sau lời chào ngắn

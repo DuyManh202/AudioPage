@@ -115,6 +115,18 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
+  // 3.95 Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch hẹn
+  if (
+    norm.includes('lich cong tac') || norm.includes('lich di lam') || norm.includes('dat lich') ||
+    norm.includes('bao gio qua') || norm.includes('khi nao qua') || norm.includes('khi nao den') ||
+    norm.includes('bao gio den') || norm.includes('dang o tinh nao') || norm.includes('lich trinh')
+  ) {
+    return {
+      type: 'WORK_SCHEDULE_LINK',
+      reply: 'Dạ anh xem ngay lịch công tác các tỉnh anh Tú đang ở / sắp đến và điền form đặt lịch trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Gửi xong lịch tự hiện lên bảng và anh Tú sẽ liên hệ xác nhận ngay!'
+    }
+  }
+
   // 4. Khách hỏi dịch vụ Căn chỉnh / Setup tận nhà / Chi phí đi lại
   if (
     norm.includes('setup') || norm.includes('can chinh') || norm.includes('chinh giup') ||

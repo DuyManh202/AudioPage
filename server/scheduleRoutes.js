@@ -1,0 +1,668 @@
+import { randomUUID } from 'crypto'
+import jwt from 'jsonwebtoken'
+
+const DEFAULT_SECRET_CODE = process.env.SCHEDULE_SECRET_CODE || 'TUAUDIO2026'
+
+// Lấy ngày hiện tại theo múi giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
+export function getTodayVietnamDate() {
+  const now = new Date()
+  const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000)
+  return vnTime.toISOString().slice(0, 10)
+}
+
+function normalizeDateStr(val) {
+  if (!val) return ''
+  if (val instanceof Date) {
+    // PostgreSQL DATE trả về Date object ở local midnight -> format YYYY-MM-DD an toàn
+    const y = val.getFullYear()
+    const m = String(val.getMonth() + 1).padStart(2, '0')
+    const d = String(val.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const str = String(val).trim()
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/)
+  return match ? match[1] : ''
+}
+
+function normalizeTimeStr(val, fallback = '08:00') {
+  const str = String(val || '').trim()
+  const match = str.match(/^(\d{1,2}):(\d{2})/)
+  if (!match) return fallback
+  const h = Math.min(23, Math.max(0, Number(match[1])))
+  const m = Math.min(59, Math.max(0, Number(match[2])))
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+function addHoursToTime(timeStr, hoursToAdd = 2) {
+  const [h, m] = normalizeTimeStr(timeStr, '09:00').split(':').map(Number)
+  const nextH = Math.min(23, h + hoursToAdd)
+  return `${String(nextH).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+function cleanPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.startsWith('84') && digits.length >= 10) {
+    return '0' + digits.slice(2)
+  }
+  return digits
+}
+
+function isValidViPhone(phone) {
+  const d = cleanPhone(phone)
+  return /^0[235789]\d{8,9}$/.test(d)
+}
+
+function buildGoogleEmbedUrl(calendarId, customEmbedUrl) {
+  const custom = String(customEmbedUrl || '').trim()
+  if (custom) {
+    // Nếu người dùng dán cả thẻ <iframe src="..."> thì tự trích xuất URL bên trong
+    const iframeMatch = custom.match(/src=["']([^"']+)["']/i)
+    return iframeMatch ? iframeMatch[1] : custom
+  }
+  const calId = String(calendarId || '').trim()
+  if (!calId) return ''
+  return `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calId)}&ctz=Asia%2FHo_Chi_Minh&showTitle=0&showPrint=0&showCalendars=0&mode=MONTH`
+}
+
+function formatIcsDateTime(dateStr, timeStr) {
+  const d = normalizeDateStr(dateStr).replace(/-/g, '')
+  const t = normalizeTimeStr(timeStr, '08:00').replace(/:/g, '') + '00'
+  return `${d}T${t}`
+}
+
+function escapeIcsText(text) {
+  return String(text || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;')
+}
+
+/**
+ * Tự động tạo bảng work_schedules trong PostgreSQL
+ */
+export async function ensureWorkScheduleSchema(query) {
+  await query(`
+    CREATE TABLE IF NOT EXISTS work_schedules (
+      id VARCHAR(60) PRIMARY KEY,
+      entry_type VARCHAR(30) NOT NULL CHECK (entry_type IN ('OWNER_TRIP', 'CUSTOMER_BOOKING')),
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('CONFIRMED', 'PENDING', 'CANCELLED')),
+      province VARCHAR(100) NOT NULL,
+      district VARCHAR(120) NOT NULL DEFAULT '',
+      start_date DATE NOT NULL,
+      end_date DATE NOT NULL,
+      start_time VARCHAR(10) NOT NULL DEFAULT '08:00',
+      end_time VARCHAR(10) NOT NULL DEFAULT '18:00',
+      customer_name VARCHAR(150) DEFAULT '',
+      customer_phone VARCHAR(30) DEFAULT '',
+      note TEXT DEFAULT '',
+      source VARCHAR(40) DEFAULT 'WEB',
+      google_event_id VARCHAR(255) DEFAULT '',
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `)
+  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_dates ON work_schedules(start_date, end_date)')
+  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_province ON work_schedules(province)')
+}
+
+/**
+ * Đăng ký toàn bộ API Lịch Trình Công Tác & Đặt Lịch lên Express App
+ */
+export function registerScheduleRoutes(app, { query, jwtSecret }) {
+  // Helper đọc cấu hình lịch trình từ system_settings
+  async function getScheduleSettings() {
+    const res = await query(
+      `SELECT key, value FROM system_settings WHERE key IN (
+        'schedule_secret_code',
+        'schedule_gcal_id',
+        'schedule_gcal_embed_url',
+        'schedule_gcal_webhook_url'
+      )`
+    )
+    const map = {}
+    for (const r of res.rows || []) {
+      map[r.key] = r.value || ''
+    }
+    return {
+      secretCode: (map.schedule_secret_code || '').trim() || DEFAULT_SECRET_CODE,
+      calendarId: (map.schedule_gcal_id || '').trim(),
+      embedUrl: buildGoogleEmbedUrl(map.schedule_gcal_id, map.schedule_gcal_embed_url),
+      rawEmbedUrl: (map.schedule_gcal_embed_url || '').trim(),
+      webhookUrl: (map.schedule_gcal_webhook_url || '').trim()
+    }
+  }
+
+  async function upsertSetting(key, value) {
+    await query(
+      `INSERT INTO system_settings (key, value, updated_at)
+       VALUES ($1, $2, CURRENT_TIMESTAMP)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+      [key, String(value ?? '')]
+    )
+  }
+
+  // Kiểm tra quyền anh Tú: chấp nhận mã bí mật (x-schedule-secret) HOẶC Admin JWT hợp lệ
+  async function verifyOwnerAccess(req) {
+    const providedSecret = String(req.headers['x-schedule-secret'] || req.body?.secret || '').trim()
+    if (providedSecret) {
+      const settings = await getScheduleSettings()
+      if (providedSecret === settings.secretCode) {
+        return { ok: true, via: 'SECRET' }
+      }
+    }
+
+    const authHeader = String(req.headers.authorization || '')
+    if (authHeader.startsWith('Bearer ') && jwtSecret) {
+      try {
+        const token = authHeader.slice(7).trim()
+        const decoded = jwt.verify(token, jwtSecret)
+        if (decoded && decoded.id) {
+          return { ok: true, via: 'ADMIN_JWT', user: decoded }
+        }
+      } catch {
+        // Ignore invalid JWT
+      }
+    }
+    return { ok: false }
+  }
+
+  // Đồng bộ sự kiện sang Google Calendar thông qua Apps Script Webhook (nếu anh Tú đã cấu hình)
+  async function syncToGoogleCalendar(action, record) {
+    try {
+      const settings = await getScheduleSettings()
+      if (!settings.webhookUrl) return { synced: false, reason: 'NO_WEBHOOK' }
+
+      const isConfirmed = record.entry_type === 'OWNER_TRIP' || record.status === 'CONFIRMED'
+      const locationText = [record.district, record.province].filter(Boolean).join(', ')
+      const title = record.entry_type === 'OWNER_TRIP'
+        ? `🚗 [Tú Audio] Công tác: ${locationText}`
+        : isConfirmed
+          ? `✅ [Đã XN] Khách: ${record.customer_name || 'Khách'} - ${locationText}`
+          : `⏳ [Chờ XN] Khách đặt: ${record.customer_name || 'Khách'} - ${locationText}`
+
+      const descriptionLines = [
+        `Loại: ${record.entry_type === 'OWNER_TRIP' ? 'Lịch anh Tú lên' : 'Lịch khách đặt'}`,
+        `Trạng thái: ${isConfirmed ? 'ĐÃ XÁC NHẬN OK (Màu lịch anh Tú)' : 'CHỜ XÁC NHẬN (Màu chờ duyệt)'}`,
+        `Khu vực: ${locationText}`,
+        record.customer_name ? `Khách hàng: ${record.customer_name}` : '',
+        record.customer_phone ? `SĐT/Zalo: ${record.customer_phone}` : '',
+        record.note ? `Ghi chú: ${record.note}` : '',
+        `Mã lịch: ${record.id}`
+      ].filter(Boolean).join('\n')
+
+      // Google Calendar Event colorId:
+      // '9' = Blueberry (Xanh dương đậm - màu lịch anh Tú & khách đã xác nhận)
+      // '5' = Banana / '6' = Tangerine (Vàng/Cam - màu lịch khách vừa đặt chờ xác nhận)
+      const payload = {
+        action, // 'upsert' | 'delete'
+        calendarId: settings.calendarId || 'primary',
+        eventId: record.google_event_id || '',
+        localId: record.id,
+        title,
+        location: locationText,
+        description: descriptionLines,
+        startDate: normalizeDateStr(record.start_date),
+        endDate: normalizeDateStr(record.end_date),
+        startTime: normalizeTimeStr(record.start_time, '08:00'),
+        endTime: normalizeTimeStr(record.end_time, '18:00'),
+        colorId: isConfirmed ? '9' : '6',
+        status: record.status
+      }
+
+      const res = await fetch(settings.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal: AbortSignal.timeout(12000)
+      })
+      const text = await res.text()
+      let parsed = {}
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        parsed = {}
+      }
+
+      if (action === 'upsert' && parsed?.eventId && parsed.eventId !== record.google_event_id) {
+        await query('UPDATE work_schedules SET google_event_id = $1 WHERE id = $2', [parsed.eventId, record.id])
+        return { synced: true, eventId: parsed.eventId }
+      }
+      return { synced: res.ok, eventId: parsed?.eventId || record.google_event_id || '' }
+    } catch (err) {
+      console.warn('[Google Calendar Sync Warning]:', err.message)
+      return { synced: false, error: err.message }
+    }
+  }
+
+  function serializeRow(row, includePrivate = false) {
+    const startDate = normalizeDateStr(row.start_date)
+    const endDate = normalizeDateStr(row.end_date) || startDate
+    const isOwnerTrip = row.entry_type === 'OWNER_TRIP'
+    const isConfirmed = isOwnerTrip || row.status === 'CONFIRMED'
+
+    return {
+      id: row.id,
+      entryType: row.entry_type,
+      status: row.status,
+      isConfirmed,
+      province: row.province,
+      district: row.district || '',
+      startDate,
+      endDate,
+      startTime: normalizeTimeStr(row.start_time, '08:00'),
+      endTime: normalizeTimeStr(row.end_time, '18:00'),
+      customerName: includePrivate
+        ? (row.customer_name || '')
+        : (isOwnerTrip ? 'Anh Tú Audio' : (row.customer_name ? `${String(row.customer_name).trim().split(/\s+/).slice(-1)[0]} (Khách đặt)` : 'Khách đặt lịch')),
+      customerPhone: includePrivate ? (row.customer_phone || '') : '',
+      note: includePrivate ? (row.note || '') : (isOwnerTrip ? (row.note || '') : ''),
+      source: row.source || 'WEB',
+      googleEventId: includePrivate ? (row.google_event_id || '') : '',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  // 1. Lấy dữ liệu lịch công khai (và đầy đủ nếu anh Tú đã mở khóa bằng mã bí mật / Admin)
+  app.get('/api/v1/schedule/public', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      const isOwner = access.ok
+      const today = getTodayVietnamDate()
+      const settings = await getScheduleSettings()
+
+      const rowsRes = await query(
+        `SELECT * FROM work_schedules
+         WHERE status != 'CANCELLED'
+         ORDER BY start_date ASC, start_time ASC, created_at DESC`
+      )
+
+      const items = rowsRes.rows.map(r => serializeRow(r, isOwner))
+
+      // Xác định tỉnh anh Tú đang ở hôm nay (ưu tiên chuyến đi OWNER_TRIP đang diễn ra hôm nay, sau đó lịch CONFIRMED hôm nay)
+      const todayOwnerTrips = items.filter(
+        it => it.entryType === 'OWNER_TRIP' && it.startDate <= today && it.endDate >= today
+      )
+      const todayConfirmedBookings = items.filter(
+        it => it.entryType === 'CUSTOMER_BOOKING' && it.status === 'CONFIRMED' && it.startDate <= today && it.endDate >= today
+      )
+      const todayLocations = todayOwnerTrips.length > 0 ? todayOwnerTrips : todayConfirmedBookings
+
+      // Các tỉnh sắp đến (từ hôm nay trở đi, đã xác nhận hoặc do anh Tú lên lịch)
+      const upcomingTrips = items.filter(
+        it => it.isConfirmed && it.endDate >= today
+      )
+
+      // Lịch khách chờ xác nhận (để đếm badge cho anh Tú)
+      const pendingBookings = isOwner
+        ? items.filter(it => it.entryType === 'CUSTOMER_BOOKING' && it.status === 'PENDING')
+        : []
+
+      const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https'
+      const host = req.headers['x-forwarded-host'] || req.get('host') || 'api.amek.io.vn'
+      const icsFeedUrl = `${protocol}://${host}/api/v1/schedule/calendar.ics`
+
+      res.json({
+        success: true,
+        data: {
+          today,
+          isOwner,
+          todayLocations,
+          upcomingTrips,
+          pendingCount: items.filter(it => it.entryType === 'CUSTOMER_BOOKING' && it.status === 'PENDING').length,
+          pendingBookings,
+          items,
+          googleCalendar: {
+            calendarId: isOwner ? settings.calendarId : '',
+            embedUrl: settings.embedUrl,
+            rawEmbedUrl: isOwner ? settings.rawEmbedUrl : '',
+            webhookUrl: isOwner ? settings.webhookUrl : '',
+            hasWebhook: Boolean(settings.webhookUrl),
+            icsFeedUrl
+          }
+        }
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Lỗi tải lịch công tác: ' + err.message })
+    }
+  })
+
+  // 2. Xác thực Mã bí mật của anh Tú
+  app.post('/api/v1/schedule/verify-secret', async (req, res) => {
+    try {
+      const provided = String(req.body?.secret || '').trim()
+      if (!provided) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập mã bí mật.' })
+      }
+      const settings = await getScheduleSettings()
+      if (provided !== settings.secretCode) {
+        return res.status(401).json({ success: false, message: 'Mã bí mật không chính xác!' })
+      }
+      res.json({ success: true, verified: true, message: 'Đã mở khóa chế độ quản lý lịch của anh Tú.' })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 3. Phía KHÁCH đặt lịch (Tự động lên lịch với màu Chờ Xác Nhận + đẩy CRM Leads + đồng bộ Google Calendar)
+  app.post('/api/v1/schedule/customer-booking', async (req, res) => {
+    try {
+      const province = String(req.body?.province || '').trim()
+      const district = String(req.body?.district || '').trim()
+      const date = normalizeDateStr(req.body?.date || req.body?.startDate)
+      const time = normalizeTimeStr(req.body?.time || req.body?.startTime, '09:00')
+      const customerName = String(req.body?.customerName || '').trim()
+      const customerPhone = cleanPhone(req.body?.customerPhone || '')
+      const note = String(req.body?.note || '').trim()
+      const source = String(req.body?.source || 'WEB_SCHEDULE').trim().slice(0, 40)
+
+      if (!province) {
+        return res.status(400).json({ success: false, message: 'Vui lòng chọn Tỉnh / Thành phố muốn làm.' })
+      }
+      if (!district) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập Quận / Huyện hoặc khu vực.' })
+      }
+      if (!date) {
+        return res.status(400).json({ success: false, message: 'Vui lòng chọn ngày muốn làm.' })
+      }
+      if (!isValidViPhone(customerPhone)) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập đúng số điện thoại / Zalo (10 số) để anh Tú liên hệ xác nhận.' })
+      }
+
+      const id = 'SCH-KH-' + randomUUID().slice(0, 8).toUpperCase()
+      const endTime = addHoursToTime(time, 2)
+
+      const insertRes = await query(
+        `INSERT INTO work_schedules
+          (id, entry_type, status, province, district, start_date, end_date, start_time, end_time, customer_name, customer_phone, note, source)
+         VALUES ($1, 'CUSTOMER_BOOKING', 'PENDING', $2, $3, $4, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *`,
+        [id, province, district, date, time, endTime, customerName || 'Khách đặt lịch', customerPhone, note, source]
+      )
+      const created = insertRes.rows[0]
+
+      // Tự động đẩy sang bảng leads để anh Tú nhận chuông báo & thông tin liên hệ xác nhận trong CRM
+      try {
+        const leadId = 'LD-SCH-' + randomUUID().slice(0, 8).toUpperCase()
+        const fullAddr = `${district}, ${province}`
+        const leadNote = `Đặt lịch trên trang Lịch Công Tác ngày ${date} lúc ${time} tại ${fullAddr}.${note ? ' Ghi chú: ' + note : ''}`
+        await query(
+          `INSERT INTO leads (id, name, phone, address, interest, status, notes, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, 'MOI', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+          [
+            leadId,
+            customerName || `Khách đặt lịch (${province})`,
+            customerPhone,
+            fullAddr,
+            `Đặt lịch công tác (${date} ${time})`,
+            leadNote
+          ]
+        )
+      } catch (leadErr) {
+        console.warn('[Schedule -> Leads sync warning]:', leadErr.message)
+      }
+
+      // Đồng bộ Google Calendar (màu Chờ xác nhận)
+      const gcalSync = await syncToGoogleCalendar('upsert', created)
+
+      res.status(201).json({
+        success: true,
+        message: 'Đã gửi lịch hẹn thành công! Lịch của anh đã hiển thị trên bảng lịch (trạng thái Chờ xác nhận), anh Tú sẽ liên hệ xác nhận ngay.',
+        data: serializeRow(created, true),
+        googleCalendarSynced: gcalSync.synced
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Không thể gửi lịch hẹn: ' + err.message })
+    }
+  })
+
+  // 4. Phía ANH TÚ lên lịch công tác (hỗ trợ cả đợt nhiều ngày, bảo vệ bằng Mã bí mật hoặc Admin JWT)
+  app.post('/api/v1/schedule/owner-trip', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập đúng mã bí mật của anh Tú để lên lịch.' })
+      }
+
+      const province = String(req.body?.province || '').trim()
+      const district = String(req.body?.district || '').trim()
+      const startDate = normalizeDateStr(req.body?.startDate || req.body?.date)
+      const endDate = normalizeDateStr(req.body?.endDate || startDate)
+      const startTime = normalizeTimeStr(req.body?.startTime || req.body?.time, '08:00')
+      const endTime = normalizeTimeStr(req.body?.endTime, '18:00')
+      const note = String(req.body?.note || '').trim()
+
+      if (!province) {
+        return res.status(400).json({ success: false, message: 'Vui lòng chọn Tỉnh / Thành phố.' })
+      }
+      if (!startDate) {
+        return res.status(400).json({ success: false, message: 'Vui lòng chọn ngày bắt đầu.' })
+      }
+      if (endDate < startDate) {
+        return res.status(400).json({ success: false, message: 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.' })
+      }
+
+      const id = 'SCH-TU-' + randomUUID().slice(0, 8).toUpperCase()
+      const insertRes = await query(
+        `INSERT INTO work_schedules
+          (id, entry_type, status, province, district, start_date, end_date, start_time, end_time, customer_name, customer_phone, note, source)
+         VALUES ($1, 'OWNER_TRIP', 'CONFIRMED', $2, $3, $4, $5, $6, $7, 'Anh Tú Audio', '', $8, 'OWNER')
+         RETURNING *`,
+        [id, province, district, startDate, endDate, startTime, endTime, note]
+      )
+      const created = insertRes.rows[0]
+
+      // Tự đẩy lên Google Calendar với màu lịch anh Tú
+      const gcalSync = await syncToGoogleCalendar('upsert', created)
+
+      res.status(201).json({
+        success: true,
+        message: 'Đã lưu lịch công tác và công khai cho khách xem.',
+        data: serializeRow(created, true),
+        googleCalendarSynced: gcalSync.synced
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Lỗi tạo lịch công tác: ' + err.message })
+    }
+  })
+
+  // 5. Anh Tú XÁC NHẬN OK lịch của khách -> Tự động chuyển màu ô lịch sang màu của anh Tú + đổi màu trên Google Calendar
+  app.patch('/api/v1/schedule/:id/confirm', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để xác nhận lịch.' })
+      }
+
+      const { id } = req.params
+      const nextStatus = req.body?.status === 'PENDING' ? 'PENDING' : 'CONFIRMED'
+
+      const updateRes = await query(
+        `UPDATE work_schedules
+         SET status = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING *`,
+        [nextStatus, id]
+      )
+      if (updateRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy lịch này.' })
+      }
+
+      const updated = updateRes.rows[0]
+      const gcalSync = await syncToGoogleCalendar('upsert', updated)
+
+      res.json({
+        success: true,
+        message: nextStatus === 'CONFIRMED'
+          ? 'Đã xác nhận OK! Ô lịch khách đã chuyển sang màu lịch chính thức của anh Tú.'
+          : 'Đã chuyển lại trạng thái Chờ xác nhận.',
+        data: serializeRow(updated, true),
+        googleCalendarSynced: gcalSync.synced
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 6. Sửa một mục lịch (dành cho anh Tú)
+  app.put('/api/v1/schedule/:id', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để sửa lịch.' })
+      }
+
+      const { id } = req.params
+      const existRes = await query('SELECT * FROM work_schedules WHERE id = $1', [id])
+      if (existRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy lịch.' })
+      }
+      const old = existRes.rows[0]
+
+      const province = String(req.body?.province ?? old.province).trim()
+      const district = String(req.body?.district ?? old.district).trim()
+      const startDate = normalizeDateStr(req.body?.startDate ?? old.start_date)
+      const endDate = normalizeDateStr(req.body?.endDate ?? old.end_date) || startDate
+      const startTime = normalizeTimeStr(req.body?.startTime ?? old.start_time, '08:00')
+      const endTime = normalizeTimeStr(req.body?.endTime ?? old.end_time, '18:00')
+      const note = String(req.body?.note ?? old.note).trim()
+      const status = ['CONFIRMED', 'PENDING', 'CANCELLED'].includes(req.body?.status) ? req.body.status : old.status
+
+      const updateRes = await query(
+        `UPDATE work_schedules
+         SET province = $1, district = $2, start_date = $3, end_date = $4,
+             start_time = $5, end_time = $6, note = $7, status = $8, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $9
+         RETURNING *`,
+        [province, district, startDate, endDate, startTime, endTime, note, status, id]
+      )
+      const updated = updateRes.rows[0]
+      const gcalSync = await syncToGoogleCalendar('upsert', updated)
+
+      res.json({
+        success: true,
+        message: 'Đã cập nhật lịch trình thành công.',
+        data: serializeRow(updated, true),
+        googleCalendarSynced: gcalSync.synced
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 7. Xóa lịch (dành cho anh Tú)
+  app.delete('/api/v1/schedule/:id', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để xóa lịch.' })
+      }
+      const { id } = req.params
+      const delRes = await query('DELETE FROM work_schedules WHERE id = $1 RETURNING *', [id])
+      if (delRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy lịch để xóa.' })
+      }
+      const deleted = delRes.rows[0]
+      if (deleted.google_event_id) {
+        await syncToGoogleCalendar('delete', deleted)
+      }
+      res.json({ success: true, message: 'Đã xóa mục lịch thành công.' })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 8. Cập nhật cài đặt Mã bí mật & Google Calendar (dành cho anh Tú)
+  app.put('/api/v1/schedule/settings', async (req, res) => {
+    try {
+      const access = await verifyOwnerAccess(req)
+      if (!access.ok) {
+        return res.status(401).json({ success: false, message: 'Cần nhập mã bí mật để lưu cài đặt.' })
+      }
+
+      if (req.body?.newSecret && String(req.body.newSecret).trim().length >= 4) {
+        await upsertSetting('schedule_secret_code', String(req.body.newSecret).trim())
+      }
+      if (req.body?.calendarId !== undefined) {
+        await upsertSetting('schedule_gcal_id', String(req.body.calendarId).trim())
+      }
+      if (req.body?.embedUrl !== undefined) {
+        await upsertSetting('schedule_gcal_embed_url', String(req.body.embedUrl).trim())
+      }
+      if (req.body?.webhookUrl !== undefined) {
+        await upsertSetting('schedule_gcal_webhook_url', String(req.body.webhookUrl).trim())
+      }
+
+      const updatedSettings = await getScheduleSettings()
+      res.json({
+        success: true,
+        message: 'Đã lưu cài đặt Lịch Trình & Google Calendar thành công!',
+        data: {
+          calendarId: updatedSettings.calendarId,
+          embedUrl: updatedSettings.embedUrl,
+          rawEmbedUrl: updatedSettings.rawEmbedUrl,
+          webhookUrl: updatedSettings.webhookUrl,
+          hasWebhook: Boolean(updatedSettings.webhookUrl)
+        }
+      })
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message })
+    }
+  })
+
+  // 9. Feed iCalendar (.ics) công khai để đăng ký đồng bộ trực tiếp vào Google Calendar / Apple Calendar
+  app.get('/api/v1/schedule/calendar.ics', async (req, res) => {
+    try {
+      const rowsRes = await query(
+        `SELECT * FROM work_schedules
+         WHERE status != 'CANCELLED'
+         ORDER BY start_date ASC, start_time ASC`
+      )
+
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Tu Audio//Work Schedule Calendar//VI',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'X-WR-CALNAME:Lịch Công Tác Tú Audio',
+        'X-WR-TIMEZONE:Asia/Ho_Chi_Minh'
+      ]
+
+      for (const row of rowsRes.rows) {
+        const isConfirmed = row.entry_type === 'OWNER_TRIP' || row.status === 'CONFIRMED'
+        const loc = [row.district, row.province].filter(Boolean).join(', ')
+        const summary = row.entry_type === 'OWNER_TRIP'
+          ? `🚗 [Tú Audio] ${loc}`
+          : isConfirmed
+            ? `✅ [Đã XN] Khách đặt: ${loc}`
+            : `⏳ [Chờ XN] Khách đặt: ${loc}`
+
+        const dtStart = formatIcsDateTime(row.start_date, row.start_time)
+        const dtEnd = formatIcsDateTime(row.end_date || row.start_date, row.end_time)
+
+        lines.push('BEGIN:VEVENT')
+        lines.push(`UID:${row.id}@amek.io.vn`)
+        lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${dtStart}`)
+        lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${dtEnd}`)
+        lines.push(`SUMMARY:${escapeIcsText(summary)}`)
+        lines.push(`LOCATION:${escapeIcsText(loc)}`)
+        lines.push(`STATUS:${isConfirmed ? 'CONFIRMED' : 'TENTATIVE'}`)
+        if (row.note && row.entry_type === 'OWNER_TRIP') {
+          lines.push(`DESCRIPTION:${escapeIcsText(row.note)}`)
+        }
+        lines.push('END:VEVENT')
+      }
+
+      lines.push('END:VCALENDAR')
+
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8')
+      res.setHeader('Content-Disposition', 'inline; filename="tu-audio-schedule.ics"')
+      res.send(lines.join('\r\n'))
+    } catch (err) {
+      res.status(500).send('Error generating calendar feed: ' + err.message)
+    }
+  })
+}

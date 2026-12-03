@@ -16,6 +16,7 @@ import { getAiPsychologicalTrainingContext, clearAiPsychologicalTrainingCache } 
 import { extractCustomerInterest } from './interestExtractor.js'
 import { dispatchOtpEmail, maskEmail } from './emailService.js'
 import { catalogProducts } from './catalogProducts.js'
+import { registerScheduleRoutes, ensureWorkScheduleSchema } from './scheduleRoutes.js'
 import {
   securityHeadersMiddleware,
   createWafMiddleware,
@@ -5800,6 +5801,7 @@ const ensureDatabaseSchema = async () => {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`)
     await query('CREATE INDEX IF NOT EXISTS idx_custom_map_points_updated ON custom_map_points(updated_at DESC)')
+    await ensureWorkScheduleSchema(query)
     await query('ALTER TABLE combos ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE')
     // Chuẩn hóa ràng buộc khóa ngoại ON UPDATE CASCADE và cập nhật ID gói dàn cũ sang mã SKU chuẩn
     try {
@@ -6090,6 +6092,9 @@ app.post('/api/v1/admin/security/unban-ip', authenticateAdmin, authorizeRoles('S
     res.status(500).json({ success: false, message: err.message })
   }
 })
+
+// Đăng ký API Lịch Công Tác & Đặt Lịch Hẹn (Work Schedule & Google Calendar Sync)
+registerScheduleRoutes(app, { query, jwtSecret: JWT_SECRET })
 
 // Khởi chạy máy chủ
 ensureDatabaseSchema().finally(() => {

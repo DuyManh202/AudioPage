@@ -31,6 +31,12 @@ const routes = [
     name: 'TradeIn',
     component: () => import('../views/TradeInView.vue')
   },
+  {
+    path: '/lich-trinh',
+    name: 'WorkSchedule',
+    alias: '/dat-lich',
+    component: () => import('../views/WorkScheduleView.vue')
+  },
 
   // Trang Đăng Nhập Quản Trị (Đứng độc lập, không dùng AdminLayout)
   {

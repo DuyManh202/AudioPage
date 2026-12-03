@@ -83,6 +83,16 @@
         </router-link>
 
         <router-link
+          to="/lich-trinh"
+          target="_blank"
+          class="nav-item"
+          @click="mobileNavOpen = false"
+        >
+          <AdminIcon name="globe" :size="18" />
+          <span class="nav-text">📅 Lịch Công Tác &amp; Đặt Lịch</span>
+        </router-link>
+
+        <router-link
           v-if="can('orders')"
           to="/admin/orders"
           class="nav-item"
