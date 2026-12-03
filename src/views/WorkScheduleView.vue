@@ -701,8 +701,31 @@
 
             <!-- SUB-TAB 3: CÀI ĐẶT GOOGLE CALENDAR & ĐỔI MÃ BÍ MẬT -->
             <form v-else @submit.prevent="saveScheduleSettings" class="ios-form">
+              <div class="form-alert" :class="googleCalendar.autoSyncEnabled ? 'success' : 'error'" style="margin-bottom: 4px;">
+                {{
+                  googleCalendar.hasServiceAccount
+                    ? '✅ Đã kết nối Google Calendar API v3 (Service Account) — Tự động đẩy lịch & đổi màu Cam → Xanh dương tức thì!'
+                    : googleCalendar.hasWebhook
+                      ? '✅ Đã kết nối Google Calendar qua Apps Script Webhook.'
+                      : '⚠️ Đã nhúng lịch xem công khai. Nạp file JSON Service Account bên dưới để bật tự đẩy & tự đổi màu 2 chiều.'
+                }}
+              </div>
+
               <div class="form-group">
-                <label>Google Calendar ID (Email Gmail của anh)</label>
+                <label>Nạp file JSON Google Service Account (.json)</label>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  class="ios-input"
+                  @change="onServiceAccountFileChange"
+                />
+                <span v-if="settingsForm.serviceAccountFileName" class="field-hint" style="color: #047857; font-weight: 700;">
+                  Đã chọn file: {{ settingsForm.serviceAccountFileName }} (bấm Lưu Cài Đặt để kích hoạt)
+                </span>
+              </div>
+
+              <div class="form-group">
+                <label>Google Calendar ID</label>
                 <input
                   v-model="settingsForm.calendarId"
                   type="text"
@@ -863,8 +886,34 @@ const settingsForm = reactive({
   calendarId: '',
   embedUrl: '',
   webhookUrl: '',
+  serviceAccountJson: '',
+  serviceAccountFileName: '',
   newSecret: ''
 })
+
+function onServiceAccountFileChange(event) {
+  const file = event.target?.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''))
+      if (!parsed.client_email || !parsed.private_key) {
+        settingsFeedback.type = 'error'
+        settingsFeedback.message = 'File JSON không phải khóa Google Service Account hợp lệ.'
+        return
+      }
+      settingsForm.serviceAccountJson = JSON.stringify(parsed)
+      settingsForm.serviceAccountFileName = file.name
+      settingsFeedback.type = 'success'
+      settingsFeedback.message = `Đã đọc khóa Service Account (${parsed.client_email}). Bấm "Lưu Cài Đặt" để kết nối!`
+    } catch {
+      settingsFeedback.type = 'error'
+      settingsFeedback.message = 'Không đọc được nội dung file JSON.'
+    }
+  }
+  reader.readAsText(file)
+}
 const savingSettings = ref(false)
 const settingsFeedback = reactive({ type: '', message: '' })
 
@@ -1214,6 +1263,9 @@ async function saveScheduleSettings() {
       embedUrl: settingsForm.embedUrl,
       webhookUrl: settingsForm.webhookUrl
     }
+    if (settingsForm.serviceAccountJson.trim()) {
+      payload.serviceAccountJson = settingsForm.serviceAccountJson.trim()
+    }
     if (settingsForm.newSecret.trim()) {
       if (settingsForm.newSecret.trim().length < 4) {
         settingsFeedback.type = 'error'
@@ -1235,6 +1287,8 @@ async function saveScheduleSettings() {
         sessionStorage.setItem(SECRET_STORAGE_KEY, payload.newSecret)
         settingsForm.newSecret = ''
       }
+      settingsForm.serviceAccountJson = ''
+      settingsForm.serviceAccountFileName = ''
       settingsFeedback.type = 'success'
       settingsFeedback.message = 'Đã lưu cài đặt Google Calendar & mã bí mật!'
       await fetchSchedule(true)
