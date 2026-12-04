@@ -117,6 +117,7 @@ export const handleFacebookComment = async ({
     // SỬ DỤNG RANH GIỚI TỪ \b ĐỂ TRÁNH BẮT NHẦM "gia đình", "tham gia", "đánh giá"...
     const lower = cleanMsg.toLowerCase()
     const isScheduleQuery = /(lịch công tác|lịch trình|đặt lịch|bao giờ qua|khi nào qua|khi nào về|bao giờ về|có về\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|có qua\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|lịch đi tỉnh|lich cong tac|dat lich)/i.test(lower)
+    const isTradeInQuery = /(thu cũ|thu mua|đổi mới|lên đời|đổi các|thanh lý|bán lại dàn|thu cu|thu mua|doi moi|len doi|doi cac)/i.test(lower)
     const isAddressQuery = /(^|[\s,.\-?!])(ở đâu|địa chỉ|chỗ nào|o dau|dia chi)([\s,.\-?!]|$)/i.test(lower)
     const isPriceQuery = /(^|[\s,.\-?!])(giá|bao nhiêu|nhiêu tiền|báo giá|bao nhieu|nhieu tien)([\s,.\-?!]|$)/i.test(lower) && !/(gia đình|gia dinh|tham gia|đánh giá|danh gia)/i.test(lower)
     const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong)([\s,.\-?!]|$)/i.test(lower)
@@ -124,6 +125,8 @@ export const handleFacebookComment = async ({
 
     if (isScheduleQuery) {
       publicReplyText = 'Dạ anh xem ngày anh Tú về tỉnh và đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn Messenger / Zalo 0984.259.898 để em sắp xếp lịch qua nhà hỗ trợ ạ!'
+    } else if (isTradeInQuery) {
+      publicReplyText = 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn Messenger / Zalo 0984.259.898 gửi ảnh bộ dàn để em báo giá hỗ trợ nhé!'
     } else if (isAddressQuery) {
       publicReplyText = TEMPLATES.C01_DIA_CHI
     } else if (isPriceQuery) {
@@ -151,7 +154,7 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
    - Khách hỏi giá: Trả lời bên em có đủ các dòng phù hợp từng mức đầu tư cho gia đình, hỏi nhu cầu đang tìm thiết bị gì và mời nhắn Messenger/Zalo để em gửi chi tiết.
    - Khách hỏi lỗi/bệnh âm thanh (hú rít, rè, mất mic): Đồng cảm, giải thích ngắn gọn nguyên nhân và xin ảnh mặt sau/cổng cắm để hướng dẫn.
    - Khách hỏi thứ tự kết nối / đấu nối bộ dàn có nâng tiếng (mic + vang + nâng tiếng + cục đẩy): BẮT BUỘC trả lời đúng kỹ thuật: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Cấm chỉ cắm vang xuống nâng tiếng).
-   - Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới: Khẳng định bên em CÓ nhận thu mua dàn cũ và thu cũ đổi mới, mời khách gửi ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem định giá hỗ trợ (tuyệt đối cấm từ chối).
+   - Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới: Khẳng định bên em CÓ nhận thu mua dàn cũ và thu cũ đổi mới, gửi link đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi kèm mời khách gửi ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem định giá hỗ trợ (tuyệt đối cấm từ chối và KHÔNG xin khách để lại SĐT công khai dưới bình luận).
    - Khách hỏi căn chỉnh tận nhà, thử dàn tại nhà, hoặc hỏi lịch công tác / khi nào qua tỉnh nào / có về tỉnh nào không / muốn đặt lịch: Gửi link xem lịch & đặt lịch trực tiếp tại https://www.amek.io.vn/lich-trinh kèm mời nhắn Messenger hoặc Zalo 0984.259.898 để em sắp xếp lịch (KHÔNG xin khách để lại SĐT công khai dưới bình luận).
    - Khách hỏi mua thiết bị (vang cơ lai số, vang số, loa, đẩy, micro...): Bên em sẵn hàng chính hãng AMEK, Acoustic MMG và đầy đủ hệ sinh thái DBacoustic (vang cơ lai số KM320PLUS / KM350PRO V2, vang số S700 PRO / UK-3000 Pro, đẩy, micro, loa/sub DBacoustic — giá Liên hệ, tuyệt đối không tự bịa giá), mời nhắn Messenger hoặc Zalo 0984.259.898 để báo giá tốt nhất (KHÔNG gửi link /lich-trinh khi khách chỉ hỏi mua lẻ).
 4. ĐỘ DÀI: 1 đến 2 câu ngắn gọn (dưới 40 từ), súc tích, tình cảm, kết câu lôi kéo tự nhiên (nhắn tin qua Messenger hoặc Zalo 0984.259.898).

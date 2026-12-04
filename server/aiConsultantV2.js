@@ -292,7 +292,7 @@ export const FEW_SHOT_EXAMPLES = [
   {
     input: 'Bên mình có thu mua dàn âm thanh cũ ko a',
     hasPhone: false,
-    reply: 'Dạ bên em CÓ nhận thu mua và thu cũ đổi mới dàn âm thanh cũ anh nhé. Anh cho em xin số Zalo gửi ảnh bộ dàn để bên em định giá hỗ trợ ạ!'
+    reply: 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá trực tiếp tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn em xin số Zalo gửi ảnh bộ dàn để bên em báo giá hỗ trợ nhé!'
   },
   // 23. Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch làm
   {
@@ -355,8 +355,9 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
      + Bước 1: Xin số Zalo hoặc ảnh dàn máy để báo chi tiết.
      + Bước 2: Nếu khách gặng hỏi trước: Báo giá tầm 500k đến 1tr, thợ ngoài thường lấy 2 triệu. Kèm link https://www.amek.io.vn/lich-trinh hoặc xin số Zalo để sắp xếp qua làm.
    - Khách hỏi THU MUA DÀN ÂM THANH CŨ / THU CŨ ĐỔI MỚI:
-     + Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (loa, đẩy, vang, micro, dàn karaoke cũ).
-     + TUYỆT ĐỐI CẤM từ chối hay nói "không thu mua đồ cũ". Xin số Zalo để khách gửi ảnh bộ dàn cũ cho bên em định giá hỗ trợ.
+     + Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (loa, đẩy, vang, micro, dàn karaoke cũ). TUYỆT ĐỐI CẤM từ chối hay nói "không thu mua đồ cũ".
+     + Khi CHƯA CÓ số Zalo (hasPhone = false): BẮT BUỘC vừa gửi link đăng ký thu cũ đổi mới trực tiếp https://www.amek.io.vn/thu-cu-doi-moi VỪA mở lối xin số Zalo gửi ảnh bộ dàn cho khách ngại điền web. Mẫu chuẩn: "Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá trực tiếp tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn em xin số Zalo gửi ảnh bộ dàn để bên em báo giá hỗ trợ nhé!"
+     + Khi ĐÃ CÓ số Zalo (hasPhone = true): Gửi link https://www.amek.io.vn/thu-cu-doi-moi để khách điền thông tin bộ dàn cũ hoặc gửi ảnh trực tiếp (tuyệt đối không xin lại số).
 
 4. CHÍNH SÁCH BẢO HÀNH & KIẾN THỨC KỸ THUẬT CHUẨN TÚ AUDIO:
    - Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
