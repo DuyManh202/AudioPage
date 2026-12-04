@@ -268,23 +268,63 @@
           <form @submit.prevent="submitCustomerBooking" class="ios-form">
             <div class="form-group">
               <label>Tỉnh / Thành phố muốn làm <span class="req">*</span></label>
-              <input
+              <select
                 v-model="customerForm.province"
-                list="vietnam-provinces-list"
-                type="text"
-                class="ios-input"
-                placeholder="VD: Hà Nội, Vĩnh Phúc, Thanh Hóa..."
+                class="ios-input ios-select"
                 required
-              />
+                @change="onCustomerProvinceChange"
+              >
+                <option value="" disabled>
+                  {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
+                </option>
+                <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
+                  {{ loc.name }}
+                </option>
+              </select>
             </div>
 
             <div class="form-group">
-              <label>Quận / Huyện / Khu vực <span class="req">*</span></label>
+              <div class="label-row-between">
+                <label>Quận / Huyện / Khu vực <span class="req">*</span></label>
+                <button
+                  v-if="useCustomDistrict && customerDistricts.length > 0"
+                  type="button"
+                  class="btn-link-switch"
+                  @click="switchBackToDistrictSelect"
+                >
+                  Chọn từ danh sách
+                </button>
+              </div>
+              <select
+                v-if="!useCustomDistrict && (customerDistricts.length > 0 || !customerForm.province || loadingDistricts)"
+                v-model="customerForm.district"
+                class="ios-input ios-select"
+                :disabled="!customerForm.province || loadingDistricts"
+                required
+                @change="onCustomerDistrictChange"
+              >
+                <option value="" disabled>
+                  {{
+                    !customerForm.province
+                      ? '-- Chọn Tỉnh / Thành phố trước --'
+                      : loadingDistricts
+                        ? 'Đang tải danh sách Quận / Huyện...'
+                        : '-- Chọn Quận / Huyện --'
+                  }}
+                </option>
+                <option v-for="d in customerDistricts" :key="d" :value="d">
+                  {{ d }}
+                </option>
+                <option v-if="customerDistricts.length > 0" value="__OTHER__">
+                  + Khu vực / địa chỉ khác (tự nhập)...
+                </option>
+              </select>
               <input
+                v-else
                 v-model="customerForm.district"
                 type="text"
                 class="ios-input"
-                placeholder="VD: Đông Anh, TP. Vinh, Huyện Tam Dương..."
+                placeholder="Nhập Quận / Huyện / Xã cụ thể..."
                 required
               />
             </div>
@@ -385,8 +425,25 @@ import {
   QUICK_NORTH_CENTRAL_PROVINCES,
   normalizeProvinceQuery
 } from '../data/vietnamProvinces'
+import {
+  loadVietnamLocations,
+  fetchEsgooDistricts,
+  findLocationProvince
+} from '../utils/vnLocationsApi'
 
 const adminStore = useAdminStore()
+
+// Dữ liệu API 63 Tỉnh/Thành phố & Quận/Huyện Việt Nam
+const vnLocations = ref([])
+const loadingLocations = ref(false)
+const loadingDistricts = ref(false)
+const customerDistricts = ref([])
+const useCustomDistrict = ref(false)
+
+const provinceOptions = computed(() => {
+  if (vnLocations.value.length > 0) return vnLocations.value
+  return ALL_VIETNAM_PROVINCES.map(name => ({ name, fullName: name, districts: [] }))
+})
 
 const isLoading = ref(false)
 const todayDate = ref(new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10))
@@ -519,9 +576,75 @@ function scrollToBookingForm() {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+async function syncDistrictsForCustomerProvince(provinceName, preserveDistrict = '') {
+  const matched = findLocationProvince(vnLocations.value, provinceName)
+  if (!matched) {
+    customerDistricts.value = []
+    useCustomDistrict.value = Boolean(provinceName)
+    customerForm.district = preserveDistrict || ''
+    return
+  }
+
+  if (matched.name && customerForm.province !== matched.name) {
+    customerForm.province = matched.name
+  }
+
+  let list = matched.districts
+  if (list === null) {
+    loadingDistricts.value = true
+    try {
+      list = await fetchEsgooDistricts(matched.code)
+      matched.districts = list
+    } finally {
+      loadingDistricts.value = false
+    }
+  }
+
+  customerDistricts.value = Array.isArray(list) ? list : []
+  if (customerDistricts.value.length === 0) {
+    useCustomDistrict.value = true
+    customerForm.district = preserveDistrict || ''
+    return
+  }
+
+  if (preserveDistrict) {
+    const normPreserve = normalizeProvinceQuery(preserveDistrict)
+    const exactMatch = customerDistricts.value.find(
+      d => normalizeProvinceQuery(d) === normPreserve || d.toLowerCase() === preserveDistrict.toLowerCase()
+    )
+    if (exactMatch) {
+      useCustomDistrict.value = false
+      customerForm.district = exactMatch
+    } else {
+      useCustomDistrict.value = true
+      customerForm.district = preserveDistrict
+    }
+  } else {
+    useCustomDistrict.value = false
+    customerForm.district = ''
+  }
+}
+
+function onCustomerProvinceChange() {
+  syncDistrictsForCustomerProvince(customerForm.province, '')
+}
+
+function onCustomerDistrictChange() {
+  if (customerForm.district === '__OTHER__') {
+    useCustomDistrict.value = true
+    customerForm.district = ''
+  }
+}
+
+function switchBackToDistrictSelect() {
+  useCustomDistrict.value = false
+  customerForm.district = ''
+}
+
 function prefillFromTrip(trip) {
-  customerForm.province = trip.province
-  customerForm.district = trip.district || ''
+  const matched = findLocationProvince(vnLocations.value, trip.province)
+  customerForm.province = matched ? matched.name : trip.province
+  syncDistrictsForCustomerProvince(customerForm.province, trip.district || '')
   customerForm.date = trip.startDate >= todayDate.value ? trip.startDate : todayDate.value
   customerForm.time = trip.startTime || '09:00'
   selectedDateStr.value = customerForm.date
@@ -532,7 +655,9 @@ function prefillFromTrip(trip) {
 }
 
 function prefillProvinceOnly(provinceName) {
-  customerForm.province = provinceName
+  const matched = findLocationProvince(vnLocations.value, provinceName)
+  customerForm.province = matched ? matched.name : provinceName
+  syncDistrictsForCustomerProvince(customerForm.province, '')
   scrollToBookingForm()
 }
 
@@ -581,6 +706,7 @@ async function submitCustomerBooking() {
       customerFeedback.message = res.message || 'Đã gửi lịch thành công! Lịch của anh đã hiện trên bảng lịch (màu cam vàng chờ xác nhận).'
       const bookedDate = customerForm.date
       customerForm.district = ''
+      if (customerDistricts.value.length > 0) useCustomDistrict.value = false
       customerForm.note = ''
       await fetchSchedule(true)
       if (bookedDate) {
@@ -599,8 +725,17 @@ async function submitCustomerBooking() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   fetchSchedule(true)
+  loadingLocations.value = true
+  try {
+    vnLocations.value = await loadVietnamLocations()
+    if (customerForm.province) {
+      await syncDistrictsForCustomerProvince(customerForm.province, customerForm.district)
+    }
+  } finally {
+    loadingLocations.value = false
+  }
 })
 </script>
 
@@ -1581,6 +1716,42 @@ onMounted(() => {
 .ios-textarea {
   resize: vertical;
   font-family: inherit;
+}
+
+.ios-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+.ios-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.label-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-link-switch {
+  border: none;
+  background: transparent;
+  color: #007aff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-link-switch:hover {
+  text-decoration: underline;
 }
 
 .quick-time-chips {

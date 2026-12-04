@@ -308,24 +308,60 @@
 
           <div class="form-group">
             <label>Tỉnh / Thành phố nhận hỗ trợ <span class="req">*</span></label>
-            <input
+            <select
               v-model="ownerForm.province"
-              list="admin-vietnam-provinces"
-              type="text"
-              class="ios-input"
-              placeholder="VD: Nghệ An, Thanh Hóa, Hà Nội..."
+              class="ios-input ios-select"
               required
-            />
+              @change="onOwnerProvinceChange"
+            >
+              <option value="" disabled>
+                {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
+              </option>
+              <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
+                {{ loc.name }}
+              </option>
+            </select>
           </div>
 
           <div class="form-group">
-            <label>Quận / Huyện / Tuyến đường</label>
+            <div class="label-row-between">
+              <label>Quận / Huyện / Tuyến đường</label>
+              <button
+                v-if="ownerForm.district"
+                type="button"
+                class="btn-link-switch"
+                @click="ownerForm.district = ''"
+              >
+                Xóa nhanh
+              </button>
+            </div>
             <input
               v-model="ownerForm.district"
               type="text"
               class="ios-input"
-              placeholder="VD: TP. Vinh - Cửa Lò - Diễn Châu"
+              placeholder="Chọn nhanh Quận/Huyện bên dưới hoặc gõ tuyến đường..."
             />
+            <div v-if="ownerForm.province && loadingOwnerDistricts" class="field-hint">
+              Đang tải danh sách Quận / Huyện...
+            </div>
+            <div v-else-if="ownerDistricts.length > 0" class="district-chips-wrap">
+              <button
+                type="button"
+                :class="['district-chip', { active: ownerForm.district === 'Toàn tỉnh' }]"
+                @click="ownerForm.district = ownerForm.district === 'Toàn tỉnh' ? '' : 'Toàn tỉnh'"
+              >
+                Toàn tỉnh
+              </button>
+              <button
+                v-for="d in ownerDistricts"
+                :key="d"
+                type="button"
+                :class="['district-chip', { active: isOwnerDistrictSelected(d) }]"
+                @click="toggleOwnerDistrict(d)"
+              >
+                {{ d }}
+              </button>
+            </div>
           </div>
 
           <div class="form-row-2">
@@ -512,9 +548,66 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '../../utils/api'
 import { useAdminStore } from '../../stores/adminStore'
 import { ALL_VIETNAM_PROVINCES } from '../../data/vietnamProvinces'
+import {
+  loadVietnamLocations,
+  fetchEsgooDistricts,
+  findLocationProvince
+} from '../../utils/vnLocationsApi'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 
 const adminStore = useAdminStore()
+
+// Dữ liệu API 63 Tỉnh/Thành phố & Quận/Huyện Việt Nam
+const vnLocations = ref([])
+const loadingLocations = ref(false)
+const loadingOwnerDistricts = ref(false)
+const ownerDistricts = ref([])
+
+const provinceOptions = computed(() => {
+  if (vnLocations.value.length > 0) return vnLocations.value
+  return ALL_VIETNAM_PROVINCES.map(name => ({ name, fullName: name, districts: [] }))
+})
+
+async function onOwnerProvinceChange() {
+  ownerForm.district = ''
+  const matched = findLocationProvince(vnLocations.value, ownerForm.province)
+  if (!matched) {
+    ownerDistricts.value = []
+    return
+  }
+  let list = matched.districts
+  if (list === null) {
+    loadingOwnerDistricts.value = true
+    try {
+      list = await fetchEsgooDistricts(matched.code)
+      matched.districts = list
+    } finally {
+      loadingOwnerDistricts.value = false
+    }
+  }
+  ownerDistricts.value = Array.isArray(list) ? list : []
+}
+
+function isOwnerDistrictSelected(districtName) {
+  const parts = String(ownerForm.district || '').split(/\s*-\s*/).map(s => s.trim()).filter(Boolean)
+  return parts.includes(districtName)
+}
+
+function toggleOwnerDistrict(districtName) {
+  const raw = String(ownerForm.district || '').trim()
+  if (raw === 'Toàn tỉnh') {
+    ownerForm.district = districtName
+    return
+  }
+  const parts = raw ? raw.split(/\s*-\s*/).map(s => s.trim()).filter(Boolean) : []
+  const idx = parts.indexOf(districtName)
+  if (idx >= 0) {
+    parts.splice(idx, 1)
+  } else {
+    parts.push(districtName)
+  }
+  ownerForm.district = parts.join(' - ')
+}
 
 const isLoading = ref(false)
 const todayDate = ref(new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10))
@@ -834,8 +927,17 @@ function copyPublicLink() {
   copyText(url, `Đã copy link gửi khách: ${url}`)
 }
 
-onMounted(() => {
+onMounted(async () => {
   fetchSchedule(true)
+  loadingLocations.value = true
+  try {
+    vnLocations.value = await loadVietnamLocations()
+    if (ownerForm.province) {
+      await onOwnerProvinceChange()
+    }
+  } finally {
+    loadingLocations.value = false
+  }
 })
 </script>
 
@@ -1454,6 +1556,73 @@ onMounted(() => {
 }
 
 .ios-textarea { resize: vertical; font-family: inherit; }
+
+.ios-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.label-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-link-switch {
+  border: none;
+  background: transparent;
+  color: #007aff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-link-switch:hover {
+  text-decoration: underline;
+}
+
+.district-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-top: 4px;
+}
+
+.district-chip {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.district-chip:hover {
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.district-chip.active {
+  background: #007aff;
+  color: #ffffff;
+  border-color: #007aff;
+}
 
 .field-hint {
   font-size: 0.74rem;
