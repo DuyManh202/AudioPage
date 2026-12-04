@@ -100,7 +100,7 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
-  // 3.9 Khách hỏi có xuống luôn / qua ngay / hôm nay có qua được không (Tránh hẹn bừa, khéo léo giải thích lịch công tác & xin số)
+  // 3.9 Khách hỏi có xuống luôn / qua ngay / hôm nay có qua được không (Tránh hẹn bừa, gửi link đặt lịch + xin số)
   if (
     norm.includes('xuong luon') || norm.includes('qua luon') || norm.includes('den luon') ||
     norm.includes('xuong ngay') || norm.includes('qua ngay') || norm.includes('den ngay') ||
@@ -111,15 +111,17 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'IMMEDIATE_VISIT_CHECK',
-      reply: 'Dạ hôm nay em Tú và anh em kỹ thuật đang có chuyến công tác, đi hỗ trợ theo tuyến các bác khách đã đặt lịch từ trước rồi ạ. Bác cứ yên tâm nhé, bên em luôn ưu tiên sắp xếp thời gian tiện nhất cho bác. Bác cho em xin số điện thoại hoặc Zalo để lát nữa em Tú gọi điện trao đổi cụ thể và hẹn khung giờ tiện nhất cho bác nhé ạ!'
+      reply: 'Dạ hôm nay em Tú đang hỗ trợ theo tuyến đã hẹn trước ạ. Anh xem lịch đi tỉnh và đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ để em sắp xếp khung giờ tiện nhất cho mình nhé!'
     }
   }
 
-  // 3.95 Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch hẹn
+  // 3.95 Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch hẹn / thử dàn tại nhà
   if (
     norm.includes('lich cong tac') || norm.includes('lich di lam') || norm.includes('dat lich') ||
     norm.includes('bao gio qua') || norm.includes('khi nao qua') || norm.includes('khi nao den') ||
-    norm.includes('bao gio den') || norm.includes('dang o tinh nao') || norm.includes('lich trinh')
+    norm.includes('bao gio den') || norm.includes('dang o tinh nao') || norm.includes('lich trinh') ||
+    norm.includes('thu tai nha') || norm.includes('thu dan tai nha') || norm.includes('mang dan den nha') ||
+    norm.includes('mang loa den nha') || norm.includes('hat thu tai nha')
   ) {
     return {
       type: 'WORK_SCHEDULE_LINK',
@@ -137,7 +139,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'SETUP_HOME',
-      reply: 'Dạ bên em CÓ nhận qua tận nhà căn chỉnh âm thanh ạ. Anh cho em xin số Zalo để em gọi trao đổi cụ thể và hẹn lịch tiện chuyến qua hỗ trợ anh nhé!'
+      reply: 'Dạ bên em CÓ nhận qua tận nhà căn chỉnh âm thanh ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em lên lịch giúp mình nhé!'
     }
   }
 
@@ -321,20 +323,30 @@ export const handleAiChatRequest = async (req, res) => {
       }
     }
 
-    // Lấy ngữ cảnh kho hàng từ Database
-    const [productsRes, combosRes] = await Promise.all([
+    // Lấy ngữ cảnh kho hàng từ Database (gồm cả sản phẩm AMEK/MMG có giá và dòng DBacoustic chính hãng giá Liên hệ)
+    const [pricedProductsRes, dbacousticRes, combosRes] = await Promise.all([
       query(`SELECT name, price, original_price, room_size, bass_size, power_rms, short_desc
-        FROM products WHERE in_stock=TRUE ORDER BY price ASC LIMIT 20`),
+        FROM products WHERE in_stock=TRUE AND price > 0 ORDER BY reviews_count DESC, price ASC LIMIT 15`),
+      query(`SELECT name, category_id, bass_size, power_rms, short_desc
+        FROM products WHERE in_stock=TRUE AND badge = 'Chính Hãng DBacoustic' ORDER BY id ASC LIMIT 18`),
       query(`SELECT name, price, fast_action_price, room_size, tagline FROM combos ORDER BY price ASC`)
     ])
 
     const catalogContext = {
-      products: productsRes.rows.map(p => ({
-        name: p.name,
-        price: Number(p.price),
-        room_size: p.room_size,
-        desc: p.short_desc || ''
-      })),
+      products: [
+        ...pricedProductsRes.rows.map(p => ({
+          name: p.name,
+          price: Number(p.price),
+          room_size: p.room_size,
+          desc: (p.short_desc || '').slice(0, 140)
+        })),
+        ...dbacousticRes.rows.map(p => ({
+          name: p.name,
+          price: 'Liên hệ',
+          category: p.category_id,
+          desc: (p.short_desc || '').slice(0, 120)
+        }))
+      ],
       combos: combosRes.rows.map(c => ({
         name: c.name,
         price: Number(c.price),
@@ -370,7 +382,8 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
    - KHI KHÁCH ĐÃ CHO SỐ: CHỈ CẢM ƠN KHÁCH VÀ BÁO ĐÃ NHẬN ĐƯỢC SỐ, LÁT NỮA BÊN EM SẼ GỌI ĐIỆN LẠI! (Ví dụ: "Dạ em Tú cảm ơn anh/bác ạ! Em đã lưu số rồi, lát nữa bên em sẽ gọi điện trao đổi trực tiếp với anh/bác nhé ạ!").
 
 3. NGUYÊN TẮC CỐT LÕI VỀ DỊCH VỤ & SẢN PHẨM:
-   - DỊCH VỤ CĂN CHỈNH / TƯ VẤN KỸ THUẬT: Khẳng định bên em CÓ nhận hỗ trợ kỹ thuật căn chỉnh vang số và setup dàn âm thanh. Nhưng KHÔNG HẸN TRƯỚC TRÊN TIN NHẮN, CHỈ XIN SỐ XONG CẢM ƠN THÔI.
+   - DỊCH VỤ CĂN CHỈNH TẬN NHÀ, THỬ DÀN TẠI NHÀ & LỊCH CÔNG TÁC: Khẳng định bên em CÓ nhận căn chỉnh tận nhà và mang dàn đến nhà hát thử. Gửi link form xem lịch & đặt giờ trực tiếp https://www.amek.io.vn/lich-trinh kèm mở lối xin số Zalo + địa chỉ cho khách ngại điền trên web. KHÔNG tự ý hẹn giờ cụ thể.
+   - SẢN PHẨM CHÍNH HÃNG: Bên em phân phối đầy đủ AMEK, Acoustic MMG và toàn bộ hệ sinh thái DBacoustic chính hãng (vang cơ lai số KM320PLUS Premium / KM350PRO V2 Premium, vang số S700 PRO / S600 PRO / PRO2 MAX, đẩy EA3106 / PA4.8 / LX-A8, micro LX-M8 / K5000S, loa/sub/quản lý nguồn DBacoustic — giá DBacoustic để Liên hệ, tuyệt đối không tự bịa giá). Khi khách chỉ hỏi mua lẻ thiết bị thì tư vấn đúng mẫu và xin số Zalo để báo giá, KHÔNG gửi link /lich-trinh.
    - THU MUA DÀN CŨ, NÂNG CẤP ĐỒ CŨ & THU CŨ ĐỔI MỚI: Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (cấm từ chối). Xin số Zalo/ảnh bộ dàn để định giá hỗ trợ, đồng thời luôn ưu tiên giữ lại món đồ nào còn tốt để tiết kiệm tiền cho khách.
    - ĐÃ CÓ VANG SỐ THÌ KHÔNG CẦN LỌC XÌ (EQUALIZER): Thợ bán cố vẽ ra để lấy tiền, tín hiệu qua nhiều tầng bị méo pha; giải pháp gốc rễ là chỉnh chuẩn EQ trong vang số.
    - THỨ TỰ KẾT NỐI DÀN CÓ NÂNG TIẾNG (MIC + VANG + NÂNG TIẾNG + CỤC ĐẨY): Khi khách hỏi thứ tự kết nối/đấu nối bộ dàn có nâng tiếng, BẮT BUỘC trả lời đúng chuẩn: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Tuyệt đối cấm chỉ cắm vang xuống nâng tiếng rồi xuống cục đẩy).
