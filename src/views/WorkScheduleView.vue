@@ -18,15 +18,13 @@
         </div>
       </div>
 
-      <button type="button" class="btn-book-now-compact" @click="scrollToBookingForm">
+      <button type="button" class="btn-book-now-compact" @click="openBookingModal()">
         📅 Đặt Lịch
       </button>
     </section>
 
-    <!-- 2. LỊCH HỖ TRỢ TRỰC QUAN & FORM ĐẶT LỊCH NGAY MÀN HÌNH ĐẦU TIÊN -->
-    <div class="schedule-main-grid">
-      <!-- CỘT TRÁI: LỊCH TUẦN TRỰC QUAN + TÌM NHANH THEO TỈNH -->
-      <section class="calendar-panel-card">
+    <!-- 2. LỊCH HỖ TRỢ TRỰC QUAN NGAY ĐẦU TRANG (TOÀN CHIỀU RỘNG, KHÔNG TRÀN NGANG MOBILE) -->
+    <section class="calendar-panel-card">
         <div class="visual-calendar-wrap">
           <div class="cal-month-nav">
             <button type="button" class="cal-nav-btn" @click="changeWeek(-1)" aria-label="Tuần trước">‹</button>
@@ -220,160 +218,192 @@
         </div>
       </section>
 
-      <!-- CỘT PHẢI: FORM ĐẶT LỊCH DÀNH RIÊNG CHO KHÁCH HÀNG -->
-      <aside id="schedule-form-panel" class="form-panel-card">
-        <div class="customer-form-box">
-          <div class="form-box-header">
-            <span class="form-tag-pill">ĐẶT LỊCH NHANH 30 GIÂY</span>
-            <h2>📅 Đặt Lịch Làm Tận Nhà</h2>
-            <p>
-              Điền nơi muốn làm và thời gian thuận tiện. Gửi xong lịch sẽ <strong>tự động lên bảng lịch (màu cam vàng)</strong>; sau khi anh Tú liên hệ xác nhận OK, ô lịch sẽ chuyển sang màu xanh chính thức!
-            </p>
-          </div>
+    <!-- POPUP ĐẶT LỊCH LÀM TẬN NHÀ (ĐỒNG BỘ PHONG CÁCH MODAL TƯ VẤN) -->
+    <Teleport to="body">
+      <Transition name="schedule-modal-fade">
+        <div
+          v-if="isBookingModalOpen"
+          class="booking-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-modal-title"
+          @click.self="closeBookingModal"
+        >
+          <div class="booking-modal-window">
+            <button
+              type="button"
+              class="booking-modal-close"
+              aria-label="Đóng cửa sổ"
+              @click="closeBookingModal"
+            >
+              &times;
+            </button>
 
-          <form @submit.prevent="submitCustomerBooking" class="ios-form">
-            <div class="form-group">
-              <label>Tỉnh / Thành phố muốn làm <span class="req">*</span></label>
-              <select
-                v-model="customerForm.province"
-                class="ios-input ios-select"
-                required
-                @change="onCustomerProvinceChange"
-              >
-                <option value="" disabled>
-                  {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
-                </option>
-                <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
-                  {{ loc.name }}
-                </option>
-              </select>
+            <div class="booking-modal-header">
+              <span class="booking-badge-gold">ĐẶT LỊCH NHANH 30 GIÂY</span>
+              <h2 id="booking-modal-title" class="booking-modal-title">Đặt Lịch Làm Tận Nhà</h2>
+              <p class="booking-modal-sub">
+                Gửi xong lịch sẽ tự động hiện lên bảng lịch (màu cam vàng); sau khi anh Tú liên hệ xác nhận OK sẽ chuyển sang màu xanh chính thức.
+              </p>
             </div>
 
-            <div class="form-group">
-              <div class="label-row-between">
-                <label>Quận / Huyện / Khu vực <span class="req">*</span></label>
-                <button
-                  v-if="useCustomDistrict && customerDistricts.length > 0"
-                  type="button"
-                  class="btn-link-switch"
-                  @click="switchBackToDistrictSelect"
-                >
-                  Chọn từ danh sách
-                </button>
-              </div>
-              <select
-                v-if="!useCustomDistrict && (customerDistricts.length > 0 || !customerForm.province || loadingDistricts)"
-                v-model="customerForm.district"
-                class="ios-input ios-select"
-                :disabled="!customerForm.province || loadingDistricts"
-                required
-                @change="onCustomerDistrictChange"
-              >
-                <option value="" disabled>
-                  {{
-                    !customerForm.province
-                      ? '-- Chọn Tỉnh / Thành phố trước --'
-                      : loadingDistricts
-                        ? 'Đang tải danh sách Quận / Huyện...'
-                        : '-- Chọn Quận / Huyện --'
-                  }}
-                </option>
-                <option v-for="d in customerDistricts" :key="d" :value="d">
-                  {{ d }}
-                </option>
-                <option v-if="customerDistricts.length > 0" value="__OTHER__">
-                  + Khu vực / địa chỉ khác (tự nhập)...
-                </option>
-              </select>
-              <input
-                v-else
-                v-model="customerForm.district"
-                type="text"
-                class="ios-input"
-                placeholder="Nhập Quận / Huyện / Xã cụ thể..."
-                required
-              />
-            </div>
-
-            <div class="form-row-2">
-              <div class="form-group">
-                <label>Ngày muốn làm <span class="req">*</span></label>
-                <input
-                  v-model="customerForm.date"
-                  type="date"
-                  class="ios-input"
-                  :min="todayDate"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label>Giờ muốn làm <span class="req">*</span></label>
-                <input
-                  v-model="customerForm.time"
-                  type="time"
-                  class="ios-input"
-                  required
-                />
-              </div>
-            </div>
-
-            <div class="quick-time-chips">
-              <span class="quick-time-label">Chọn nhanh giờ:</span>
-              <button
-                v-for="t in ['08:30', '10:00', '14:00', '16:00', '19:00']"
-                :key="t"
-                type="button"
-                :class="['time-chip', { active: customerForm.time === t }]"
-                @click="customerForm.time = t"
-              >
-                {{ t }}
+            <div v-if="bookingSubmitted" class="booking-success-box">
+              <div class="booking-success-icon">✓</div>
+              <h3>Đặt Lịch Thành Công!</h3>
+              <p>{{ customerFeedback.message }}</p>
+              <button type="button" class="btn-submit-customer full-width" @click="closeBookingModal">
+                Xem Lịch Trên Bảng Ngay
               </button>
             </div>
 
-            <div class="form-row-2">
+            <form v-else @submit.prevent="submitCustomerBooking" class="ios-form">
               <div class="form-group">
-                <label>Tên của anh / chị <span class="req">*</span></label>
+                <label>Tỉnh / Thành phố muốn làm <span class="req">*</span></label>
+                <select
+                  v-model="customerForm.province"
+                  class="ios-input ios-select"
+                  required
+                  @change="onCustomerProvinceChange"
+                >
+                  <option value="" disabled>
+                    {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
+                  </option>
+                  <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
+                    {{ loc.name }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <div class="label-row-between">
+                  <label>Quận / Huyện / Khu vực <span class="req">*</span></label>
+                  <button
+                    v-if="useCustomDistrict && customerDistricts.length > 0"
+                    type="button"
+                    class="btn-link-switch"
+                    @click="switchBackToDistrictSelect"
+                  >
+                    Chọn từ danh sách
+                  </button>
+                </div>
+                <select
+                  v-if="!useCustomDistrict && (customerDistricts.length > 0 || !customerForm.province || loadingDistricts)"
+                  v-model="customerForm.district"
+                  class="ios-input ios-select"
+                  :disabled="!customerForm.province || loadingDistricts"
+                  required
+                  @change="onCustomerDistrictChange"
+                >
+                  <option value="" disabled>
+                    {{
+                      !customerForm.province
+                        ? '-- Chọn Tỉnh / Thành phố trước --'
+                        : loadingDistricts
+                          ? 'Đang tải danh sách Quận / Huyện...'
+                          : '-- Chọn Quận / Huyện --'
+                    }}
+                  </option>
+                  <option v-for="d in customerDistricts" :key="d" :value="d">
+                    {{ d }}
+                  </option>
+                  <option v-if="customerDistricts.length > 0" value="__OTHER__">
+                    + Khu vực / địa chỉ khác (tự nhập)...
+                  </option>
+                </select>
                 <input
-                  v-model="customerForm.customerName"
+                  v-else
+                  v-model="customerForm.district"
                   type="text"
                   class="ios-input"
-                  placeholder="VD: Anh Hùng"
+                  placeholder="Nhập Quận / Huyện / Xã cụ thể..."
                   required
                 />
               </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label>Ngày muốn làm <span class="req">*</span></label>
+                  <input
+                    v-model="customerForm.date"
+                    type="date"
+                    class="ios-input"
+                    :min="todayDate"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label>Giờ muốn làm <span class="req">*</span></label>
+                  <input
+                    v-model="customerForm.time"
+                    type="time"
+                    class="ios-input"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="quick-time-chips">
+                <span class="quick-time-label">Chọn nhanh giờ:</span>
+                <button
+                  v-for="t in ['08:30', '10:00', '14:00', '16:00', '19:00']"
+                  :key="t"
+                  type="button"
+                  :class="['time-chip', { active: customerForm.time === t }]"
+                  @click="customerForm.time = t"
+                >
+                  {{ t }}
+                </button>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label>Tên của anh / chị <span class="req">*</span></label>
+                  <input
+                    v-model="customerForm.customerName"
+                    type="text"
+                    class="ios-input"
+                    placeholder="VD: Anh Hùng"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label>Số điện thoại / Zalo <span class="req">*</span></label>
+                  <input
+                    v-model="customerForm.customerPhone"
+                    type="tel"
+                    class="ios-input"
+                    placeholder="09xxxxxxxx"
+                    required
+                  />
+                </div>
+              </div>
+
               <div class="form-group">
-                <label>Số điện thoại / Zalo <span class="req">*</span></label>
-                <input
-                  v-model="customerForm.customerPhone"
-                  type="tel"
-                  class="ios-input"
-                  placeholder="09xxxxxxxx"
-                  required
-                />
+                <label>Nhu cầu / Ghi chú thêm</label>
+                <textarea
+                  v-model="customerForm.note"
+                  rows="2"
+                  class="ios-input ios-textarea"
+                  placeholder="VD: Căn chỉnh vang số chống hú, lắp dàn karaoke mới, thu cũ đổi mới..."
+                ></textarea>
               </div>
-            </div>
 
-            <div class="form-group">
-              <label>Nhu cầu / Ghi chú thêm</label>
-              <textarea
-                v-model="customerForm.note"
-                rows="2"
-                class="ios-input ios-textarea"
-                placeholder="VD: Căn chỉnh vang số chống hú, lắp dàn karaoke mới, thu cũ đổi mới..."
-              ></textarea>
-            </div>
+              <div class="booking-guarantee-box">
+                🛡️ Thông tin bảo mật 100% — Anh Tú gọi xác nhận trước khi qua nhà hỗ trợ.
+              </div>
 
-            <div v-if="customerFeedback.message" :class="['form-alert', customerFeedback.type]">
-              {{ customerFeedback.message }}
-            </div>
+              <div v-if="customerFeedback.message && customerFeedback.type === 'error'" class="form-alert error">
+                {{ customerFeedback.message }}
+              </div>
 
-            <button type="submit" class="btn-submit-customer" :disabled="submittingCustomer">
-              {{ submittingCustomer ? 'Đang gửi lịch...' : '🚀 Gửi Lịch & Cập Nhật Lên Lịch' }}
-            </button>
-          </form>
+              <button type="submit" class="btn-submit-customer full-width" :disabled="submittingCustomer">
+                {{ submittingCustomer ? '⏳ Đang gửi lịch...' : 'Xác Nhận Đặt Lịch Hẹn' }}
+              </button>
+            </form>
+          </div>
         </div>
-      </aside>
-    </div>
+      </Transition>
+    </Teleport>
 
     <!-- Datalist 63 tỉnh thành Việt Nam -->
     <datalist id="vietnam-provinces-list">
@@ -383,7 +413,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '../utils/api'
 import { useAdminStore } from '../stores/adminStore'
 import {
@@ -433,6 +463,10 @@ const currentYear = ref(initDate.getFullYear())
 const currentMonth = ref(initDate.getMonth())
 const selectedDateStr = ref(todayDate.value)
 
+// Popup đặt lịch phía khách
+const isBookingModalOpen = ref(false)
+const bookingSubmitted = ref(false)
+
 // Form phía khách
 const customerForm = reactive({
   province: '',
@@ -445,6 +479,26 @@ const customerForm = reactive({
 })
 const submittingCustomer = ref(false)
 const customerFeedback = reactive({ type: '', message: '' })
+
+function openBookingModal() {
+  bookingSubmitted.value = false
+  customerFeedback.type = ''
+  customerFeedback.message = ''
+  isBookingModalOpen.value = true
+  document.body.style.overflow = 'hidden'
+}
+
+function closeBookingModal() {
+  isBookingModalOpen.value = false
+  bookingSubmitted.value = false
+  document.body.style.overflow = ''
+}
+
+function handleEscKey(e) {
+  if (e.key === 'Escape' && isBookingModalOpen.value) {
+    closeBookingModal()
+  }
+}
 
 function isSameProvince(a, b) {
   const na = normalizeProvinceQuery(a)
@@ -617,19 +671,19 @@ function prefillFromTrip(trip) {
   const [y, m] = customerForm.date.split('-').map(Number)
   currentYear.value = y
   currentMonth.value = m - 1
-  scrollToBookingForm()
+  openBookingModal()
 }
 
 function prefillProvinceOnly(provinceName) {
   const matched = findLocationProvince(vnLocations.value, provinceName)
   customerForm.province = matched ? matched.name : provinceName
   syncDistrictsForCustomerProvince(customerForm.province, '')
-  scrollToBookingForm()
+  openBookingModal()
 }
 
 function prefillDateOnly(dateStr) {
   customerForm.date = dateStr >= todayDate.value ? dateStr : todayDate.value
-  scrollToBookingForm()
+  openBookingModal()
 }
 
 async function fetchSchedule(silent = true) {
@@ -670,6 +724,7 @@ async function submitCustomerBooking() {
     if (res?.success) {
       customerFeedback.type = 'success'
       customerFeedback.message = res.message || 'Đã gửi lịch thành công! Lịch của anh đã hiện trên bảng lịch (màu cam vàng chờ xác nhận).'
+      bookingSubmitted.value = true
       const bookedDate = customerForm.date
       customerForm.district = ''
       if (customerDistricts.value.length > 0) useCustomDistrict.value = false
@@ -692,6 +747,7 @@ async function submitCustomerBooking() {
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', handleEscKey)
   fetchSchedule(true)
   loadingLocations.value = true
   try {
@@ -703,17 +759,30 @@ onMounted(async () => {
     loadingLocations.value = false
   }
 })
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleEscKey)
+  document.body.style.overflow = ''
+})
 </script>
 
 <style scoped>
 .schedule-page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
   padding: 12px 16px 72px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .schedule-top-strip {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -825,6 +894,9 @@ onMounted(async () => {
 }
 
 .upcoming-inline-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid #e2e8f0;
@@ -852,6 +924,9 @@ onMounted(async () => {
 }
 
 .upcoming-cards-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -924,6 +999,9 @@ onMounted(async () => {
 }
 
 .inline-province-checker {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid #e2e8f0;
@@ -933,6 +1011,9 @@ onMounted(async () => {
 }
 
 .quick-province-chips-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-wrap: nowrap;
   gap: 6px;
@@ -1136,20 +1217,23 @@ onMounted(async () => {
   background: #0062cc;
 }
 
-.schedule-main-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-
-.calendar-panel-card,
-.form-panel-card {
+.calendar-panel-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 22px;
   padding: 20px;
   box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.07);
+}
+
+.visual-calendar-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .panel-top-bar {
@@ -1304,6 +1388,7 @@ onMounted(async () => {
 }
 
 .cal-day-cell {
+  min-width: 0;
   min-height: 82px;
   padding: 6px;
   border-radius: 12px;
@@ -1313,6 +1398,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow: hidden;
   transition: all 0.16s;
 }
 
@@ -1598,6 +1684,7 @@ onMounted(async () => {
 }
 
 .form-group {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1615,22 +1702,25 @@ onMounted(async () => {
 
 .form-row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
 
 .ios-input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid rgba(0, 0, 0, 0.12);
   background: #f8fafc;
   color: #1d1d1f;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 500;
   outline: none;
   transition: all 0.18s;
   box-sizing: border-box;
+  -webkit-appearance: none;
 }
 
 .ios-input:focus {
@@ -1752,6 +1842,164 @@ onMounted(async () => {
   cursor: not-allowed;
 }
 
+.full-width {
+  width: 100%;
+}
+
+/* POPUP MODAL ĐẶT LỊCH (ĐỒNG BỘ PHONG CÁCH QUICKORDERMODAL) */
+.booking-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 2500;
+  box-sizing: border-box;
+}
+
+.booking-modal-window {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  border-radius: 22px;
+  max-width: 540px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  padding: 24px 22px;
+  position: relative;
+  box-sizing: border-box;
+  animation: bookingModalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bookingModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.booking-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 1.4rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+.booking-modal-close:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.booking-modal-header {
+  margin-bottom: 16px;
+}
+
+.booking-badge-gold {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.booking-modal-title {
+  margin: 10px 0 4px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  padding-right: 34px;
+}
+
+.booking-modal-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.booking-guarantee-box {
+  font-size: 0.76rem;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 8px 11px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+
+.booking-success-box {
+  text-align: center;
+  padding: 16px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.booking-success-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #ffffff;
+  font-size: 1.7rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.3);
+}
+
+.booking-success-box h3 {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.booking-success-box p {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.schedule-modal-fade-enter-active,
+.schedule-modal-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.schedule-modal-fade-enter-from,
+.schedule-modal-fade-leave-to {
+  opacity: 0;
+}
+
 .fade-up-enter-active,
 .fade-up-leave-active {
   transition: opacity 0.2s, transform 0.2s;
@@ -1761,12 +2009,6 @@ onMounted(async () => {
 .fade-up-leave-to {
   opacity: 0;
   transform: translateY(-4px);
-}
-
-@media (max-width: 1024px) {
-  .schedule-main-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1791,9 +2033,8 @@ onMounted(async () => {
     border-radius: 10px;
   }
 
-  .calendar-panel-card,
-  .form-panel-card {
-    padding: 13px 11px;
+  .calendar-panel-card {
+    padding: 13px 10px;
     border-radius: 16px;
   }
 
@@ -1801,13 +2042,17 @@ onMounted(async () => {
     margin-bottom: 8px;
   }
 
+  .cal-month-title {
+    gap: 6px;
+  }
+
   .cal-month-title strong {
-    font-size: 0.88rem;
+    font-size: 0.84rem;
   }
 
   .cal-day-cell {
-    min-height: 54px;
-    padding: 4px;
+    min-height: 56px;
+    padding: 4px 3px;
     border-radius: 9px;
   }
 
@@ -1822,8 +2067,23 @@ onMounted(async () => {
     gap: 8px;
   }
 
+  .booking-modal-backdrop {
+    padding: 10px;
+  }
+
+  .booking-modal-window {
+    padding: 18px 15px;
+    border-radius: 18px;
+    max-height: 88dvh;
+  }
+
+  .booking-modal-title {
+    font-size: 1.12rem;
+  }
+
   .form-row-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
   }
 }
 </style>
