@@ -315,7 +315,18 @@
                   v-model="customerForm.district"
                   type="text"
                   class="ios-input"
-                  placeholder="Nhập Quận / Huyện / Xã cụ thể..."
+                  placeholder="Nhập Quận / Huyện cụ thể..."
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Địa chỉ chi tiết (Xã / Phường, Thôn / Số nhà) <span class="req">*</span></label>
+                <input
+                  v-model="customerForm.detailAddress"
+                  type="text"
+                  class="ios-input"
+                  placeholder="VD: Thôn Trung, Xã Văn Môn / Số 12 đường Trần Phú..."
                   required
                 />
               </div>
@@ -471,6 +482,7 @@ const bookingSubmitted = ref(false)
 const customerForm = reactive({
   province: '',
   district: '',
+  detailAddress: '',
   date: todayDate.value,
   time: '09:00',
   customerName: '',
@@ -708,16 +720,23 @@ async function submitCustomerBooking() {
   customerFeedback.message = ''
   submittingCustomer.value = true
   try {
+    const detailAddr = String(customerForm.detailAddress || '').trim()
+    const userNote = String(customerForm.note || '').trim()
+    const combinedNote = detailAddr
+      ? (userNote ? `Địa chỉ chi tiết: ${detailAddr}\n${userNote}` : `Địa chỉ chi tiết: ${detailAddr}`)
+      : userNote
+
     const res = await apiRequest('/schedule/customer-booking', {
       method: 'POST',
       body: JSON.stringify({
         province: customerForm.province,
         district: customerForm.district,
+        detailAddress: detailAddr,
         date: customerForm.date,
         time: customerForm.time,
         customerName: customerForm.customerName,
         customerPhone: customerForm.customerPhone,
-        note: customerForm.note,
+        note: combinedNote,
         source: 'WEB_SCHEDULE'
       })
     })
@@ -727,6 +746,7 @@ async function submitCustomerBooking() {
       bookingSubmitted.value = true
       const bookedDate = customerForm.date
       customerForm.district = ''
+      customerForm.detailAddress = ''
       if (customerDistricts.value.length > 0) useCustomDistrict.value = false
       customerForm.note = ''
       await fetchSchedule(true)

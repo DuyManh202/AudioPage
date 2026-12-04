@@ -472,11 +472,15 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
     try {
       const province = String(req.body?.province || '').trim()
       const district = String(req.body?.district || '').trim()
+      const detailAddress = String(req.body?.detailAddress || '').trim()
       const date = normalizeDateStr(req.body?.date || req.body?.startDate)
       const time = normalizeTimeStr(req.body?.time || req.body?.startTime, '09:00')
       const customerName = String(req.body?.customerName || '').trim()
       const customerPhone = cleanPhone(req.body?.customerPhone || '')
-      const note = String(req.body?.note || '').trim()
+      const rawNote = String(req.body?.note || '').trim()
+      const note = detailAddress && !rawNote.includes(detailAddress)
+        ? (rawNote ? `Địa chỉ chi tiết: ${detailAddress}\n${rawNote}` : `Địa chỉ chi tiết: ${detailAddress}`)
+        : rawNote
       const source = String(req.body?.source || 'WEB_SCHEDULE').trim().slice(0, 40)
 
       if (!province) {
@@ -507,7 +511,7 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       // Tự động đẩy sang bảng leads để anh Tú nhận chuông báo & thông tin liên hệ xác nhận trong CRM
       try {
         const leadId = 'LD-SCH-' + randomUUID().slice(0, 8).toUpperCase()
-        const fullAddr = `${district}, ${province}`
+        const fullAddr = [detailAddress, district, province].filter(Boolean).join(', ')
         const leadNote = `Đặt lịch trên trang Lịch Công Tác ngày ${date} lúc ${time} tại ${fullAddr}.${note ? ' Ghi chú: ' + note : ''}`
         await query(
           `INSERT INTO leads (id, name, phone, address, interest, status, notes, created_at, updated_at)
