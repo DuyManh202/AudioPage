@@ -1,159 +1,31 @@
 <template>
   <div class="schedule-page container">
-    <!-- 1. LỊCH HỖ TRỢ TẠI NHÀ HÔM NAY VÀ CÁC TUẦN TỚI -->
-    <section class="schedule-hero-card">
-      <div class="hero-top-row">
-        <div class="hero-live-pill">
-          <span class="live-pulse-dot" aria-hidden="true"></span>
-          <span>LỊCH HỖ TRỢ TẠI NHÀ • CẬP NHẬT TRỰC TIẾP</span>
-        </div>
-      </div>
-
-      <h1 class="hero-title">
-        Đặt Lịch <span class="accent-blue">Hỗ Trợ Tại Nhà</span>
-      </h1>
-      <p class="hero-subtitle">
-        Xem ngày anh Tú nhận hỗ trợ tại khu vực của mình và gửi yêu cầu lắp đặt, căn chỉnh tại nhà. Anh Tú sẽ liên hệ để xác nhận lịch hẹn.
-      </p>
-
-      <!-- Thẻ vị trí hôm nay -->
-      <div class="today-status-box">
-        <div class="today-icon-box" aria-hidden="true">📍</div>
-        <div class="today-info">
-          <span class="today-label">LỊCH HỖ TRỢ HÔM NAY ({{ formatDateVN(todayDate) }}):</span>
-          <div v-if="todayLocations.length > 0" class="today-locations-list">
-            <div v-for="loc in todayLocations" :key="loc.id" class="today-location-item">
+    <!-- 1. THANH TRẠNG THÁI GỌN NHẸ NGAY ĐẦU TRANG (KHÔNG ĐẨY LỊCH XUỐNG DƯỚI) -->
+    <section class="schedule-top-strip">
+      <div class="top-strip-left">
+        <span class="live-pulse-dot" aria-hidden="true"></span>
+        <div class="top-strip-text">
+          <span class="top-strip-label">Hôm nay ({{ formatDateVN(todayDate) }}):</span>
+          <template v-if="todayLocations.length > 0">
+            <span v-for="(loc, idx) in todayLocations" :key="loc.id" class="top-strip-loc">
               <strong class="today-province">{{ loc.province }}</strong>
               <span v-if="loc.district" class="today-district"> — {{ loc.district }}</span>
-              <span class="today-time-tag">🕒 {{ loc.startTime }} - {{ loc.endTime }}</span>
-            </div>
-          </div>
-          <div v-else class="today-location-item">
-            <strong class="today-province">Chưa có lịch hỗ trợ được đăng</strong>
-          </div>
-        </div>
-        <button type="button" class="btn-book-now-hero" @click="scrollToBookingForm">
-          📅 Đặt Lịch Ngay
-        </button>
-      </div>
-
-      <!-- Các lịch nhận hỗ trợ sắp tới -->
-      <div class="upcoming-strip-section">
-        <div class="upcoming-header">
-          <span class="upcoming-title">📍 Lịch hỗ trợ sắp tới ({{ upcomingTrips.length }})</span>
-          <span class="upcoming-hint">Chọn lịch phù hợp để điền nhanh ngày và khu vực</span>
-        </div>
-
-        <div v-if="upcomingTrips.length > 0" class="upcoming-cards-scroll">
-          <button
-            v-for="trip in upcomingTrips"
-            :key="trip.id"
-            type="button"
-            class="upcoming-trip-card"
-            :class="{ 'is-today': trip.startDate <= todayDate && trip.endDate >= todayDate }"
-            @click="prefillFromTrip(trip)"
-          >
-            <div class="trip-date-pill">
-              {{ formatDateRangeShort(trip.startDate, trip.endDate) }}
-            </div>
-            <div class="trip-province">{{ trip.province }}</div>
-            <div class="trip-district">{{ trip.district || 'Toàn tỉnh' }}</div>
-            <div class="trip-meta">
-              <span>🕒 {{ trip.startTime }} - {{ trip.endTime }}</span>
-              <span class="trip-cta">Đặt ngày này →</span>
-            </div>
-          </button>
-        </div>
-
-        <div v-else class="upcoming-empty">
-          Hiện chưa có lịch nhận hỗ trợ sắp tới được đăng. Anh/chị có thể chọn khu vực và gửi ngày giờ mong muốn bên dưới.
+              <span class="today-time-tag">{{ loc.startTime }}–{{ loc.endTime }}</span>
+              <span v-if="idx < todayLocations.length - 1" class="loc-sep">•</span>
+            </span>
+          </template>
+          <span v-else class="top-strip-empty">Nhận đặt lịch tận nơi toàn miền Bắc &amp; miền Trung</span>
         </div>
       </div>
+
+      <button type="button" class="btn-book-now-compact" @click="scrollToBookingForm">
+        📅 Đặt Lịch
+      </button>
     </section>
 
-    <!-- 2. TRA CỨU NHANH THEO TỈNH CỦA KHÁCH -->
-    <section class="province-checker-card">
-      <div class="checker-head">
-        <div>
-          <h2 class="section-heading">🔎 Tìm lịch hỗ trợ theo tỉnh</h2>
-          <p class="section-sub">Nhập hoặc chọn tỉnh để xem các ngày anh Tú nhận hỗ trợ tại khu vực đó.</p>
-        </div>
-      </div>
-
-      <div class="checker-controls">
-        <div class="checker-input-wrap">
-          <span class="checker-icon" aria-hidden="true">🗺️</span>
-          <input
-            v-model="checkProvinceQuery"
-            list="vietnam-provinces-list"
-            type="text"
-            class="ios-input checker-input"
-            placeholder="Nhập tên tỉnh của anh (VD: Hà Nội, Hải Phòng, Thanh Hóa, Nghệ An...)"
-          />
-          <button
-            v-if="checkProvinceQuery"
-            type="button"
-            class="clear-input-btn"
-            @click="checkProvinceQuery = ''"
-            aria-label="Xóa tìm kiếm"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div class="quick-province-chips">
-          <button
-            v-for="prov in quickProvinces"
-            :key="prov"
-            type="button"
-            :class="['ios-chip-btn', { active: isSameProvince(checkProvinceQuery, prov) }]"
-            @click="checkProvinceQuery = prov"
-          >
-            {{ prov }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Kết quả tra cứu tức thì -->
-      <transition name="fade-up">
-        <div v-if="checkProvinceQuery.trim()" class="checker-result-box" :class="matchedProvinceTrips.length > 0 ? 'has-match' : 'no-match'">
-          <template v-if="matchedProvinceTrips.length > 0">
-            <div class="result-header-line">
-              <span class="result-badge success">✅ CÓ LỊCH HỖ TRỢ Ở {{ checkProvinceQuery.trim().toUpperCase() }}</span>
-              <span class="result-count">Tìm thấy {{ matchedProvinceTrips.length }} lịch sắp tới</span>
-            </div>
-            <div class="matched-trips-list">
-              <div v-for="t in matchedProvinceTrips" :key="t.id" class="matched-trip-row">
-                <div class="matched-trip-info">
-                  <strong>📅 {{ formatDateRangeVN(t.startDate, t.endDate) }}</strong>
-                  <span>• Khu vực: <strong>{{ t.district || t.province }}</strong> ({{ t.startTime }} - {{ t.endTime }})</span>
-                  <span v-if="t.note" class="matched-trip-note">({{ t.note }})</span>
-                </div>
-                <button type="button" class="btn-match-book" @click="prefillFromTrip(t)">
-                  Đặt lịch ngày này
-                </button>
-              </div>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="result-header-line">
-              <span class="result-badge info">📍 CHƯA CÓ LỊCH CỐ ĐỊNH TẠI {{ checkProvinceQuery.trim().toUpperCase() }}</span>
-            </div>
-            <p class="no-match-desc">
-              Anh Tú làm việc tận nơi toàn miền Bắc &amp; miền Trung. Anh cứ điền ngày giờ mong muốn vào form bên dưới, lịch sẽ hiện ngay trên bảng lịch để anh Tú sắp xếp và gọi xác nhận sớm nhất ạ!
-            </p>
-            <button type="button" class="btn-match-book" @click="prefillProvinceOnly(checkProvinceQuery.trim())">
-              📝 Đặt lịch tại {{ checkProvinceQuery.trim() }} ngay
-            </button>
-          </template>
-        </div>
-      </transition>
-    </section>
-
-    <!-- 3. LỊCH HỖ TRỢ THEO TUẦN VÀ FORM ĐẶT LỊCH TẠI NHÀ -->
+    <!-- 2. LỊCH HỖ TRỢ TRỰC QUAN & FORM ĐẶT LỊCH NGAY MÀN HÌNH ĐẦU TIÊN -->
     <div class="schedule-main-grid">
-      <!-- CỘT TRÁI: LỊCH THÁNG TRỰC QUAN -->
+      <!-- CỘT TRÁI: LỊCH TUẦN TRỰC QUAN + TÌM NHANH THEO TỈNH -->
       <section class="calendar-panel-card">
         <div class="visual-calendar-wrap">
           <div class="cal-month-nav">
@@ -200,23 +72,23 @@
                   <span class="pill-label">{{ ev.province }}</span>
                 </div>
                 <div v-if="cell.events.length > 3" class="cal-more-tag">
-                  +{{ cell.events.length - 3 }} lịch nữa
+                  +{{ cell.events.length - 3 }}
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Chi tiết ngày đang chọn (công khai, không lộ SĐT khách) -->
+          <!-- Chi tiết ngày đang chọn (hiển thị ngay dưới lưới tuần) -->
           <div class="selected-day-detail">
             <div class="day-detail-head">
               <div>
-                <h3>Chi tiết ngày {{ formatDateVN(selectedDateStr) }}</h3>
+                <h3>Lịch ngày {{ formatDateVN(selectedDateStr) }}</h3>
                 <span class="day-detail-sub">
-                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch hẹn trong ngày này` : 'Chưa có lịch hẹn nào trong ngày này' }}
+                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch trong ngày này` : 'Chưa có lịch nào trong ngày này' }}
                 </span>
               </div>
               <button type="button" class="btn-quick-book-day" @click="prefillDateOnly(selectedDateStr)">
-                + Đặt lịch ngày này
+                + Đặt ngày này
               </button>
             </div>
 
@@ -230,10 +102,10 @@
                   <span :class="['status-pill', ev.isConfirmed ? 'badge-confirmed' : 'badge-pending']">
                     {{
                       ev.entryType === 'OWNER_TRIP'
-                        ? '🏠 Lịch nhận hỗ trợ tại nhà'
+                        ? '🏠 Lịch anh Tú hỗ trợ'
                         : ev.isConfirmed
                           ? '✅ Lịch hẹn đã xác nhận'
-                          : '⏳ Khách mới đặt — Chờ xác nhận'
+                          : '⏳ Khách mới đặt — Chờ XN'
                     }}
                   </span>
                   <span class="time-pill">🕒 {{ ev.startTime }} - {{ ev.endTime }}</span>
@@ -250,6 +122,100 @@
                 <p v-if="ev.note && ev.entryType === 'OWNER_TRIP'" class="event-note-line">📝 {{ ev.note }}</p>
               </div>
             </div>
+          </div>
+
+          <!-- Dải lịch hỗ trợ sắp tới (gọn 1 hàng cuộn ngang ngay trong thẻ lịch) -->
+          <div v-if="upcomingTrips.length > 0" class="upcoming-inline-section">
+            <div class="upcoming-header">
+              <span class="upcoming-title">🚗 Lịch hỗ trợ sắp tới ({{ upcomingTrips.length }})</span>
+              <span class="upcoming-hint">Chạm để chọn nhanh</span>
+            </div>
+            <div class="upcoming-cards-scroll">
+              <button
+                v-for="trip in upcomingTrips"
+                :key="trip.id"
+                type="button"
+                class="upcoming-trip-card"
+                :class="{ 'is-today': trip.startDate <= todayDate && trip.endDate >= todayDate }"
+                @click="prefillFromTrip(trip)"
+              >
+                <div class="trip-top-line">
+                  <span class="trip-date-pill">{{ formatDateRangeShort(trip.startDate, trip.endDate) }}</span>
+                  <span class="trip-time-mini">{{ trip.startTime }}–{{ trip.endTime }}</span>
+                </div>
+                <div class="trip-province">{{ trip.province }}</div>
+                <div class="trip-district">{{ trip.district || 'Toàn tỉnh' }}</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tra cứu nhanh theo tỉnh (1 dòng gọn gàng + chip cuộn ngang 1 hàng) -->
+          <div class="inline-province-checker">
+            <div class="checker-input-wrap">
+              <span class="checker-icon" aria-hidden="true">🔎</span>
+              <input
+                v-model="checkProvinceQuery"
+                list="vietnam-provinces-list"
+                type="text"
+                class="ios-input checker-input"
+                placeholder="Tìm lịch theo tỉnh (VD: Bắc Ninh, Hà Nội, Nghệ An...)"
+              />
+              <button
+                v-if="checkProvinceQuery"
+                type="button"
+                class="clear-input-btn"
+                @click="checkProvinceQuery = ''"
+                aria-label="Xóa tìm kiếm"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div class="quick-province-chips-scroll">
+              <button
+                v-for="prov in quickProvinces"
+                :key="prov"
+                type="button"
+                :class="['ios-chip-btn', { active: isSameProvince(checkProvinceQuery, prov) }]"
+                @click="checkProvinceQuery = isSameProvince(checkProvinceQuery, prov) ? '' : prov"
+              >
+                {{ prov }}
+              </button>
+            </div>
+
+            <transition name="fade-up">
+              <div v-if="checkProvinceQuery.trim()" class="checker-result-box" :class="matchedProvinceTrips.length > 0 ? 'has-match' : 'no-match'">
+                <template v-if="matchedProvinceTrips.length > 0">
+                  <div class="result-header-line">
+                    <span class="result-badge success">✅ CÓ LỊCH Ở {{ checkProvinceQuery.trim().toUpperCase() }}</span>
+                    <span class="result-count">{{ matchedProvinceTrips.length }} lịch sắp tới</span>
+                  </div>
+                  <div class="matched-trips-list">
+                    <div v-for="t in matchedProvinceTrips" :key="t.id" class="matched-trip-row">
+                      <div class="matched-trip-info">
+                        <strong>📅 {{ formatDateRangeVN(t.startDate, t.endDate) }}</strong>
+                        <span>• {{ t.district || t.province }} ({{ t.startTime }} - {{ t.endTime }})</span>
+                      </div>
+                      <button type="button" class="btn-match-book" @click="prefillFromTrip(t)">
+                        Chọn ngày này
+                      </button>
+                    </div>
+                  </div>
+                </template>
+
+                <template v-else>
+                  <div class="result-header-line">
+                    <span class="result-badge info">📍 CHƯA CÓ LỊCH CỐ ĐỊNH TẠI {{ checkProvinceQuery.trim().toUpperCase() }}</span>
+                  </div>
+                  <p class="no-match-desc">
+                    Anh cứ điền ngày giờ mong muốn vào form đặt lịch, lịch sẽ hiện ngay trên bảng để anh Tú sắp xếp và gọi xác nhận sớm nhất ạ!
+                  </p>
+                  <button type="button" class="btn-match-book" @click="prefillProvinceOnly(checkProvinceQuery.trim())">
+                    📝 Đặt lịch tại {{ checkProvinceQuery.trim() }}
+                  </button>
+                </template>
+              </div>
+            </transition>
           </div>
         </div>
       </section>
@@ -741,54 +707,40 @@ onMounted(async () => {
 
 <style scoped>
 .schedule-page {
-  padding: 26px 20px 80px;
+  padding: 12px 16px 72px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 12px;
 }
 
-.schedule-hero-card {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  border-radius: 24px;
-  padding: 24px 26px;
-  box-shadow: 0 12px 36px -12px rgba(15, 23, 42, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.hero-top-row {
+.schedule-top-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #93c5fd;
+  box-shadow: 0 4px 14px -6px rgba(0, 122, 255, 0.2);
 }
 
-.hero-live-pill {
-  display: inline-flex;
+.top-strip-left {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #0369a1;
-  background: #e0f2fe;
-  border: 1px solid #bae6fd;
-  padding: 5px 12px;
-  border-radius: 999px;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
 }
 
 .live-pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #16a34a;
-  box-shadow: 0 0 8px rgba(22, 163, 74, 0.7);
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.75);
   animation: pulseGlow 1.8s infinite ease-in-out;
+  flex-shrink: 0;
 }
 
 @keyframes pulseGlow {
@@ -796,79 +748,40 @@ onMounted(async () => {
   50% { transform: scale(1.35); opacity: 0.55; }
 }
 
-.hero-title {
-  margin: 0;
-  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
-  font-weight: 900;
-  color: #1d1d1f;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.accent-blue {
-  color: #007aff;
-}
-
-.hero-subtitle {
-  margin: 0;
-  font-size: 0.94rem;
-  color: #515154;
-  line-height: 1.55;
-  max-width: 780px;
-}
-
-.today-status-box {
+.top-strip-text {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #93c5fd;
   flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  color: #0f172a;
+  min-width: 0;
 }
 
-.today-icon-box {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: #007aff;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.4rem;
-  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.35);
-  flex-shrink: 0;
-}
-
-.today-info {
-  flex: 1;
-  min-width: 240px;
-}
-
-.today-label {
-  display: block;
-  font-size: 0.72rem;
+.top-strip-label {
   font-weight: 800;
   color: #1d4ed8;
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
-.today-locations-list {
-  display: flex;
-  flex-direction: column;
+.top-strip-loc {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
-.today-location-item {
-  font-size: 1.05rem;
-  color: #0f172a;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.top-strip-empty {
+  color: #334155;
+  font-weight: 600;
+  font-size: 0.83rem;
+}
+
+.loc-sep {
+  color: #64748b;
+  margin: 0 2px;
 }
 
 .today-province {
@@ -882,85 +795,89 @@ onMounted(async () => {
 }
 
 .today-time-tag {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: #0369a1;
-  background: rgba(255, 255, 255, 0.8);
-  padding: 2px 9px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 1px 7px;
   border-radius: 999px;
-}
-
-.btn-book-now-hero {
-  background: #007aff;
-  color: #ffffff;
-  border: none;
-  border-radius: 14px;
-  padding: 12px 20px;
-  font-size: 0.9rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 122, 255, 0.32);
-  transition: transform 0.18s, background 0.18s;
   white-space: nowrap;
 }
 
-.btn-book-now-hero:hover {
+.btn-book-now-compact {
+  background: #007aff;
+  color: #ffffff;
+  border: none;
+  border-radius: 11px;
+  padding: 8px 13px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
+  transition: transform 0.16s, background 0.16s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-book-now-compact:hover {
   background: #0062cc;
   transform: translateY(-1px);
 }
 
-.upcoming-strip-section {
+.upcoming-inline-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .upcoming-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
 .upcoming-title {
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 800;
   color: #1d1d1f;
 }
 
 .upcoming-hint {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: #6e6e73;
 }
 
 .upcoming-cards-scroll {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
   -webkit-overflow-scrolling: touch;
 }
 
 .upcoming-trip-card {
-  flex: 0 0 230px;
+  flex: 0 0 185px;
   text-align: left;
   background: #f8fafc;
   border: 1px solid #dbeafe;
-  border-radius: 16px;
-  padding: 14px;
+  border-radius: 12px;
+  padding: 9px 11px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  gap: 3px;
+  transition: all 0.18s;
 }
 
 .upcoming-trip-card:hover {
   background: #ffffff;
   border-color: #007aff;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(0, 122, 255, 0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.14);
 }
 
 .upcoming-trip-card.is-today {
@@ -968,61 +885,70 @@ onMounted(async () => {
   border-color: #007aff;
 }
 
+.trip-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
 .trip-date-pill {
-  align-self: flex-start;
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: #ffffff;
   background: #007aff;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
 }
 
+.trip-time-mini {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
 .trip-province {
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 800;
   color: #1d1d1f;
   margin-top: 2px;
 }
 
 .trip-district {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   color: #475569;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.trip-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 0.74rem;
-  color: #64748b;
-}
-
-.trip-cta {
-  color: #007aff;
-  font-weight: 800;
-}
-
-.upcoming-empty {
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
-  border-radius: 14px;
-  padding: 14px 16px;
-  font-size: 0.86rem;
-  color: #475569;
-}
-
-.province-checker-card {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  border-radius: 22px;
-  padding: 20px 24px;
-  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.06);
+.inline-province-checker {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+}
+
+.quick-province-chips-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.quick-province-chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-province-chips-scroll .ios-chip-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .section-heading {
@@ -1845,39 +1771,59 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .schedule-page {
-    padding: 14px 10px 110px;
-    gap: 14px;
+    padding: 8px 10px 115px;
+    gap: 10px;
   }
 
-  .schedule-hero-card,
-  .province-checker-card,
+  .schedule-top-strip {
+    padding: 9px 11px;
+    border-radius: 14px;
+    gap: 8px;
+  }
+
+  .top-strip-text {
+    font-size: 0.8rem;
+  }
+
+  .btn-book-now-compact {
+    padding: 7px 10px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+  }
+
   .calendar-panel-card,
   .form-panel-card {
-    padding: 15px 13px;
-    border-radius: 18px;
+    padding: 13px 11px;
+    border-radius: 16px;
+  }
+
+  .cal-month-nav {
+    margin-bottom: 8px;
+  }
+
+  .cal-month-title strong {
+    font-size: 0.88rem;
   }
 
   .cal-day-cell {
-    min-height: 62px;
+    min-height: 54px;
     padding: 4px;
     border-radius: 9px;
   }
 
   .cal-event-pill {
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     padding: 1px 3px;
+  }
+
+  .selected-day-detail {
+    margin-top: 12px;
+    padding-top: 12px;
+    gap: 8px;
   }
 
   .form-row-2 {
     grid-template-columns: 1fr;
-  }
-
-  .today-status-box {
-    padding: 12px 14px;
-  }
-
-  .btn-book-now-hero {
-    width: 100%;
   }
 }
 </style>
