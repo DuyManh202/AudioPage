@@ -60,55 +60,41 @@
         <span class="priority-sub">Gọi chốt xong bấm <strong>Xác nhận OK</strong> để chuyển sang màu Xanh</span>
       </div>
 
-      <div class="pending-grid">
+      <div class="pending-rows-list">
         <article
           v-for="bk in pendingBookings"
           :key="bk.id"
-          :class="['pending-card', { 'has-conflict': getBookingConflicts(bk.id).length > 0 }]"
+          :class="['pending-row-card', { 'has-conflict': getBookingConflicts(bk.id).length > 0 }]"
         >
-          <div class="pc-top">
-            <div class="pc-customer">
-              <strong>{{ bk.customerName }}</strong>
-              <span v-if="getBookingConflicts(bk.id).length > 0" class="conflict-pill">⚠️ TRÙNG GIỜ</span>
+          <div class="pr-main">
+            <div class="pr-info-col">
+              <div class="pr-line-top">
+                <strong class="pr-name">👤 {{ bk.customerName }}</strong>
+                <button
+                  type="button"
+                  class="pc-time-badge"
+                  title="Bấm để xem ngày này trên lịch"
+                  @click="jumpToDate(bk.startDate)"
+                >
+                  📅 {{ formatDateShort(bk.startDate) }} • {{ bk.startTime }}–{{ bk.endTime }}
+                </button>
+                <span v-if="getBookingConflicts(bk.id).length > 0" class="conflict-pill">⚠️ TRÙNG GIỜ</span>
+              </div>
+
+              <div class="pr-line-loc">
+                <span>📍 <strong>{{ bk.province }}</strong><span v-if="bk.district"> — {{ bk.district }}</span></span>
+                <span v-if="bk.note" class="pr-note-inline">• 📝 {{ bk.note }}</span>
+              </div>
+
+              <div v-if="getBookingConflicts(bk.id).length > 0" class="conflict-detail-bar">
+                Trùng với:
+                <strong v-for="(cf, idx) in getBookingConflicts(bk.id)" :key="cf.id">
+                  {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}){{ idx < getBookingConflicts(bk.id).length - 1 ? ', ' : '' }}
+                </strong>
+              </div>
             </div>
-            <button
-              type="button"
-              class="pc-time-badge"
-              title="Bấm để xem ngày này trên lịch"
-              @click="jumpToDate(bk.startDate)"
-            >
-              📅 {{ formatDateShort(bk.startDate) }} • {{ bk.startTime }}–{{ bk.endTime }}
-            </button>
-          </div>
 
-          <div v-if="getBookingConflicts(bk.id).length > 0" class="conflict-detail-bar">
-            Trùng với:
-            <strong v-for="(cf, idx) in getBookingConflicts(bk.id)" :key="cf.id">
-              {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}){{ idx < getBookingConflicts(bk.id).length - 1 ? ', ' : '' }}
-            </strong>
-          </div>
-
-          <div class="pc-location">
-            📍 <strong>{{ bk.province }}</strong><span v-if="bk.district"> — {{ bk.district }}</span>
-          </div>
-          <p v-if="bk.note" class="pc-note">📝 {{ bk.note }}</p>
-
-          <!-- Sửa nhanh ngày / giờ khi điều phối -->
-          <div v-if="rescheduleEdit.id === bk.id" class="inline-reschedule">
-            <div class="reschedule-fields">
-              <input v-model="rescheduleEdit.date" type="date" class="adm-input" />
-              <input v-model="rescheduleEdit.time" type="time" class="adm-input" />
-            </div>
-            <div class="reschedule-actions">
-              <button type="button" class="btn-act green" :disabled="busyEventId === bk.id" @click="saveReschedule(bk)">
-                {{ busyEventId === bk.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
-              </button>
-              <button type="button" class="btn-act neutral" @click="cancelReschedule">Hủy</button>
-            </div>
-          </div>
-
-          <div class="pc-footer">
-            <div class="pc-contact-row">
+            <div class="pr-actions-col">
               <a v-if="bk.customerPhone" :href="`tel:${bk.customerPhone}`" class="btn-contact call">
                 📞 {{ bk.customerPhone }}
               </a>
@@ -121,11 +107,9 @@
               >
                 💬 Zalo
               </a>
-            </div>
-            <div class="pc-decision-row">
               <button
                 type="button"
-                class="btn-act green flex-1"
+                class="btn-act green"
                 :disabled="busyEventId === bk.id"
                 @click="confirmBooking(bk, 'CONFIRMED')"
               >
@@ -148,6 +132,20 @@
               >
                 🗑️
               </button>
+            </div>
+          </div>
+
+          <!-- Sửa nhanh ngày / giờ khi điều phối -->
+          <div v-if="rescheduleEdit.id === bk.id" class="inline-reschedule">
+            <div class="reschedule-fields">
+              <input v-model="rescheduleEdit.date" type="date" class="adm-input" />
+              <input v-model="rescheduleEdit.time" type="time" class="adm-input" />
+            </div>
+            <div class="reschedule-actions">
+              <button type="button" class="btn-act green" :disabled="busyEventId === bk.id" @click="saveReschedule(bk)">
+                {{ busyEventId === bk.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
+              </button>
+              <button type="button" class="btn-act neutral" @click="cancelReschedule">Hủy</button>
             </div>
           </div>
         </article>
@@ -384,7 +382,7 @@
                 <button
                   v-if="!ev.isConfirmed"
                   type="button"
-                  class="btn-act green flex-1"
+                  class="btn-act green btn-confirm-main"
                   :disabled="busyEventId === ev.id"
                   @click="confirmBooking(ev, 'CONFIRMED')"
                 >
@@ -1129,7 +1127,8 @@ onUnmounted(() => {
 <style scoped>
 .adm-sched-page {
   width: 100%;
-  max-width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
   box-sizing: border-box;
   overflow-x: clip;
   display: flex;
@@ -1284,41 +1283,53 @@ onUnmounted(() => {
   color: #b45309;
 }
 
-.pending-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 10px;
+.pending-rows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.pending-card {
+.pending-row-card {
   background: #ffffff;
   border: 1px solid #fde68a;
-  border-radius: 14px;
-  padding: 12px 14px;
+  border-radius: 13px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
-.pending-card.has-conflict {
+.pending-row-card.has-conflict {
   border: 1.5px solid #ef4444;
   background: #fff8f8;
 }
 
-.pc-top {
+.pr-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
-.pc-customer {
+.pr-info-col {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pr-line-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.95rem;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pr-name {
+  font-size: 0.94rem;
   color: #0f172a;
 }
 
@@ -1327,48 +1338,40 @@ onUnmounted(() => {
   background: #eff6ff;
   color: #1d4ed8;
   border-radius: 8px;
-  padding: 4px 8px;
+  padding: 3px 8px;
   font-size: 0.75rem;
   font-weight: 800;
   cursor: pointer;
 }
 
-.pc-location {
-  font-size: 0.86rem;
+.pr-line-loc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.84rem;
   color: #1e293b;
 }
 
-.pc-note {
-  margin: 0;
+.pr-note-inline {
   font-size: 0.8rem;
   color: #475569;
-  line-height: 1.4;
-  white-space: pre-line;
 }
 
-.pc-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px solid #f1f5f9;
-}
-
-.pc-contact-row,
-.pc-decision-row {
+.pr-actions-col {
   display: flex;
   align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 /* 3. MAIN WORKSPACE (2 COLUMNS ON PC, 1 COLUMN ON MOBILE) */
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .panel-card {
@@ -2156,8 +2159,25 @@ onUnmounted(() => {
     border-radius: 14px;
   }
 
-  .pending-grid {
-    grid-template-columns: 1fr;
+  .pr-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .pr-info-col {
+    min-width: 0;
+  }
+
+  .pr-actions-col {
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .pr-actions-col .btn-act.green,
+  .btn-confirm-main {
+    flex: 1;
   }
 
   .panel-card {

@@ -734,6 +734,7 @@ watch(() => route.path, () => {
 })
 
 const currentRouteTitle = computed(() => {
+  if (route.path.includes('work-schedule')) return 'Lịch Hỗ Trợ & Duyệt Hẹn'
   if (route.path.includes('facebook-care')) return 'Chăm Sóc Facebook Page'
   if (route.path.includes('customer-map')) return 'Bản Đồ Khách Hàng'
   if (route.path.includes('leads')) return 'Khách Tư Vấn & Lịch Thử Dàn'
