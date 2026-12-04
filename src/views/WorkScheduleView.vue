@@ -378,14 +378,56 @@
               <div class="quick-time-chips">
                 <span class="quick-time-label">Chọn nhanh giờ:</span>
                 <button
-                  v-for="slot in QUICK_TIME_SLOTS"
+                  v-for="slot in quickTimeSlotsWithStatus"
                   :key="slot.value"
                   type="button"
-                  :class="['time-chip', { active: customerForm.time === slot.value }]"
+                  :class="[
+                    'time-chip',
+                    {
+                      active: customerForm.time === slot.value,
+                      'has-confirmed-conflict': slot.hasConfirmed,
+                      'has-pending-conflict': !slot.hasConfirmed && slot.hasPending
+                    }
+                  ]"
                   @click="customerForm.time = slot.value"
                 >
-                  {{ slot.label }}
+                  <span>{{ slot.label }}</span>
+                  <span v-if="slot.hasConfirmed" class="chip-busy-tag">Đã có hẹn</span>
+                  <span v-else-if="slot.hasPending" class="chip-wait-tag">Có lịch chờ</span>
                 </button>
+              </div>
+
+              <!-- CẢNH BÁO MỀM TRÙNG GIỜ + GỢI Ý GIỜ TRỐNG (VẪN CHO GỬI LỊCH BÌNH THƯỜNG) -->
+              <div v-if="selectedTimeConflict.allConflicts.length > 0" class="soft-conflict-box">
+                <div class="soft-conflict-head">
+                  <strong>
+                    {{
+                      selectedTimeConflict.confirmedConflicts.length > 0
+                        ? `⚠️ Khung ${customerForm.time}–${selectedTimeConflict.slotEndTime} ngày ${formatDateShort(customerForm.date)} đã có lịch hẹn khác`
+                        : `💡 Khung ${customerForm.time}–${selectedTimeConflict.slotEndTime} ngày ${formatDateShort(customerForm.date)} đang có khách khác hẹn chờ xác nhận`
+                    }}
+                  </strong>
+                  <span class="conflict-range-detail">
+                    (Trùng khung {{ selectedTimeConflict.allConflicts[0].startTime }}–{{ selectedTimeConflict.allConflicts[0].endTime }})
+                  </span>
+                </div>
+
+                <div v-if="suggestedFreeSlots.length > 0" class="suggested-slots-row">
+                  <span class="suggested-label">Gợi ý giờ trống trong ngày:</span>
+                  <button
+                    v-for="freeTime in suggestedFreeSlots"
+                    :key="freeTime"
+                    type="button"
+                    class="suggested-slot-btn"
+                    @click="customerForm.time = freeTime"
+                  >
+                    Chọn {{ freeTime }}
+                  </button>
+                </div>
+
+                <p class="soft-conflict-reassure">
+                  Nếu anh/chị chỉ rảnh giờ này, vẫn cứ bấm <strong>Xác Nhận Gửi Lịch Hẹn</strong> bình thường — anh Tú sẽ chủ động gọi điện sắp xếp giờ gần nhất cho nhà mình.
+                </p>
               </div>
 
               <div class="form-group">
@@ -431,6 +473,10 @@ import {
   fetchEsgooDistricts,
   findLocationProvince
 } from '../utils/vnLocationsApi'
+import {
+  findTimeConflictsForSlot,
+  getSuggestedFreeSlots
+} from '../utils/scheduleConflicts'
 
 const adminStore = useAdminStore()
 
@@ -479,6 +525,27 @@ const customerForm = reactive({
 })
 const submittingCustomer = ref(false)
 const customerFeedback = reactive({ type: '', message: '' })
+
+// Kiểm tra trùng khung 2 tiếng mềm theo ngày & giờ khách đang chọn
+const selectedTimeConflict = computed(() => {
+  return findTimeConflictsForSlot(allItems.value, customerForm.date, customerForm.time)
+})
+
+const suggestedFreeSlots = computed(() => {
+  if (selectedTimeConflict.value.allConflicts.length === 0) return []
+  return getSuggestedFreeSlots(allItems.value, customerForm.date, customerForm.time, 4)
+})
+
+const quickTimeSlotsWithStatus = computed(() => {
+  return QUICK_TIME_SLOTS.map(slot => {
+    const info = findTimeConflictsForSlot(allItems.value, customerForm.date, slot.value)
+    return {
+      ...slot,
+      hasConfirmed: info.confirmedConflicts.length > 0,
+      hasPending: info.pendingConflicts.length > 0
+    }
+  })
+})
 
 function getNextDayStr(baseDateStr) {
   const [y, m, d] = (baseDateStr || todayDate.value).split('-').map(Number)
@@ -1594,6 +1661,86 @@ onUnmounted(() => {
   background: #007aff;
   color: #ffffff;
   border-color: #007aff;
+}
+
+.time-chip.has-confirmed-conflict:not(.active) {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.time-chip.has-pending-conflict:not(.active) {
+  background: #fefce8;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+.chip-busy-tag,
+.chip-wait-tag {
+  margin-left: 4px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  opacity: 0.9;
+}
+
+.soft-conflict-box {
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.soft-conflict-head {
+  font-size: 0.84rem;
+  color: #92400e;
+  line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.conflict-range-detail {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.suggested-slots-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.suggested-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.suggested-slot-btn {
+  border: 1px solid #16a34a;
+  background: #f0fdf4;
+  color: #15803d;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.suggested-slot-btn:hover {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.soft-conflict-reassure {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #78350f;
+  line-height: 1.4;
 }
 
 .form-alert.error {

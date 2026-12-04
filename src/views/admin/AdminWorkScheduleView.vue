@@ -131,7 +131,8 @@
             >
               <div class="cal-day-num-row">
                 <span class="cal-day-num">{{ cell.day }}</span>
-                <span v-if="cell.events.length > 0" class="cal-day-count">{{ cell.events.length }}</span>
+                <span v-if="cell.hasConflict" class="cal-day-conflict-tag" title="Có lịch khách bị trùng khung giờ 2 tiếng">⚠️</span>
+                <span v-else-if="cell.events.length > 0" class="cal-day-count">{{ cell.events.length }}</span>
               </div>
 
               <div class="cal-day-events">
@@ -181,9 +182,19 @@
                           : '⏳ Khách đặt — Chờ xác nhận'
                     }}
                   </span>
+                  <span v-if="getBookingConflicts(ev.id).length > 0" class="conflict-flag-pill">
+                    ⚠️ TRÙNG GIỜ
+                  </span>
                   <span class="time-pill">🕒 {{ ev.startTime }} - {{ ev.endTime }}</span>
                   <span v-if="ev.endDate > ev.startDate" class="range-pill">
                     📆 {{ formatDateRangeShort(ev.startDate, ev.endDate) }}
+                  </span>
+                </div>
+
+                <div v-if="getBookingConflicts(ev.id).length > 0" class="admin-conflict-alert">
+                  <strong>⚠️ Trùng khung 2 tiếng với:</strong>
+                  <span v-for="(cf, cidx) in getBookingConflicts(ev.id)" :key="cf.id">
+                    {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}, {{ cf.province }}){{ cidx < getBookingConflicts(ev.id).length - 1 ? '; ' : '' }}
                   </span>
                 </div>
 
@@ -210,6 +221,25 @@
 
                 <p v-if="ev.note" class="event-note-line">📝 {{ ev.note }}</p>
 
+                <!-- Sửa nhanh ngày / giờ khi điều phối ca trùng giờ -->
+                <div v-if="rescheduleEdit.id === ev.id" class="inline-reschedule-box">
+                  <div class="reschedule-inputs">
+                    <input v-model="rescheduleEdit.date" type="date" class="ios-input mini-input" />
+                    <input v-model="rescheduleEdit.time" type="time" class="ios-input mini-input" />
+                  </div>
+                  <div class="reschedule-btns">
+                    <button
+                      type="button"
+                      class="btn-confirm-ok"
+                      :disabled="busyEventId === ev.id"
+                      @click="saveReschedule(ev)"
+                    >
+                      {{ busyEventId === ev.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
+                    </button>
+                    <button type="button" class="btn-revert-pending" @click="cancelReschedule">Hủy</button>
+                  </div>
+                </div>
+
                 <div class="event-owner-actions">
                   <button
                     v-if="ev.entryType === 'CUSTOMER_BOOKING' && !ev.isConfirmed"
@@ -228,6 +258,15 @@
                     @click="confirmBooking(ev, 'PENDING')"
                   >
                     ↩️ Chuyển lại Chờ XN
+                  </button>
+                  <button
+                    v-if="ev.entryType === 'CUSTOMER_BOOKING'"
+                    type="button"
+                    class="btn-reschedule-ev"
+                    :disabled="busyEventId === ev.id"
+                    @click="startReschedule(ev)"
+                  >
+                    🕒 Đổi giờ
                   </button>
                   <button
                     type="button"
@@ -430,10 +469,19 @@
           </div>
 
           <div v-else class="pending-cards-stack">
-            <div v-for="bk in pendingBookings" :key="bk.id" class="pending-booking-card">
+            <div v-for="bk in pendingBookings" :key="bk.id" :class="['pending-booking-card', { 'has-conflict': getBookingConflicts(bk.id).length > 0 }]">
               <div class="pb-head">
                 <strong>👤 {{ bk.customerName }}</strong>
-                <span class="pb-date">📅 {{ formatDateVN(bk.startDate) }} • {{ bk.startTime }}</span>
+                <span class="pb-date">📅 {{ formatDateVN(bk.startDate) }} • {{ bk.startTime }}–{{ bk.endTime }}</span>
+              </div>
+              <div v-if="getBookingConflicts(bk.id).length > 0" class="admin-conflict-alert">
+                <span class="conflict-flag-pill">⚠️ TRÙNG GIỜ</span>
+                <span>
+                  Trùng với:
+                  <strong v-for="(cf, cidx) in getBookingConflicts(bk.id)" :key="cf.id">
+                    {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}){{ cidx < getBookingConflicts(bk.id).length - 1 ? ', ' : '' }}
+                  </strong>
+                </span>
               </div>
               <div class="pb-location">📍 {{ bk.province }} — {{ bk.district }}</div>
               <div class="pb-contact">
@@ -448,6 +496,18 @@
                 </a>
               </div>
               <p v-if="bk.note" class="pb-note">📝 {{ bk.note }}</p>
+              <div v-if="rescheduleEdit.id === bk.id" class="inline-reschedule-box">
+                <div class="reschedule-inputs">
+                  <input v-model="rescheduleEdit.date" type="date" class="ios-input mini-input" />
+                  <input v-model="rescheduleEdit.time" type="time" class="ios-input mini-input" />
+                </div>
+                <div class="reschedule-btns">
+                  <button type="button" class="btn-confirm-ok" :disabled="busyEventId === bk.id" @click="saveReschedule(bk)">
+                    {{ busyEventId === bk.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
+                  </button>
+                  <button type="button" class="btn-revert-pending" @click="cancelReschedule">Hủy</button>
+                </div>
+              </div>
               <div class="pb-actions">
                 <button
                   type="button"
@@ -456,6 +516,14 @@
                   @click="confirmBooking(bk, 'CONFIRMED')"
                 >
                   {{ busyEventId === bk.id ? 'Đang xác nhận...' : '✅ Xác nhận OK (Đổi màu Xanh)' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn-reschedule-ev"
+                  :disabled="busyEventId === bk.id"
+                  @click="startReschedule(bk)"
+                >
+                  🕒 Đổi giờ
                 </button>
                 <button
                   type="button"
@@ -553,6 +621,11 @@ import {
   fetchEsgooDistricts,
   findLocationProvince
 } from '../../utils/vnLocationsApi'
+import {
+  buildBookingConflictMap,
+  addMinutesToTime,
+  SLOT_DURATION_MINUTES
+} from '../../utils/scheduleConflicts'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 
 const adminStore = useAdminStore()
@@ -635,6 +708,59 @@ const currentMonth = ref(initDate.getMonth())
 const selectedDateStr = ref(todayDate.value)
 const busyEventId = ref('')
 
+// Phát hiện lịch khách trùng khung 2 tiếng để gắn cờ ⚠️ TRÙNG GIỜ
+const bookingConflictMap = computed(() => buildBookingConflictMap(allItems.value))
+function getBookingConflicts(bookingId) {
+  return bookingConflictMap.value.get(bookingId) || []
+}
+
+// Form đổi ngày/giờ nhanh ngay trong thẻ lịch
+const rescheduleEdit = reactive({
+  id: '',
+  date: '',
+  time: ''
+})
+
+function startReschedule(ev) {
+  rescheduleEdit.id = ev.id
+  rescheduleEdit.date = ev.startDate
+  rescheduleEdit.time = ev.startTime || '09:00'
+}
+
+function cancelReschedule() {
+  rescheduleEdit.id = ''
+  rescheduleEdit.date = ''
+  rescheduleEdit.time = ''
+}
+
+async function saveReschedule(ev) {
+  if (!rescheduleEdit.date || !rescheduleEdit.time) return
+  const targetDate = rescheduleEdit.date
+  const targetTime = rescheduleEdit.time
+  busyEventId.value = ev.id
+  try {
+    const newEndTime = addMinutesToTime(targetTime, SLOT_DURATION_MINUTES)
+    const res = await apiRequest(`/schedule/${ev.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        startDate: targetDate,
+        endDate: targetDate,
+        startTime: targetTime,
+        endTime: newEndTime
+      })
+    })
+    if (res?.success) {
+      cancelReschedule()
+      await fetchSchedule(true)
+      adminStore.showNotice(`Đã đổi lịch sang ${formatDateVN(targetDate)} lúc ${targetTime}–${newEndTime}!`, 'success')
+    }
+  } catch (err) {
+    adminStore.showNotice(err.message || 'Không đổi được giờ hẹn.', 'error')
+  } finally {
+    busyEventId.value = ''
+  }
+}
+
 const ownerForm = reactive({
   province: '',
   district: '',
@@ -692,12 +818,14 @@ const calendarCells = computed(() => {
     const d = String(dt.getDate()).padStart(2, '0')
     const dateStr = `${y}-${m}-${d}`
     const dayEvents = allItems.value.filter(ev => ev.startDate <= dateStr && ev.endDate >= dateStr)
+    const hasConflict = dayEvents.some(ev => ev.entryType === 'CUSTOMER_BOOKING' && getBookingConflicts(ev.id).length > 0)
 
     cells.push({
       dateStr,
       day: dt.getDate(),
       inMonth: dt.getMonth() === month - 1,
-      events: dayEvents
+      events: dayEvents,
+      hasConflict
     })
   }
   return cells
@@ -1404,6 +1532,84 @@ onMounted(async () => {
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.btn-reschedule-ev {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-reschedule-ev:hover {
+  background: #dbeafe;
+}
+
+.cal-day-conflict-tag {
+  font-size: 0.76rem;
+  line-height: 1;
+}
+
+.conflict-flag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.admin-conflict-alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.pending-booking-card.has-conflict {
+  border-color: #ef4444;
+  background: #fff5f5;
+}
+
+.inline-reschedule-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.reschedule-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mini-input {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+}
+
+.reschedule-btns {
+  display: flex;
+  gap: 8px;
 }
 
 .gcal-iframe-box {

@@ -499,6 +499,35 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       const id = 'SCH-KH-' + randomUUID().slice(0, 8).toUpperCase()
       const endTime = addHoursToTime(time, 2)
 
+      // Kiểm tra trùng khung giờ 2 tiếng với các lịch khách khác trong cùng ngày (chỉ gắn cờ cảnh báo mềm, KHÔNG chặn đặt)
+      const toMin = (hhmm) => {
+        const [h, m] = normalizeTimeStr(hhmm, '09:00').split(':').map(Number)
+        return h * 60 + m
+      }
+      const newStartMin = toMin(time)
+      const newEndMin = toMin(endTime) > newStartMin ? toMin(endTime) : newStartMin + 120
+      let conflictingBookings = []
+      try {
+        const sameDayRes = await query(
+          `SELECT id, customer_name, province, start_time, end_time, status
+           FROM work_schedules
+           WHERE entry_type = 'CUSTOMER_BOOKING'
+             AND status != 'CANCELLED'
+             AND start_date <= $1::date
+             AND end_date >= $1::date`,
+          [date]
+        )
+        conflictingBookings = sameDayRes.rows.filter(r => {
+          const bStart = toMin(r.start_time)
+          const bEndRaw = toMin(r.end_time)
+          const bEnd = bEndRaw > bStart ? bEndRaw : bStart + 120
+          return newStartMin < bEnd && bStart < newEndMin
+        })
+      } catch (cfErr) {
+        console.warn('[Schedule conflict check warning]:', cfErr.message)
+      }
+      const hasTimeConflict = conflictingBookings.length > 0
+
       const insertRes = await query(
         `INSERT INTO work_schedules
           (id, entry_type, status, province, district, start_date, end_date, start_time, end_time, customer_name, customer_phone, note, source)
@@ -512,7 +541,10 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       try {
         const leadId = 'LD-SCH-' + randomUUID().slice(0, 8).toUpperCase()
         const fullAddr = [detailAddress, district, province].filter(Boolean).join(', ')
-        const leadNote = `Đặt lịch trên trang Lịch Công Tác ngày ${date} lúc ${time} tại ${fullAddr}.${note ? ' Ghi chú: ' + note : ''}`
+        const conflictPrefix = hasTimeConflict
+          ? `[⚠️ TRÙNG GIỜ với ${conflictingBookings.map(c => `${c.customer_name || 'Khách'} (${c.start_time}–${c.end_time})`).join(', ')}] `
+          : ''
+        const leadNote = `${conflictPrefix}Đặt lịch trên trang Lịch Công Tác ngày ${date} lúc ${time} tại ${fullAddr}.${note ? ' Ghi chú: ' + note : ''}`
         await query(
           `INSERT INTO leads (id, name, phone, address, interest, status, notes, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, 'MOI', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
@@ -534,8 +566,16 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
 
       res.status(201).json({
         success: true,
-        message: 'Đã gửi lịch hẹn thành công! Lịch của anh đã hiển thị trên bảng lịch (trạng thái Chờ xác nhận), anh Tú sẽ liên hệ xác nhận ngay.',
+        message: hasTimeConflict
+          ? 'Đã nhận lịch hẹn của anh/chị! Khung giờ này đang sát hoặc trùng với một lịch khác, anh Tú sẽ chủ động gọi điện sắp xếp giờ thuận tiện nhất cho nhà mình.'
+          : 'Đã gửi lịch hẹn thành công! Lịch của anh đã hiển thị trên bảng lịch (trạng thái Chờ xác nhận), anh Tú sẽ liên hệ xác nhận ngay.',
         data: serializeRow(created, true),
+        hasTimeConflict,
+        conflictingSlots: conflictingBookings.map(c => ({
+          startTime: c.start_time,
+          endTime: c.end_time,
+          status: c.status
+        })),
         googleCalendarSynced: gcalSync.synced
       })
     } catch (err) {
