@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { randomUUID } from 'crypto'
 import { createHmac, timingSafeEqual } from 'crypto'
-import { query, withTransaction } from './db.js'
+import { query, withTransaction, pool } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
 import { handleFacebookComment } from './facebookCommentHandler.js'
@@ -489,7 +489,9 @@ const isSystemFacebookNotice = (body) => {
 }
 
 const FB_SYNC_INTERVAL_MS = 25000
+const FB_SYNC_STALE_LOCK_MS = 90000
 let fbSyncInFlight = null
+let fbSyncStartedAt = 0
 let fbLastSyncMs = 0
 let fbLastSyncedAt = null
 let fbLastSyncError = ''
@@ -499,18 +501,30 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
   if (!force && fbLastSyncMs > 0 && Date.now() - fbLastSyncMs < FB_SYNC_INTERVAL_MS) {
     return { synced: false, cached: true, lastSyncedAt: fbLastSyncedAt, error: fbLastSyncError }
   }
+  if (fbSyncInFlight && fbSyncStartedAt > 0 && Date.now() - fbSyncStartedAt > FB_SYNC_STALE_LOCK_MS) {
+    console.warn(`[Facebook Sync] Phát hiện fbSyncInFlight bị treo quá ${FB_SYNC_STALE_LOCK_MS}ms -> tự động mở khóa!`)
+    fbSyncInFlight = null
+    fbSyncStartedAt = 0
+  }
   if (fbSyncInFlight) return fbSyncInFlight
 
+  fbSyncStartedAt = Date.now()
   fbSyncInFlight = (async () => {
+    let lockClient = null
     let hasClusterSyncLock = false
     try {
-      const lockRes = await query("SELECT pg_try_advisory_lock(hashtext('meta_fb_sync_cluster_lock')) as locked")
+      lockClient = await pool.connect()
+      const lockRes = await lockClient.query("SELECT pg_try_advisory_lock(hashtext('meta_fb_sync_cluster_lock')) as locked")
       hasClusterSyncLock = Boolean(lockRes?.rows?.[0]?.locked)
       if (!hasClusterSyncLock) {
         return { synced: false, cached: true, reason: 'another_node_process_syncing' }
       }
     } catch (e) {
       console.warn('[Facebook Sync] Lock error:', e.message)
+      if (lockClient) {
+        try { lockClient.release() } catch {}
+        lockClient = null
+      }
     }
 
     const pageToken = await getMetaPageAccessToken()
@@ -769,8 +783,8 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
       fbLastSyncedAt = new Date(fbLastSyncMs).toISOString()
       fbLastSyncError = ''
 
-      // Quét và tự động trả lời tất cả bình luận trên các bài viết Fanpage
-      syncFacebookPageComments().catch(() => {})
+      // Kích hoạt quét bình luận độc lập (không chặn kết quả đồng bộ Messenger)
+      syncFacebookPageComments().catch(err => console.warn('[syncFacebookPageComments Trigger Error]:', err.message))
 
       return { synced: true, syncedCustomers, syncedMessages, lastSyncedAt: fbLastSyncedAt, error: '' }
     } catch (err) {
@@ -779,122 +793,228 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
       console.warn('[Facebook Sync] Failed:', fbLastSyncError)
       return { synced: false, lastSyncedAt: fbLastSyncedAt, error: fbLastSyncError }
     } finally {
-      if (hasClusterSyncLock) {
-        await query("SELECT pg_advisory_unlock(hashtext('meta_fb_sync_cluster_lock'))").catch(() => {})
+      if (lockClient) {
+        if (hasClusterSyncLock) {
+          await lockClient.query("SELECT pg_advisory_unlock(hashtext('meta_fb_sync_cluster_lock'))").catch(() => {})
+        }
+        try { lockClient.release() } catch {}
       }
       fbSyncInFlight = null
+      fbSyncStartedAt = 0
     }
   })()
 
   return fbSyncInFlight
 }
 
+const FB_COMMENT_SYNC_INTERVAL_MS = 20000
+const FB_COMMENT_SYNC_STALE_LOCK_MS = 90000
+const FB_COMMENT_MAX_AGE_MS = 72 * 60 * 60 * 1000 // Chỉ tự động trả lời bình luận trong vòng 72 giờ gần nhất
+const FB_COMMENT_FAILED_RETRY_MS = 10 * 60 * 1000 // Chờ 10 phút trước khi thử lại bình luận bị lỗi
+let fbCommentSyncInFlight = null
+let fbCommentSyncStartedAt = 0
+let fbLastCommentSyncMs = 0
+let fbLastCommentSyncedAt = null
+let fbLastCommentSyncError = ''
+let fbLastCommentRepliedCount = 0
+
 /**
- * Quét toàn bộ bài viết mới nhất trên Fanpage và tự động trả lời bình luận công khai
+ * Quét toàn bộ bài viết mới nhất trên Fanpage và tự động trả lời bình luận công khai (chạy độc lập với Messenger Sync)
  */
-const syncFacebookPageComments = async () => {
-  if (!(await isFacebookCommentAiEnabled()) || !canReadFacebookPageInbox()) return
-  const pageToken = await getMetaPageAccessToken()
-  const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
-  try {
-    const apiKey = await getGeminiApiKey()
-    const model = await getGeminiModel()
+const syncFacebookPageComments = async ({ force = false } = {}) => {
+  if (!canReadFacebookPageInbox()) return { synced: false, configured: false }
+  if (!force && fbLastCommentSyncMs > 0 && Date.now() - fbLastCommentSyncMs < FB_COMMENT_SYNC_INTERVAL_MS) {
+    return { synced: false, cached: true, lastSyncedAt: fbLastCommentSyncedAt, error: fbLastCommentSyncError }
+  }
+  if (fbCommentSyncInFlight && fbCommentSyncStartedAt > 0 && Date.now() - fbCommentSyncStartedAt > FB_COMMENT_SYNC_STALE_LOCK_MS) {
+    console.warn(`[Page Comment Sync] Phát hiện fbCommentSyncInFlight bị treo quá ${FB_COMMENT_SYNC_STALE_LOCK_MS}ms -> tự động mở khóa!`)
+    fbCommentSyncInFlight = null
+    fbCommentSyncStartedAt = 0
+  }
+  if (fbCommentSyncInFlight) return fbCommentSyncInFlight
 
-    // Quét bình luận trên các bài viết Feed, Published Posts và Videos của Fanpage (quét cả video reels / bài đăng quảng cáo)
-    const fetchPostsFromEndpoint = async (endpoint) => {
-      try {
-        const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(pageId)}/${endpoint}`)
-        u.searchParams.set('fields', 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent}')
-        u.searchParams.set('limit', '30')
-        const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
-        const d = await r.json().catch(() => ({}))
-        return Array.isArray(d.data) ? d.data : []
-      } catch {
-        return []
+  fbCommentSyncStartedAt = Date.now()
+  fbCommentSyncInFlight = (async () => {
+    let lockClient = null
+    let hasCommentLock = false
+    try {
+      if (!(await isFacebookCommentAiEnabled())) {
+        return { synced: false, disabled: true }
       }
-    }
-
-    // Các bài viết/video quảng cáo trọng điểm của Tú Audio (kể cả bài chạy Ads cũ từ 2024 có nhiều lượt cmt)
-    const prioritizedPostIds = [
-      '113264562724469_1386352129277299', // Nhận Căn Chỉnh Miễn Phí Vang Số, Thu Cũ Đổi Mới...
-      '113264562724469_2041778220401350'  // Nhận xử lý tiếng nhạc tiếng mic hay hơn...
-    ]
-
-    const fetchSpecificPost = async (fullPostId) => {
-      try {
-        const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(fullPostId)}`)
-        u.searchParams.set('fields', 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent}')
-        const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
-        const d = await r.json().catch(() => ({}))
-        return d?.id ? d : null
-      } catch {
-        return null
+      const pageToken = await getMetaPageAccessToken()
+      const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
+      if (!pageToken || !pageId) {
+        fbLastCommentSyncError = 'Thiếu META_PAGE_ACCESS_TOKEN hoặc META_PAGE_ID'
+        return { synced: false, error: fbLastCommentSyncError }
       }
-    }
 
-    const [publishedPosts, videoPosts, feedPosts, ...priorityPosts] = await Promise.all([
-      fetchPostsFromEndpoint('published_posts'),
-      fetchPostsFromEndpoint('videos'),
-      fetchPostsFromEndpoint('feed'),
-      ...prioritizedPostIds.map(fetchSpecificPost)
-    ])
-
-    // Ghép và lọc trùng lặp post
-    const postMap = new Map()
-    for (const p of [...publishedPosts, ...videoPosts, ...feedPosts, ...priorityPosts]) {
-      if (p?.id && !postMap.has(p.id)) postMap.set(p.id, p)
-    }
-    const allPosts = Array.from(postMap.values())
-
-    for (const post of allPosts) {
-      const comments = Array.isArray(post.comments?.data) ? post.comments.data : []
-      for (const c of comments) {
-        if (!c.id || !c.message) continue
-        if (c.from?.id && String(c.from.id) === String(pageId)) continue // Bỏ qua bình luận của chính Trang
-
-        // 1. Bỏ qua nếu bình luận này đã có câu trả lời từ Trang trên Facebook
-        const isAlreadyRepliedOnFb = comments.some(other => other.parent?.id === c.id && String(other.from?.id) === String(pageId))
-        if (isAlreadyRepliedOnFb) continue
-
-        // 2. Bỏ qua nếu đã ghi nhận trả lời thành công trong database
-        const already = await query('SELECT comment_id FROM facebook_comment_replies WHERE comment_id=$1 AND status=\'SUCCESS\'', [c.id]).catch(() => ({ rows: [] }))
-        if (already.rows.length > 0) continue
-
-        const commentUserId = c.from?.id || null
-        const commentUserName = c.from?.name || 'Khách Facebook'
-
-        console.log(`[Page Comment Sync] Đang tự động trả lời bình luận c.id=${c.id} từ ${commentUserName}: "${c.message}"`)
-        const cmtRes = await handleFacebookComment({
-          commentId: c.id,
-          postId: post.id,
-          parentId: c.parent?.id || null,
-          userId: commentUserId,
-          userName: commentUserName,
-          message: c.message,
-          pageId,
-          pageToken,
-          graphVersion,
-          apiKey,
-          model
-        })
-
-        const cmtCustomerId = `FB-CMT-${commentUserId || c.id}`
-        if (cmtRes?.success) {
-          await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id)
-            VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6)
-            ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id`,
-            [c.id, cmtCustomerId, commentUserName, c.message, cmtRes.publicReplyText || '', cmtRes.replyId || null]).catch(() => {})
-        } else {
-          await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error)
-            VALUES ($1, $2, $3, $4, $5, 'FAILED', $6)
-            ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error`,
-            [c.id, cmtCustomerId, commentUserName, c.message, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
+      try {
+        lockClient = await pool.connect()
+        const lockRes = await lockClient.query("SELECT pg_try_advisory_lock(hashtext('meta_fb_comment_sync_lock')) as locked")
+        hasCommentLock = Boolean(lockRes?.rows?.[0]?.locked)
+        if (!hasCommentLock) {
+          return { synced: false, cached: true, reason: 'another_process_syncing_comments' }
+        }
+      } catch (lockErr) {
+        console.warn('[Page Comment Sync] Lock error:', lockErr.message)
+        if (lockClient) {
+          try { lockClient.release() } catch {}
+          lockClient = null
         }
       }
+
+      const apiKey = await getGeminiApiKey()
+      const model = await getGeminiModel()
+      const commentFields = 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent,comments.limit(10){id,from}}'
+
+      // Quét bình luận trên các bài viết Feed, Published Posts và Videos của Fanpage (quét cả video reels / bài đăng quảng cáo)
+      const fetchPostsFromEndpoint = async (endpoint) => {
+        try {
+          const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(pageId)}/${endpoint}`)
+          u.searchParams.set('fields', commentFields)
+          u.searchParams.set('limit', '30')
+          const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
+          const d = await r.json().catch(() => ({}))
+          if (!r.ok) {
+            console.warn(`[Page Comment Sync] Endpoint /${endpoint} HTTP ${r.status}:`, d?.error?.message || 'Unknown error')
+            return []
+          }
+          return Array.isArray(d.data) ? d.data : []
+        } catch (fetchErr) {
+          console.warn(`[Page Comment Sync] Endpoint /${endpoint} fetch error:`, fetchErr.message)
+          return []
+        }
+      }
+
+      // Các bài viết/video quảng cáo trọng điểm của Tú Audio (kể cả bài chạy Ads cũ từ 2024 có nhiều lượt cmt)
+      const prioritizedPostIds = [
+        '113264562724469_1386352129277299', // Nhận Căn Chỉnh Miễn Phí Vang Số, Thu Cũ Đổi Mới...
+        '113264562724469_2041778220401350'  // Nhận xử lý tiếng nhạc tiếng mic hay hơn...
+      ]
+
+      const fetchSpecificPost = async (fullPostId) => {
+        try {
+          const u = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(fullPostId)}`)
+          u.searchParams.set('fields', commentFields)
+          const r = await fetch(u, { headers: { Authorization: `Bearer ${pageToken}` }, signal: AbortSignal.timeout(15000) })
+          const d = await r.json().catch(() => ({}))
+          if (!r.ok) {
+            console.warn(`[Page Comment Sync] Post ${fullPostId} HTTP ${r.status}:`, d?.error?.message || 'Unknown error')
+            return null
+          }
+          return d?.id ? d : null
+        } catch (fetchErr) {
+          console.warn(`[Page Comment Sync] Post ${fullPostId} fetch error:`, fetchErr.message)
+          return null
+        }
+      }
+
+      const [publishedPosts, videoPosts, feedPosts, ...priorityPosts] = await Promise.all([
+        fetchPostsFromEndpoint('published_posts'),
+        fetchPostsFromEndpoint('videos'),
+        fetchPostsFromEndpoint('feed'),
+        ...prioritizedPostIds.map(fetchSpecificPost)
+      ])
+
+      // Ghép và lọc trùng lặp post
+      const postMap = new Map()
+      for (const p of [...priorityPosts, ...publishedPosts, ...videoPosts, ...feedPosts]) {
+        if (p?.id && !postMap.has(p.id)) postMap.set(p.id, p)
+      }
+      const allPosts = Array.from(postMap.values())
+
+      const seenCommentIds = new Set()
+      let repliedThisCycle = 0
+      const nowMs = Date.now()
+
+      for (const post of allPosts) {
+        const comments = Array.isArray(post.comments?.data) ? post.comments.data : []
+        for (const c of comments) {
+          if (!c.id || !c.message) continue
+          if (seenCommentIds.has(c.id)) continue
+          seenCommentIds.add(c.id)
+
+          if (c.from?.id && String(c.from.id) === String(pageId)) continue // Bỏ qua bình luận của chính Trang
+
+          // Bỏ qua bình luận quá cũ (> 72 giờ) để tránh spam bài đăng từ lâu
+          if (c.created_time) {
+            const cmtTs = Date.parse(c.created_time)
+            if (!Number.isNaN(cmtTs) && nowMs - cmtTs > FB_COMMENT_MAX_AGE_MS) continue
+          }
+
+          // 1. Bỏ qua nếu bình luận này đã có câu trả lời từ Trang trên Facebook (kiểm tra cả replies lồng nhau lẫn danh sách phẳng)
+          const nestedReplies = Array.isArray(c.comments?.data) ? c.comments.data : []
+          const isAlreadyRepliedOnFb =
+            nestedReplies.some(reply => String(reply.from?.id || '') === String(pageId)) ||
+            comments.some(other => other.parent?.id === c.id && String(other.from?.id || '') === String(pageId))
+          if (isAlreadyRepliedOnFb) continue
+
+          // 2. Bỏ qua nếu đã ghi nhận trả lời thành công trong database (hoặc vừa lỗi gần đây)
+          const already = await query('SELECT comment_id, status, created_at FROM facebook_comment_replies WHERE comment_id=$1 LIMIT 1', [c.id]).catch(() => ({ rows: [] }))
+          if (already.rows.length > 0) {
+            const row = already.rows[0]
+            if (row.status === 'SUCCESS') continue
+            const lastAttemptMs = row.created_at ? Date.parse(row.created_at) : 0
+            if (row.status === 'FAILED' && lastAttemptMs > 0 && nowMs - lastAttemptMs < FB_COMMENT_FAILED_RETRY_MS) continue
+          }
+
+          const commentUserId = c.from?.id || null
+          const commentUserName = c.from?.name || 'Khách Facebook'
+
+          console.log(`[Page Comment Sync] Đang tự động trả lời bình luận c.id=${c.id} từ ${commentUserName}: "${c.message}"`)
+          const cmtRes = await handleFacebookComment({
+            commentId: c.id,
+            postId: post.id,
+            parentId: c.parent?.id || null,
+            userId: commentUserId,
+            userName: commentUserName,
+            message: c.message,
+            pageId,
+            pageToken,
+            graphVersion,
+            apiKey,
+            model
+          })
+
+          const cmtCustomerId = `FB-CMT-${commentUserId || c.id}`
+          if (cmtRes?.success) {
+            repliedThisCycle += 1
+            await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id, created_at)
+              VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6, CURRENT_TIMESTAMP)
+              ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id, error=NULL, created_at=CURRENT_TIMESTAMP`,
+              [c.id, cmtCustomerId, commentUserName, c.message, cmtRes.publicReplyText || '', cmtRes.replyId || null]).catch(() => {})
+          } else if (!cmtRes?.skipped) {
+            await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error, created_at)
+              VALUES ($1, $2, $3, $4, $5, 'FAILED', $6, CURRENT_TIMESTAMP)
+              ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error, created_at=CURRENT_TIMESTAMP`,
+              [c.id, cmtCustomerId, commentUserName, c.message, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
+          }
+        }
+      }
+
+      fbLastCommentSyncMs = Date.now()
+      fbLastCommentSyncedAt = new Date(fbLastCommentSyncMs).toISOString()
+      fbLastCommentSyncError = ''
+      fbLastCommentRepliedCount = repliedThisCycle
+      return { synced: true, postsScanned: allPosts.length, commentsScanned: seenCommentIds.size, replied: repliedThisCycle, lastSyncedAt: fbLastCommentSyncedAt }
+    } catch (err) {
+      fbLastCommentSyncMs = Date.now()
+      fbLastCommentSyncError = err.message || 'Lỗi quét bình luận Fanpage'
+      console.warn('[syncFacebookPageComments Error]:', fbLastCommentSyncError)
+      return { synced: false, error: fbLastCommentSyncError, lastSyncedAt: fbLastCommentSyncedAt }
+    } finally {
+      if (lockClient) {
+        if (hasCommentLock) {
+          await lockClient.query("SELECT pg_advisory_unlock(hashtext('meta_fb_comment_sync_lock'))").catch(() => {})
+        }
+        try { lockClient.release() } catch {}
+      }
+      fbCommentSyncInFlight = null
+      fbCommentSyncStartedAt = 0
     }
-  } catch (err) {
-    console.warn('[syncFacebookPageComments Error]:', err.message)
-  }
+  })()
+
+  return fbCommentSyncInFlight
 }
 
 const fetchMetaAdDetails = async (adId) => {
@@ -1368,30 +1488,42 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
             const fromUser = val.from || {}
             const text = val.message || ''
 
-            isFacebookCommentAiEnabled().then(enabled => {
-              if (!enabled) return
-              getGeminiApiKey().then(apiKey => {
-                getGeminiModel().then(async (model) => {
-                  const pageToken = await getMetaPageAccessToken()
-                  const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
-                  handleFacebookComment({
-                    commentId,
-                    postId,
-                    parentId,
-                    userId: fromUser.id,
-                    userName: fromUser.name || 'Khách Facebook',
-                    message: text,
-                    pageId,
-                    pageToken,
-                    graphVersion: graphVersion || 'v19.0',
-                    apiKey,
-                    model
-                  }).catch(err => {
-                    console.error('[Comment Webhook Error]:', err.message)
-                  })
-                })
-              }).catch(() => {})
-            }).catch(() => {})
+            isFacebookCommentAiEnabled().then(async enabled => {
+              if (!enabled || !commentId) return
+              const alreadyReplied = await query('SELECT comment_id FROM facebook_comment_replies WHERE comment_id=$1 AND status=\'SUCCESS\' LIMIT 1', [commentId]).catch(() => ({ rows: [] }))
+              if (alreadyReplied.rows.length > 0) return
+              const apiKey = await getGeminiApiKey()
+              const model = await getGeminiModel()
+              const pageToken = await getMetaPageAccessToken()
+              const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
+              const cmtRes = await handleFacebookComment({
+                commentId,
+                postId,
+                parentId,
+                userId: fromUser.id,
+                userName: fromUser.name || 'Khách Facebook',
+                message: text,
+                pageId,
+                pageToken,
+                graphVersion: graphVersion || 'v19.0',
+                apiKey,
+                model
+              })
+              const cmtCustomerId = `FB-CMT-${fromUser.id || commentId}`
+              if (cmtRes?.success) {
+                await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id, created_at)
+                  VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6, CURRENT_TIMESTAMP)
+                  ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id, error=NULL, created_at=CURRENT_TIMESTAMP`,
+                  [commentId, cmtCustomerId, fromUser.name || 'Khách Facebook', text, cmtRes.publicReplyText || '', cmtRes.replyId || null]).catch(() => {})
+              } else if (!cmtRes?.skipped) {
+                await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error, created_at)
+                  VALUES ($1, $2, $3, $4, $5, 'FAILED', $6, CURRENT_TIMESTAMP)
+                  ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error, created_at=CURRENT_TIMESTAMP`,
+                  [commentId, cmtCustomerId, fromUser.name || 'Khách Facebook', text, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
+              }
+            }).catch(err => {
+              console.error('[Comment Webhook Error]:', err.message)
+            })
           }
         }
       }
@@ -1633,11 +1765,32 @@ const loginRateLimit = (req, res, next) => {
 app.get('/api/v1/health', async (req, res) => {
   try {
     const dbCheck = await query('SELECT NOW() as server_time')
+    // Kích hoạt ngầm bộ quét Messenger & Bình luận nếu đã quá chu kỳ (đảm bảo hoạt động ngay cả khi Passenger vừa đánh thức)
+    if (canReadFacebookPageInbox()) {
+      if (!fbSyncInFlight && (fbLastSyncMs === 0 || Date.now() - fbLastSyncMs >= FB_SYNC_INTERVAL_MS)) {
+        syncFacebookConversations().catch(err => console.warn('[Health Trigger FB Sync]:', err.message))
+      }
+      if (!fbCommentSyncInFlight && (fbLastCommentSyncMs === 0 || Date.now() - fbLastCommentSyncMs >= FB_COMMENT_SYNC_INTERVAL_MS)) {
+        syncFacebookPageComments().catch(err => console.warn('[Health Trigger FB Comment Sync]:', err.message))
+      }
+    }
     res.json({
       success: true,
       status: 'OK',
       database: 'Aiven PostgreSQL Connected',
-      time: dbCheck.rows[0].server_time
+      time: dbCheck.rows[0].server_time,
+      fbSync: {
+        configured: canReadFacebookPageInbox(),
+        inFlight: Boolean(fbSyncInFlight),
+        lastSyncedAt: fbLastSyncedAt,
+        error: fbLastSyncError || ''
+      },
+      fbCommentSync: {
+        inFlight: Boolean(fbCommentSyncInFlight),
+        lastSyncedAt: fbLastCommentSyncedAt,
+        lastRepliedCount: fbLastCommentRepliedCount,
+        error: fbLastCommentSyncError || ''
+      }
     })
   } catch (err) {
     res.status(500).json({ success: false, error: err.message })
@@ -5015,14 +5168,17 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
 
 app.post('/api/v1/admin/facebook-care/sync', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const syncInfo = await syncFacebookConversations({ force: true })
+    const [syncInfo, commentSyncInfo] = await Promise.all([
+      syncFacebookConversations({ force: true }),
+      syncFacebookPageComments({ force: true })
+    ])
     if (!syncInfo.configured && syncInfo.configured !== undefined) {
       return res.status(503).json({ success: false, message: 'Chưa cấu hình META_PAGE_ID và META_PAGE_ACCESS_TOKEN trên backend.' })
     }
     if (syncInfo.error) {
-      return res.status(502).json({ success: false, message: syncInfo.error, lastSyncedAt: syncInfo.lastSyncedAt })
+      return res.status(502).json({ success: false, message: syncInfo.error, lastSyncedAt: syncInfo.lastSyncedAt, commentSync: commentSyncInfo })
     }
-    res.json({ success: true, ...syncInfo })
+    res.json({ success: true, ...syncInfo, commentSync: commentSyncInfo })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
 
@@ -6101,11 +6257,19 @@ ensureDatabaseSchema().finally(() => {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT}`)
     if (canReadFacebookPageInbox()) {
-      syncFacebookConversations({ force: true }).catch(() => {})
+      syncFacebookConversations({ force: true }).catch(err => console.warn('[Startup FB Sync Error]:', err.message))
+      syncFacebookPageComments({ force: true }).catch(err => console.warn('[Startup FB Comment Sync Error]:', err.message))
     }
     setInterval(() => {
-      if (canReadFacebookPageInbox()) syncFacebookConversations().catch(() => {})
-    }, 8000).unref()
+      if (canReadFacebookPageInbox()) {
+        syncFacebookConversations().catch(err => console.warn('[Interval FB Sync Error]:', err.message))
+      }
+    }, 10000).unref()
+    setInterval(() => {
+      if (canReadFacebookPageInbox()) {
+        syncFacebookPageComments().catch(err => console.warn('[Interval FB Comment Sync Error]:', err.message))
+      }
+    }, 15000).unref()
   })
 })
 

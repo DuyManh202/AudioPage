@@ -14,12 +14,19 @@ const cleanConnectionString = rawConnectionString
   .replace('?sslmode=require', '')
   .replace('&sslmode=require', '')
 
-// Cấu hình kết nối PostgreSQL Aiven Cloud với SSL an toàn
+// Cấu hình kết nối PostgreSQL Aiven Cloud với SSL an toàn + timeout & keepAlive chống treo socket
 export const pool = new Pool({
   connectionString: cleanConnectionString,
   ssl: {
     rejectUnauthorized: false // Cho phép chứng chỉ tự ký của cụm máy chủ đám mây Aiven
-  }
+  },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 15000,
+  query_timeout: 20000,
+  statement_timeout: 20000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000
 })
 
 pool.on('error', (err) => {
