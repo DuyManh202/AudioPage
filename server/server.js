@@ -4771,7 +4771,7 @@ app.get('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_ADMI
 
 app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const [fbResult, leadResult, ordersResult, customPointsResult] = await Promise.all([
+    const [fbResult, leadResult, ordersResult, customPointsResult, scheduleBookingsResult] = await Promise.all([
       query(`SELECT c.id,c.customer_name,c.facebook_id,c.phone,c.address,c.province,c.location_lat,c.location_lng,c.location_manually_set,c.interest,c.last_message,c.status,c.source_ad_name,c.updated_at,
         visits.visited_at,visits.visited_by,
         COALESCE(product_image.image_url,combo_image.image_url,'') AS interest_image, combo_image.video_url AS interest_video_url
@@ -4787,11 +4787,16 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
         LEFT JOIN customer_map_visits visits ON visits.record_type='LEAD' AND visits.record_id=l.id
         LEFT JOIN LATERAL (SELECT p.image_url FROM products p WHERE LOWER(COALESCE(l.interest,'')) LIKE '%' || LOWER(p.name) || '%' LIMIT 1) product_image ON TRUE
         LEFT JOIN LATERAL (SELECT p.image_url,co.video_url FROM combos co JOIN combo_components cc ON cc.combo_id=co.id JOIN products p ON p.id=cc.product_id OR LOWER(cc.item_name) LIKE '%' || LOWER(p.name) || '%' WHERE LOWER(COALESCE(l.interest,'')) LIKE '%' || LOWER(SPLIT_PART(co.name,'—',1)) || '%' ORDER BY cc.sort_order LIMIT 1) combo_image ON TRUE
+        WHERE l.id NOT LIKE 'LD-SCH-%'
         ORDER BY l.updated_at DESC`),
       query(`SELECT id,customer_name,customer_phone,shipping_address,status,created_at FROM orders
         WHERE status IN ('DA_XAC_NHAN','DANG_GIAO') ORDER BY created_at DESC`),
       query(`SELECT id, name, phone, address, province, location_lat, location_lng, point_type, notes, interest, visited_at, visited_by, created_by, created_at, updated_at
-        FROM custom_map_points ORDER BY updated_at DESC`)
+        FROM custom_map_points ORDER BY updated_at DESC`),
+      query(`SELECT id, customer_name, customer_phone, province, district, start_date, end_date, start_time, end_time, status, note, location_lat, location_lng, visited_at, visited_by, created_at, updated_at
+        FROM work_schedules
+        WHERE entry_type = 'CUSTOMER_BOOKING' AND status != 'CANCELLED'
+        ORDER BY start_date ASC, start_time ASC`).catch(() => ({ rows: [] }))
     ])
     const byPhone = new Map()
     let unlocatedCount = 0
@@ -4885,11 +4890,57 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
       }
     }).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
 
+    // Điểm khách đặt lịch (work_schedules) tách riêng recordType='SCHEDULE' để hiển thị nổi bật trên Bản đồ khách hàng
+    const normalizeSchedDate = (val) => {
+      if (!val) return ''
+      if (val instanceof Date) {
+        return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`
+      }
+      return String(val).slice(0, 10)
+    }
+    const schedulePoints = (scheduleBookingsResult?.rows || []).map(row => {
+      const fullAddr = [row.district, row.province].filter(Boolean).join(', ')
+      const detected = findProvince(fullAddr) || findProvince(row.province)
+      const hasExact = row.location_lat != null && row.location_lng != null && Number.isFinite(Number(row.location_lat)) && Number.isFinite(Number(row.location_lng))
+      const lat = hasExact ? Number(row.location_lat) : detected?.lat
+      const lng = hasExact ? Number(row.location_lng) : detected?.lng
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+      const scheduleDate = normalizeSchedDate(row.start_date)
+      const noteText = String(row.note || '').trim()
+      const detailMatch = noteText.match(/Địa chỉ chi tiết:\s*([^\n]+)/i)
+      const detailAddr = detailMatch ? detailMatch[1].trim() : ''
+      const displayAddress = [detailAddr, row.district, row.province].filter(Boolean).join(', ')
+      const statusLabel = row.status === 'CONFIRMED' ? 'Đã chốt' : 'Chờ xác nhận'
+      return {
+        id: row.id,
+        recordType: 'SCHEDULE',
+        customerName: row.customer_name || 'Khách đặt lịch',
+        phone: row.customer_phone || '',
+        address: displayAddress || fullAddr,
+        district: row.district || '',
+        province: detected?.displayName || row.province || 'Khác',
+        lat,
+        lng,
+        locationPrecision: hasExact ? 'EXACT' : 'PROVINCE',
+        scheduleDate,
+        startTime: row.start_time || '09:00',
+        endTime: row.end_time || '11:00',
+        scheduleStatus: row.status || 'PENDING',
+        status: row.status || 'PENDING',
+        notes: noteText,
+        interest: `📅 Hẹn ${scheduleDate ? scheduleDate.split('-').reverse().join('/') : ''} • ${row.start_time || '09:00'}–${row.end_time || '11:00'} (${statusLabel})`,
+        visitedAt: row.visited_at || '',
+        visitedBy: row.visited_by || '',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+      }
+    }).filter(Boolean)
+
     const deliveryOrders = ordersResult.rows.flatMap(row => {
       const province = findProvince(row.shipping_address)
       return province ? [{ id: row.id, customerName: row.customer_name || 'Khách đặt hàng', phone: row.customer_phone || '', address: row.shipping_address || '', status: row.status, lat: province.lat, lng: province.lng, province: province.displayName, locationPrecision: 'PROVINCE' }] : []
     })
-    res.json({ success: true, data: [...byPhone.values(), ...customPoints], deliveryOrders, unlocatedCount, origin: { address: '43 Hùng Vương, Phường Vĩnh Yên, Phú Thọ', lat: 21.31, lng: 105.60 } })
+    res.json({ success: true, data: [...schedulePoints, ...byPhone.values(), ...customPoints], deliveryOrders, unlocatedCount, origin: { address: '43 Hùng Vương, Phường Vĩnh Yên, Phú Thọ', lat: 21.31, lng: 105.60 } })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
   }
@@ -5156,8 +5207,19 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
   try {
     const recordType = String(req.params.recordType || '').toUpperCase()
     const { visited } = req.body || {}
-    if (!['FACEBOOK', 'LEAD', 'CUSTOM'].includes(recordType) || typeof visited !== 'boolean') {
+    if (!['FACEBOOK', 'LEAD', 'CUSTOM', 'SCHEDULE'].includes(recordType) || typeof visited !== 'boolean') {
       return res.status(400).json({ success: false, message: 'Thông tin đánh dấu lượt ghé thăm không hợp lệ.' })
+    }
+
+    if (recordType === 'SCHEDULE') {
+      const exists = await query('SELECT id FROM work_schedules WHERE id=$1', [req.params.id])
+      if (!exists.rows[0]) return res.status(404).json({ success: false, message: 'Không tìm thấy lịch hẹn khách hàng.' })
+      if (visited) {
+        await query('UPDATE work_schedules SET visited_at=CURRENT_TIMESTAMP, visited_by=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [req.admin.name, req.params.id])
+      } else {
+        await query('UPDATE work_schedules SET visited_at=NULL, visited_by=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=$1', [req.params.id])
+      }
+      return res.json({ success: true, visited })
     }
 
     if (recordType === 'CUSTOM') {

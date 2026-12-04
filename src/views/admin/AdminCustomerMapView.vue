@@ -10,6 +10,7 @@
             <h1 class="adm-page-title">Bản đồ khách hàng</h1>
             <div class="map-stats-badges">
               <span class="stat-pill total"><b>{{ visibleCustomers.length }}</b> khách hiển thị</span>
+              <span class="stat-pill schedule">📅 <b>{{ schedulePointsCount }}</b> lịch hẹn</span>
               <span class="stat-pill custom">📍 <b>{{ customPointsCount }}</b> điểm tự thêm</span>
               <span class="stat-pill unvisited">● <b>{{ unvisitedCount }}</b> chưa đi</span>
               <span class="stat-pill visited">✓ <b>{{ visitedCount }}</b> đã đi</span>
@@ -81,7 +82,7 @@
               <button v-if="keyword" type="button" class="clear-btn" @click="keyword = ''">✕</button>
             </div>
 
-            <!-- Tab lọc Nguồn: Tách riêng Điểm tự thêm khỏi Facebook & Lead -->
+            <!-- Tab lọc Nguồn: Tách riêng Lịch hẹn, Điểm tự thêm, Facebook & Lead -->
             <div class="source-filter-tabs">
               <button
                 type="button"
@@ -89,6 +90,13 @@
                 @click="sourceFilter = 'ALL'"
               >
                 Tất cả ({{ customers.length }})
+              </button>
+              <button
+                type="button"
+                :class="['source-tab schedule', { active: sourceFilter === 'SCHEDULE' }]"
+                @click="sourceFilter = 'SCHEDULE'"
+              >
+                📅 Lịch hẹn ({{ schedulePointsCount }})
               </button>
               <button
                 type="button"
@@ -139,15 +147,18 @@
           </div>
 
           <!-- Chi tiết hồ sơ khách khi bấm chọn -->
-          <div v-if="selected" class="map-selected-card" :class="{ 'is-custom-point': selected.recordType === 'CUSTOM' }">
+          <div v-if="selected" class="map-selected-card" :class="{ 'is-custom-point': selected.recordType === 'CUSTOM', 'is-schedule-point': selected.recordType === 'SCHEDULE' }">
             <div class="selected-head">
-              <div class="selected-avatar" :class="{ custom: selected.recordType === 'CUSTOM' }">
-                {{ selected.recordType === 'CUSTOM' ? '📍' : (selected.customerName?.charAt(0) || 'K') }}
+              <div class="selected-avatar" :class="{ custom: selected.recordType === 'CUSTOM', schedule: selected.recordType === 'SCHEDULE' }">
+                {{ selected.recordType === 'SCHEDULE' ? '📅' : (selected.recordType === 'CUSTOM' ? '📍' : (selected.customerName?.charAt(0) || 'K')) }}
               </div>
               <div class="selected-info">
                 <div class="selected-name-row">
                   <strong>{{ selected.customerName }}</strong>
-                  <span v-if="selected.recordType === 'CUSTOM'" class="badge-source-custom">
+                  <span v-if="selected.recordType === 'SCHEDULE'" :class="['badge-source-schedule', { pending: selected.scheduleStatus !== 'CONFIRMED' }]">
+                    {{ selected.scheduleStatus === 'CONFIRMED' ? '✅ Lịch hẹn đã chốt' : '⏳ Lịch hẹn chờ XN' }}
+                  </span>
+                  <span v-else-if="selected.recordType === 'CUSTOM'" class="badge-source-custom">
                     📍 Tự thêm · {{ pointTypeLabel(selected.pointType) }}
                   </span>
                 </div>
@@ -159,6 +170,10 @@
             </div>
 
             <div class="selected-body">
+              <div v-if="selected.recordType === 'SCHEDULE'" class="selected-row">
+                <span class="row-lbl">Thời gian hẹn:</span>
+                <span class="row-val schedule-time-val">📅 {{ formatScheduleDateVN(selected.scheduleDate) }} • {{ selected.startTime }}–{{ selected.endTime }}</span>
+              </div>
               <div v-if="selected.phone" class="selected-row">
                 <span class="row-lbl">Điện thoại:</span>
                 <a :href="`tel:${selected.phone}`" class="row-phone">📞 {{ selected.phone }}</a>
@@ -173,7 +188,7 @@
                 <span class="row-km">~{{ distanceFromStore(selected).toLocaleString('vi-VN') }} km</span>
               </div>
               <div v-if="selected.interest || selected.notes" class="selected-row">
-                <span class="row-lbl">{{ selected.recordType === 'CUSTOM' ? 'Ghi chú:' : 'Quan tâm:' }}</span>
+                <span class="row-lbl">{{ selected.recordType === 'CUSTOM' || selected.recordType === 'SCHEDULE' ? 'Ghi chú:' : 'Quan tâm:' }}</span>
                 <span class="row-interest">{{ selected.notes || selected.interest }}</span>
               </div>
             </div>
@@ -199,6 +214,9 @@
                   🗑 Xóa
                 </button>
               </template>
+              <router-link v-else-if="selected.recordType === 'SCHEDULE'" to="/admin/work-schedule" class="adm-btn adm-btn-gold open-crm">
+                📅 Mở Lịch Hẹn
+              </router-link>
               <button v-else type="button" class="adm-btn adm-btn-gold open-crm" @click="openCrm(selected)">
                 Hồ sơ CRM
               </button>
@@ -210,20 +228,20 @@
             <button
               v-for="customer in visibleCustomers"
               :key="`${customer.recordType}:${customer.id}`"
-              :class="['map-customer-item', { active: selected?.id === customer.id && selected?.recordType === customer.recordType, 'is-custom': customer.recordType === 'CUSTOM' }]"
+              :class="['map-customer-item', { active: selected?.id === customer.id && selected?.recordType === customer.recordType, 'is-custom': customer.recordType === 'CUSTOM', 'is-schedule': customer.recordType === 'SCHEDULE' }]"
               @click="selectCustomer(customer)"
             >
-              <div :class="['customer-pin-dot', { visited: customer.visitedAt, custom: customer.recordType === 'CUSTOM', fb: customer.recordType === 'FACEBOOK' }]"></div>
+              <div :class="['customer-pin-dot', { visited: customer.visitedAt, custom: customer.recordType === 'CUSTOM', schedule: customer.recordType === 'SCHEDULE', fb: customer.recordType === 'FACEBOOK' }]"></div>
               <div class="customer-item-main">
                 <div class="item-title-row">
                   <span class="source-pill" :class="customer.recordType.toLowerCase()">
-                    {{ customer.recordType === 'CUSTOM' ? '📍 Tự thêm' : (customer.recordType === 'FACEBOOK' ? '💬 Facebook' : '📋 CRM') }}
+                    {{ sourceLabel(customer) }}
                   </span>
                   <span class="item-name">{{ customer.customerName }}</span>
                   <span v-if="customer.visitedAt" class="item-visited-badge">Đã đi</span>
                 </div>
                 <div class="item-sub-row">
-                  <span class="item-province">{{ customer.province }}</span>
+                  <span class="item-province">{{ customer.recordType === 'SCHEDULE' ? `${formatScheduleDateVN(customer.scheduleDate)} ${customer.startTime} · ${customer.province}` : customer.province }}</span>
                   <span class="item-km">~{{ distanceFromStore(customer).toLocaleString('vi-VN') }} km</span>
                 </div>
                 <span v-if="customer.phone || customer.interest || customer.notes" class="item-detail">
@@ -273,6 +291,13 @@
               @click="sourceFilter = 'ALL'"
             >
               Tất cả ({{ customers.length }})
+            </button>
+            <button
+              type="button"
+              :class="['xanhsm-chip', 'schedule', { active: sourceFilter === 'SCHEDULE' }]"
+              @click="sourceFilter = 'SCHEDULE'"
+            >
+              📅 Lịch hẹn ({{ schedulePointsCount }})
             </button>
             <button
               type="button"
@@ -387,13 +412,13 @@
                 @click="focusAndSelectCustomer(customer)"
               >
                 <div class="card-left">
-                  <span class="card-num" :class="{ custom: customer.recordType === 'CUSTOM', fb: customer.recordType === 'FACEBOOK' }">
-                    {{ customer.recordType === 'CUSTOM' ? '📍' : (customer.recordType === 'FACEBOOK' ? '💬' : '📋') }}
+                  <span class="card-num" :class="{ custom: customer.recordType === 'CUSTOM', schedule: customer.recordType === 'SCHEDULE', fb: customer.recordType === 'FACEBOOK' }">
+                    {{ customer.recordType === 'SCHEDULE' ? '📅' : (customer.recordType === 'CUSTOM' ? '📍' : (customer.recordType === 'FACEBOOK' ? '💬' : '📋')) }}
                   </span>
                   <div class="card-info">
                     <div class="card-name-row">
                       <span class="source-pill" :class="customer.recordType.toLowerCase()">
-                        {{ customer.recordType === 'CUSTOM' ? '📍 Tự thêm' : (customer.recordType === 'FACEBOOK' ? '💬 Facebook' : '📋 CRM') }}
+                        {{ sourceLabel(customer) }}
                       </span>
                       <strong class="card-cust-name">{{ customer.customerName }}</strong>
                       <span :class="['card-status-badge', { visited: customer.visitedAt }]">
@@ -404,7 +429,7 @@
                       📍 {{ customerArea(customer) }}
                     </p>
                     <span v-if="customer.interest || customer.notes" class="card-interest">
-                      {{ customer.notes || customer.interest }}
+                      {{ customer.recordType === 'SCHEDULE' ? customer.interest : (customer.notes || customer.interest) }}
                     </span>
                   </div>
                 </div>
@@ -440,13 +465,19 @@
               <div class="detail-name-group">
                 <div class="detail-name-row">
                   <h3 class="detail-customer-name">{{ selected.customerName }}</h3>
-                  <span v-if="selected.recordType === 'CUSTOM'" class="mobile-custom-tag">
+                  <span v-if="selected.recordType === 'SCHEDULE'" :class="['mobile-schedule-tag', { pending: selected.scheduleStatus !== 'CONFIRMED' }]">
+                    {{ selected.scheduleStatus === 'CONFIRMED' ? '✅ Lịch hẹn đã chốt' : '⏳ Lịch hẹn chờ XN' }}
+                  </span>
+                  <span v-else-if="selected.recordType === 'CUSTOM'" class="mobile-custom-tag">
                     📍 Tự thêm · {{ pointTypeLabel(selected.pointType) }}
                   </span>
                   <span :class="['card-status-badge', { visited: selected.visitedAt }]">
                     {{ selected.visitedAt ? '✓ Đã ghé thăm' : '● Chưa đi' }}
                   </span>
                 </div>
+                <p v-if="selected.recordType === 'SCHEDULE'" class="detail-schedule-time">
+                  📅 {{ formatScheduleDateVN(selected.scheduleDate) }} • {{ selected.startTime }}–{{ selected.endTime }}
+                </p>
                 <p class="detail-location">
                   📍 {{ customerArea(selected) }}
                   <b class="detail-dist">(~{{ distanceFromStore(selected) }} km)</b>
@@ -464,7 +495,7 @@
                 alt=""
               >
               <div class="detail-product-info">
-                <small>{{ selected.recordType === 'CUSTOM' ? 'Ghi chú / Nhu cầu:' : 'Sản phẩm quan tâm:' }}</small>
+                <small>{{ selected.recordType === 'CUSTOM' || selected.recordType === 'SCHEDULE' ? 'Ghi chú / Nhu cầu:' : 'Sản phẩm quan tâm:' }}</small>
                 <strong>{{ selected.notes || selected.interest || 'Dàn Karaoke Gia Đình' }}</strong>
               </div>
             </div>
@@ -523,6 +554,13 @@
                   🗑 Xóa
                 </button>
               </template>
+              <router-link
+                v-else-if="selected.recordType === 'SCHEDULE'"
+                to="/admin/work-schedule"
+                class="xanhsm-sub-btn crm-btn"
+              >
+                📅 Mở Lịch Hẹn
+              </router-link>
               <button
                 v-else
                 type="button"
@@ -1159,7 +1197,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { apiRequest } from '../../utils/api'
@@ -1201,6 +1239,7 @@ const VIETNAM_PROVINCES_LIST = [
 ]
 
 const router = useRouter()
+const route = useRoute()
 const customers = ref([])
 const deliveryOrders = ref([])
 const deliveryLocation = ref(null)
@@ -1276,9 +1315,25 @@ const checkIsMobile = () => {
 }
 
 // Thống kê phân loại nguồn
+const schedulePointsCount = computed(() => customers.value.filter(c => c.recordType === 'SCHEDULE').length)
 const customPointsCount = computed(() => customers.value.filter(c => c.recordType === 'CUSTOM').length)
 const fbPointsCount = computed(() => customers.value.filter(c => c.recordType === 'FACEBOOK').length)
 const leadPointsCount = computed(() => customers.value.filter(c => c.recordType === 'LEAD').length)
+
+function formatScheduleDateVN(dateStr) {
+  if (!dateStr) return ''
+  const parts = String(dateStr).slice(0, 10).split('-')
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateStr
+}
+
+function sourceLabel(customer) {
+  if (customer.recordType === 'SCHEDULE') {
+    return customer.scheduleStatus === 'CONFIRMED' ? '📅 Lịch chốt' : '⏳ Lịch chờ'
+  }
+  if (customer.recordType === 'CUSTOM') return '📍 Tự thêm'
+  if (customer.recordType === 'FACEBOOK') return '💬 Facebook'
+  return '📋 CRM'
+}
 
 // Danh sách sau khi lọc nguồn
 const sourceFilteredCustomers = computed(() => {
@@ -1636,6 +1691,21 @@ const formatVisitTime = value => {
 const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
 const popupContent = customer => {
+  if (customer.recordType === 'SCHEDULE') {
+    const isConfirmed = customer.scheduleStatus === 'CONFIRMED'
+    const timeStr = [formatScheduleDateVN(customer.scheduleDate), `${customer.startTime || ''}${customer.endTime ? '–' + customer.endTime : ''}`].filter(Boolean).join(' • ')
+    return `<div class="customer-popup schedule-pop">
+      <span class="schedule-badge-pop ${isConfirmed ? '' : 'pending'}">${isConfirmed ? '✅ Lịch hẹn đã chốt' : '⏳ Lịch hẹn chờ xác nhận'}</span>
+      <strong>${escapeHtml(customer.customerName)}</strong>
+      ${timeStr ? `<span class="schedule-time-pop">📅 ${escapeHtml(timeStr)}</span>` : ''}
+      <b>${customer.visitedAt ? `✓ Đã đi${customer.visitedBy ? ` · ${escapeHtml(customer.visitedBy)}` : ''}` : '● Chưa đi'}</b>
+      ${customer.notes ? `<span>Ghi chú: ${escapeHtml(customer.notes)}</span>` : ''}
+      ${customer.phone ? `<a href="tel:${escapeHtml(customer.phone)}">📞 ${escapeHtml(customer.phone)}</a>` : ''}
+      <span>${escapeHtml(customerArea(customer))}</span>
+      <span>~${distanceFromStore(customer)} km</span>
+      <small>${customer.locationPrecision === 'EXACT' ? 'Vị trí định vị theo địa chỉ khách đặt' : 'Vị trí ước tính theo tỉnh/quận khách đặt'}</small>
+    </div>`
+  }
   if (customer.recordType === 'CUSTOM') {
     return `<div class="customer-popup custom-pop">
       <span class="custom-badge-pop">📍 Điểm tự thêm · ${escapeHtml(pointTypeLabel(customer.pointType))}</span>
@@ -1711,6 +1781,29 @@ function renderMarkers() {
   // Phân chia nhóm marker
   const byProvince = new Map()
   for (const customer of visibleCustomers.value) {
+    if (customer.recordType === 'SCHEDULE') {
+      const isConfirmed = customer.scheduleStatus === 'CONFIRMED'
+      const schedMarker = L.marker([customer.lat, customer.lng], {
+        icon: L.divIcon({
+          className: 'customer-schedule-pin-wrap',
+          html: `<div class="schedule-pin-inner ${isConfirmed ? 'confirmed' : 'pending'} ${customer.visitedAt ? 'visited' : ''}" title="${escapeHtml(customer.customerName)} (${escapeHtml(customer.startTime || '')})"><span class="schedule-pin-icon">${isConfirmed ? '📅' : '⏳'}</span></div>`,
+          iconSize: [36, 36],
+          iconAnchor: [18, 36]
+        }),
+        zIndexOffset: 600
+      })
+      schedMarker.customerRecord = customer
+      if (!isMobile.value) {
+        schedMarker.bindPopup(popupContent(customer), { maxWidth: 320 })
+      }
+      schedMarker.on('click', () => {
+        selectCustomer(customer)
+      })
+      schedMarker.addTo(markerLayer)
+      bounds.push([customer.lat, customer.lng])
+      continue
+    }
+
     if (customer.recordType === 'CUSTOM') {
       const customMarker = L.marker([customer.lat, customer.lng], {
         icon: L.divIcon({
@@ -1932,8 +2025,25 @@ async function loadData() {
     }
     await nextTick()
     initMap()
+
+    // Hỗ trợ chuyển trực tiếp từ trang Lịch Công Tác (?source=SCHEDULE&id=...)
+    const qSource = String(route.query?.source || '').toUpperCase()
+    const qId = String(route.query?.id || '').trim()
+    if (['SCHEDULE', 'CUSTOM', 'FACEBOOK', 'LEAD', 'ALL'].includes(qSource)) {
+      sourceFilter.value = qSource
+    }
+
     renderMarkers()
     if (map) setTimeout(() => map.invalidateSize(), 150)
+
+    if (qId) {
+      const target = customers.value.find(c => c.id === qId)
+      if (target) {
+        await nextTick()
+        selectCustomer(target)
+        if (isMobile.value) sheetState.value = 'detail'
+      }
+    }
   } catch (e) {
     error.value = e.message || 'Không tải được vị trí khách hàng.'
   } finally {
@@ -2442,6 +2552,11 @@ onBeforeUnmount(() => {
   background: #f0fdf4;
   color: #15803d;
   border-color: #bbf7d0;
+}
+.stat-pill.schedule {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
 }
 .stat-pill.custom {
   background: #f5f3ff;
@@ -3534,6 +3649,10 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
   .xanhsm-sub-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     padding: 10px;
     border-radius: 10px;
     font-size: 0.78rem;
@@ -3543,6 +3662,7 @@ onBeforeUnmount(() => {
     color: #334155;
     cursor: pointer;
     min-height: 42px;
+    box-sizing: border-box;
   }
   .xanhsm-sub-btn.visit-btn {
     background: #f0fdf4;
@@ -3775,6 +3895,11 @@ onBeforeUnmount(() => {
   color: #0f172a;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+.source-tab.schedule.active {
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 700;
+}
 .source-tab.custom.active {
   background: #f5f3ff;
   color: #7c3aed;
@@ -3791,7 +3916,16 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-/* Card chi tiết & Avatar Custom */
+/* Card chi tiết & Avatar Custom / Schedule */
+.map-selected-card.is-schedule-point {
+  border-color: #6ee7b7;
+  background: #f0fdf4;
+}
+.selected-avatar.schedule {
+  background: linear-gradient(135deg, #10b981, #047857);
+  color: #ffffff;
+  font-size: 1.1rem;
+}
 .selected-avatar.custom {
   background: linear-gradient(135deg, #8b5cf6, #6d28d9);
   color: #ffffff;
@@ -3802,6 +3936,27 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.badge-source-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.badge-source-schedule.pending {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+.schedule-time-val {
+  color: #047857;
+  font-weight: 700;
 }
 .badge-source-custom {
   display: inline-flex;
@@ -3843,6 +3998,10 @@ onBeforeUnmount(() => {
 }
 
 /* Danh sách cuộn Desktop */
+.customer-pin-dot.schedule {
+  background: #10b981;
+  border-color: #047857;
+}
 .customer-pin-dot.custom {
   background: #8b5cf6;
   border-color: #6d28d9;
@@ -3892,6 +4051,11 @@ onBeforeUnmount(() => {
   font-size: 0.85rem;
   user-select: none;
 }
+.xanhsm-chip.schedule.active {
+  background: #059669;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+}
 .xanhsm-chip.custom.active {
   background: #7c3aed;
   color: #ffffff;
@@ -3913,6 +4077,11 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   white-space: nowrap;
   flex: none;
+}
+.source-pill.schedule {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
 }
 .source-pill.custom {
   background: #f5f3ff;
@@ -3945,11 +4114,38 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 14px rgba(124, 58, 237, 0.4) !important;
 }
 
+.card-num.schedule {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+  font-size: 13px !important;
+}
 .card-num.custom {
   background: #f5f3ff !important;
   color: #7c3aed !important;
   border: 1px solid #ddd6fe !important;
   font-size: 13px !important;
+}
+.mobile-schedule-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.mobile-schedule-tag.pending {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.detail-schedule-time {
+  margin: 4px 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #047857;
 }
 .mobile-custom-tag {
   display: inline-block;
@@ -4482,8 +4678,67 @@ onBeforeUnmount(() => {
 }
 
 /* ========================================================
-   LEAFLET CUSTOM PIN GLOBAL
+   LEAFLET SCHEDULE & CUSTOM PIN GLOBAL
    ======================================================== */
+:global(.customer-schedule-pin-wrap) {
+  display: grid;
+  place-items: center;
+  border: none !important;
+  background: transparent !important;
+}
+:global(.schedule-pin-inner) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: linear-gradient(135deg, #10b981, #047857);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.5);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+:global(.schedule-pin-inner.pending) {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.5);
+}
+:global(.schedule-pin-inner.visited) {
+  background: linear-gradient(135deg, #64748b, #475569);
+  opacity: 0.85;
+  box-shadow: 0 3px 8px rgba(71, 85, 105, 0.4);
+}
+:global(.schedule-pin-inner:hover) {
+  transform: rotate(-45deg) scale(1.15);
+}
+:global(.schedule-pin-icon) {
+  transform: rotate(45deg);
+  font-size: 15px;
+}
+:global(.customer-popup.schedule-pop) {
+  border-left: 3px solid #10b981;
+  padding-left: 6px;
+}
+:global(.schedule-badge-pop) {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+:global(.schedule-badge-pop.pending) {
+  background: #fffbeb;
+  color: #b45309;
+}
+:global(.schedule-time-pop) {
+  color: #047857;
+  font-weight: 700;
+}
+
 :global(.customer-custom-pin-wrap) {
   display: grid;
   place-items: center;

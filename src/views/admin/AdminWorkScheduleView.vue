@@ -123,6 +123,13 @@
               >
                 🕒 Đổi giờ
               </button>
+              <router-link
+                :to="{ path: '/admin/customer-map', query: { source: 'SCHEDULE', id: bk.id } }"
+                class="btn-act teal-outline"
+                title="Xem ghim khách này trên Bản đồ khách hàng"
+              >
+                🗺️ Bản đồ
+              </router-link>
               <button
                 type="button"
                 class="btn-act red-outline"
@@ -296,89 +303,107 @@
         </div>
 
         <div v-else class="agenda-stack">
-          <article
-            v-for="ev in selectedDayEvents"
-            :key="ev.id"
-            :class="[
-              'agenda-item',
-              ev.entryType === 'OWNER_TRIP'
-                ? 'item-owner'
-                : getBookingConflicts(ev.id).length > 0
-                  ? 'item-conflict'
-                  : ev.isConfirmed
-                    ? 'item-confirmed'
-                    : 'item-pending'
-            ]"
-          >
-            <div class="ai-top">
-              <div class="ai-badges">
-                <span :class="['ai-tag', ev.isConfirmed ? 'tag-blue' : 'tag-amber']">
-                  {{
-                    ev.entryType === 'OWNER_TRIP'
-                      ? '🚗 Tuyến anh Tú'
-                      : ev.isConfirmed
-                        ? '✅ Khách — Đã chốt'
-                        : '⏳ Khách — Chờ XN'
-                  }}
-                </span>
-                <span v-if="getBookingConflicts(ev.id).length > 0" class="conflict-pill">⚠️ TRÙNG GIỜ</span>
+          <!-- NHÓM 1: TUYẾN ĐI TỈNH ANH TÚ ĐĂNG (MÀU XANH DƯƠNG) -->
+          <div v-if="selectedDayOwnerTrips.length > 0" class="agenda-group">
+            <div class="agenda-group-label">🚗 Tuyến đi tỉnh của anh Tú ({{ selectedDayOwnerTrips.length }})</div>
+            <article
+              v-for="ev in selectedDayOwnerTrips"
+              :key="ev.id"
+              class="agenda-item item-owner"
+            >
+              <div class="ai-top">
+                <span class="ai-tag tag-blue">🚗 Tuyến anh Tú</span>
+                <span class="ai-time">🕒 {{ ev.startTime }}–{{ ev.endTime }}</span>
               </div>
-              <span class="ai-time">🕒 {{ ev.startTime }}–{{ ev.endTime }}</span>
-            </div>
-
-            <div v-if="getBookingConflicts(ev.id).length > 0" class="conflict-detail-bar">
-              Trùng khung 2 tiếng với:
-              <strong v-for="(cf, idx) in getBookingConflicts(ev.id)" :key="cf.id">
-                {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}){{ idx < getBookingConflicts(ev.id).length - 1 ? ', ' : '' }}
-              </strong>
-            </div>
-
-            <div class="ai-location">
-              📍 <strong>{{ ev.province }}</strong><span v-if="ev.district"> — {{ ev.district }}</span>
-              <span v-if="ev.endDate > ev.startDate" class="ai-range">({{ formatDateRangeShort(ev.startDate, ev.endDate) }})</span>
-            </div>
-
-            <div v-if="ev.entryType === 'CUSTOMER_BOOKING'" class="ai-customer-row">
-              <strong>👤 {{ ev.customerName }}</strong>
-              <a v-if="ev.customerPhone" :href="`tel:${ev.customerPhone}`" class="btn-contact call">📞 {{ ev.customerPhone }}</a>
-              <a
-                v-if="ev.customerPhone"
-                :href="`https://zalo.me/${ev.customerPhone}`"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn-contact zalo"
-              >
-                💬 Zalo
-              </a>
-            </div>
-
-            <p v-if="ev.note" class="ai-note">📝 {{ ev.note }}</p>
-
-            <!-- Sửa nhanh ngày / giờ cho khách -->
-            <div v-if="rescheduleEdit.id === ev.id" class="inline-reschedule">
-              <div class="reschedule-fields">
-                <input v-model="rescheduleEdit.date" type="date" class="adm-input" />
-                <input v-model="rescheduleEdit.time" type="time" class="adm-input" />
+              <div class="ai-location">
+                📍 <strong>{{ ev.province }}</strong><span v-if="ev.district"> — {{ ev.district }}</span>
+                <span v-if="ev.endDate > ev.startDate" class="ai-range">({{ formatDateRangeShort(ev.startDate, ev.endDate) }})</span>
               </div>
-              <div class="reschedule-actions">
-                <button type="button" class="btn-act green" :disabled="busyEventId === ev.id" @click="saveReschedule(ev)">
-                  {{ busyEventId === ev.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
-                </button>
-                <button type="button" class="btn-act neutral" @click="cancelReschedule">Hủy</button>
-              </div>
-            </div>
-
-            <div class="ai-actions">
-              <template v-if="ev.entryType === 'OWNER_TRIP'">
+              <p v-if="ev.note" class="ai-note">📝 {{ ev.note }}</p>
+              <div class="ai-actions">
                 <button type="button" class="btn-act blue-outline" @click="openEditTripModal(ev)">
                   ✏️ Sửa lịch
                 </button>
                 <button type="button" class="btn-act red-outline" :disabled="busyEventId === ev.id" @click="deleteScheduleItem(ev)">
                   🗑️ Xóa
                 </button>
-              </template>
+              </div>
+            </article>
+          </div>
 
-              <template v-else>
+          <!-- NHÓM 2: LỊCH HẸN KHÁCH ĐẶT (TÁCH RIÊNG RÕ RÀNG + LIÊN KẾT BẢN ĐỒ KHÁCH HÀNG) -->
+          <div v-if="selectedDayCustomerBookings.length > 0" class="agenda-group">
+            <div class="agenda-group-label-row">
+              <span class="agenda-group-label">📅 Lịch hẹn khách đặt ({{ selectedDayCustomerBookings.length }})</span>
+              <router-link :to="{ path: '/admin/customer-map', query: { source: 'SCHEDULE' } }" class="agenda-map-link">
+                🗺️ Xem tất cả trên Bản đồ →
+              </router-link>
+            </div>
+
+            <article
+              v-for="ev in selectedDayCustomerBookings"
+              :key="ev.id"
+              :class="[
+                'agenda-item',
+                getBookingConflicts(ev.id).length > 0
+                  ? 'item-conflict'
+                  : ev.isConfirmed
+                    ? 'item-confirmed'
+                    : 'item-pending'
+              ]"
+            >
+              <div class="ai-top">
+                <div class="ai-badges">
+                  <span :class="['ai-tag', ev.isConfirmed ? 'tag-green' : 'tag-amber']">
+                    {{ ev.isConfirmed ? '✅ Khách — Đã chốt' : '⏳ Khách — Chờ XN' }}
+                  </span>
+                  <span v-if="getBookingConflicts(ev.id).length > 0" class="conflict-pill">⚠️ TRÙNG GIỜ</span>
+                </div>
+                <span class="ai-time">🕒 {{ ev.startTime }}–{{ ev.endTime }}</span>
+              </div>
+
+              <div v-if="getBookingConflicts(ev.id).length > 0" class="conflict-detail-bar">
+                Trùng khung 2 tiếng với:
+                <strong v-for="(cf, idx) in getBookingConflicts(ev.id)" :key="cf.id">
+                  {{ cf.customerName }} ({{ cf.startTime }}–{{ cf.endTime }}){{ idx < getBookingConflicts(ev.id).length - 1 ? ', ' : '' }}
+                </strong>
+              </div>
+
+              <div class="ai-location">
+                📍 <strong>{{ ev.province }}</strong><span v-if="ev.district"> — {{ ev.district }}</span>
+              </div>
+
+              <div class="ai-customer-row">
+                <strong>👤 {{ ev.customerName }}</strong>
+                <a v-if="ev.customerPhone" :href="`tel:${ev.customerPhone}`" class="btn-contact call">📞 {{ ev.customerPhone }}</a>
+                <a
+                  v-if="ev.customerPhone"
+                  :href="`https://zalo.me/${ev.customerPhone}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-contact zalo"
+                >
+                  💬 Zalo
+                </a>
+              </div>
+
+              <p v-if="ev.note" class="ai-note">📝 {{ ev.note }}</p>
+
+              <!-- Sửa nhanh ngày / giờ cho khách -->
+              <div v-if="rescheduleEdit.id === ev.id" class="inline-reschedule">
+                <div class="reschedule-fields">
+                  <input v-model="rescheduleEdit.date" type="date" class="adm-input" />
+                  <input v-model="rescheduleEdit.time" type="time" class="adm-input" />
+                </div>
+                <div class="reschedule-actions">
+                  <button type="button" class="btn-act green" :disabled="busyEventId === ev.id" @click="saveReschedule(ev)">
+                    {{ busyEventId === ev.id ? 'Đang lưu...' : '💾 Lưu giờ mới' }}
+                  </button>
+                  <button type="button" class="btn-act neutral" @click="cancelReschedule">Hủy</button>
+                </div>
+              </div>
+
+              <div class="ai-actions">
                 <button
                   v-if="!ev.isConfirmed"
                   type="button"
@@ -405,6 +430,13 @@
                 >
                   🕒 Đổi giờ
                 </button>
+                <router-link
+                  :to="{ path: '/admin/customer-map', query: { source: 'SCHEDULE', id: ev.id } }"
+                  class="btn-act teal-outline"
+                  title="Xem vị trí khách trên Bản đồ khách hàng"
+                >
+                  🗺️ Bản đồ
+                </router-link>
                 <button
                   type="button"
                   class="btn-act red-outline"
@@ -413,9 +445,9 @@
                 >
                   🗑️
                 </button>
-              </template>
-            </div>
-          </article>
+              </div>
+            </article>
+          </div>
         </div>
       </aside>
     </div>
@@ -806,6 +838,14 @@ const weekTitle = computed(() => {
 
 const selectedDayEvents = computed(() => {
   return allItems.value.filter(ev => ev.startDate <= selectedDateStr.value && ev.endDate >= selectedDateStr.value)
+})
+
+const selectedDayOwnerTrips = computed(() => {
+  return selectedDayEvents.value.filter(ev => ev.entryType === 'OWNER_TRIP')
+})
+
+const selectedDayCustomerBookings = computed(() => {
+  return selectedDayEvents.value.filter(ev => ev.entryType !== 'OWNER_TRIP')
 })
 
 function changeWeek(delta) {
@@ -1694,7 +1734,40 @@ onUnmounted(() => {
 .agenda-stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+}
+
+.agenda-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agenda-group-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agenda-group-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.agenda-map-link {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #0d9488;
+  text-decoration: none;
+}
+
+.agenda-map-link:hover {
+  text-decoration: underline;
 }
 
 .agenda-item {
@@ -1705,10 +1778,14 @@ onUnmounted(() => {
   gap: 7px;
 }
 
-.agenda-item.item-owner,
-.agenda-item.item-confirmed {
+.agenda-item.item-owner {
   background: #f0f7ff;
   border: 1px solid #93c5fd;
+}
+
+.agenda-item.item-confirmed {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
 }
 
 .agenda-item.item-pending {
@@ -1744,6 +1821,7 @@ onUnmounted(() => {
 }
 
 .ai-tag.tag-blue { background: #007aff; color: #ffffff; }
+.ai-tag.tag-green { background: #16a34a; color: #ffffff; }
 .ai-tag.tag-amber { background: #f59e0b; color: #ffffff; }
 
 .ai-time {
@@ -1845,6 +1923,8 @@ onUnmounted(() => {
 .btn-act.green { background: #16a34a; color: #ffffff; }
 .btn-act.green:hover { background: #15803d; }
 .btn-act.blue-outline { background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; }
+.btn-act.teal-outline { background: #f0fdfa; color: #0f766e; border: 1px solid #5eead4; text-decoration: none; }
+.btn-act.teal-outline:hover { background: #ccfbf1; }
 .btn-act.amber-outline { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
 .btn-act.red-outline { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
 .btn-act.neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }

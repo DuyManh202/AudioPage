@@ -104,6 +104,10 @@ export async function ensureWorkScheduleSchema(query) {
   `)
   await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_dates ON work_schedules(start_date, end_date)')
   await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_province ON work_schedules(province)')
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_at TIMESTAMPTZ').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_by VARCHAR(100)').catch(() => {})
 }
 
 /**
@@ -400,18 +404,13 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
 
       const items = rowsRes.rows.map(r => serializeRow(r, isOwner))
 
-      // Xác định tỉnh anh Tú đang ở hôm nay (ưu tiên chuyến đi OWNER_TRIP đang diễn ra hôm nay, sau đó lịch CONFIRMED hôm nay)
-      const todayOwnerTrips = items.filter(
+      // Chỉ lấy tuyến đi tỉnh do anh Tú đăng (OWNER_TRIP) cho todayLocations và upcomingTrips — tuyệt đối không trộn lịch khách đặt (CUSTOMER_BOOKING) vào danh sách tuyến đi tỉnh
+      const todayLocations = items.filter(
         it => it.entryType === 'OWNER_TRIP' && it.startDate <= today && it.endDate >= today
       )
-      const todayConfirmedBookings = items.filter(
-        it => it.entryType === 'CUSTOMER_BOOKING' && it.status === 'CONFIRMED' && it.startDate <= today && it.endDate >= today
-      )
-      const todayLocations = todayOwnerTrips.length > 0 ? todayOwnerTrips : todayConfirmedBookings
 
-      // Các tỉnh sắp đến (từ hôm nay trở đi, đã xác nhận hoặc do anh Tú lên lịch)
       const upcomingTrips = items.filter(
-        it => it.isConfirmed && it.endDate >= today
+        it => it.entryType === 'OWNER_TRIP' && it.endDate >= today
       )
 
       // Lịch khách chờ xác nhận (để đếm badge cho anh Tú)
@@ -536,6 +535,30 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
         [id, province, district, date, time, endTime, customerName || 'Khách đặt lịch', customerPhone, note, source]
       )
       const created = insertRes.rows[0]
+
+      // Định vị tọa độ ngầm cho lịch khách để ghim chuẩn trên Bản đồ khách hàng (không chặn phản hồi)
+      ;(async () => {
+        try {
+          const candidates = [
+            [detailAddress, district, province, 'Việt Nam'].filter(Boolean).join(', '),
+            [district, province, 'Việt Nam'].filter(Boolean).join(', ')
+          ].filter(Boolean)
+          for (const qText of candidates) {
+            const u = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&q=${encodeURIComponent(qText)}`
+            const r = await fetch(u, {
+              headers: { 'User-Agent': 'TuAudioScheduleMap/1.0' },
+              signal: AbortSignal.timeout(4500)
+            })
+            if (!r.ok) continue
+            const arr = await r.json().catch(() => [])
+            const hit = Array.isArray(arr) ? arr[0] : null
+            if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+              await query('UPDATE work_schedules SET location_lat=$1, location_lng=$2 WHERE id=$3', [Number(hit.lat), Number(hit.lon), id])
+              break
+            }
+          }
+        } catch {}
+      })()
 
       // Tự động đẩy sang bảng leads để anh Tú nhận chuông báo & thông tin liên hệ xác nhận trong CRM
       try {
