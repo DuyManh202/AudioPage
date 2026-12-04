@@ -40,5 +40,12 @@
     "slug": "vang-so-micro",
     "description": "Vang số chống hú rít tuyệt đối, micro không dây bắt sóng khỏe",
     "icon": "mic"
+  },
+  {
+    "id": "phu-kien-nguon",
+    "name": "Quản Lý Nguồn & Phụ Kiện",
+    "slug": "quan-ly-nguon-phu-kien",
+    "description": "Quản lý nguồn điện, dây tín hiệu, pin sạc & phụ kiện âm thanh chính hãng",
+    "icon": "zap"
   }
 ]
