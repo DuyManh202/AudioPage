@@ -18,7 +18,7 @@
         <div class="hero-trust-bar">
           <div class="trust-item">
             <span class="trust-icon" aria-hidden="true">🛡️</span>
-            <span>100% Chính Hãng (AMEK &amp; Acoustic MMG)</span>
+            <span>100% Chính Hãng (AMEK, Acoustic MMG &amp; DBacoustic)</span>
           </div>
           <div class="trust-divider" aria-hidden="true"></div>
           <div class="trust-item">
@@ -116,6 +116,11 @@
               <path d="M16 16v-8" stroke-linecap="round" />
               <path d="M20 13v-2" stroke-linecap="round" />
             </svg>
+            <!-- Quản Lý Nguồn & Phụ Kiện -->
+            <svg v-else-if="cat.id === 'phu-kien-nguon'" class="cat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="20" height="10" rx="2" />
+              <path d="M6 12h.01M10 12h.01M14 12h4" stroke-linecap="round" />
+            </svg>
             <!-- Loa Di Động -->
             <svg v-else class="cat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="6" width="18" height="15" rx="2" />
@@ -131,6 +136,32 @@
       </div>
 
       <template v-if="productStore.selectedCategory !== 'dan-karaoke'">
+        <!-- Lọc nhanh theo Thương hiệu -->
+        <div class="brand-quick-bar">
+          <span class="brand-quick-label">Thương hiệu:</span>
+          <button
+            type="button"
+            :class="['brand-chip', { active: selectedBrand === 'all' }]"
+            @click="selectedBrand = 'all'"
+          >
+            Tất cả ({{ productStore.products.length }})
+          </button>
+          <button
+            type="button"
+            :class="['brand-chip', { active: selectedBrand === 'dbacoustic' }]"
+            @click="selectedBrand = 'dbacoustic'"
+          >
+            DBacoustic ({{ dbacousticCount }})
+          </button>
+          <button
+            type="button"
+            :class="['brand-chip', { active: selectedBrand === 'amek' }]"
+            @click="selectedBrand = 'amek'"
+          >
+            AMEK / MMG ({{ amekCount }})
+          </button>
+        </div>
+
         <!-- Hàng Bộ Lọc Phụ Chi Tiết Chuẩn Apple iOS HIG -->
         <div class="filters-sub-bar">
           <div class="filter-dropdowns-group">
@@ -379,10 +410,16 @@
 
         <div class="products-grid">
           <ProductCard
-            v-for="item in displayProducts"
+            v-for="item in paginatedProducts"
             :key="item.id"
             :product="item"
           />
+        </div>
+
+        <div v-if="remainingProductsCount > 0" class="load-more-wrap">
+          <button type="button" class="btn-load-more" @click="visibleCount += 24">
+            Xem thêm sản phẩm (còn {{ remainingProductsCount }} thiết bị)
+          </button>
         </div>
       </section>
     </template>
@@ -397,18 +434,20 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useProductStore } from '../stores/productStore'
 import ProductCard from '../components/product/ProductCard.vue'
 import ComboOffers from '../components/home/ComboOffers.vue'
 
 const productStore = useProductStore()
+const selectedBrand = ref('all')
 const selectedPrice = ref('all')
 const selectedBass = ref('all')
 const selectedRoom = ref('all')
 const onlyHotSale = ref(false)
 const onlyWithVideo = ref(false)
 const sortBy = ref('default')
+const visibleCount = ref(24)
 
 // Apple iOS Dropdown States & Options
 const activeDropdown = ref(null) // 'price' | 'bass' | 'room' | 'sort' | null
@@ -417,7 +456,8 @@ const priceOptions = [
   { value: 'all', label: 'Tất cả mức giá' },
   { value: 'under_6m', label: 'Dưới 6 triệu' },
   { value: '6m_10m', label: 'Từ 6 - 10 triệu' },
-  { value: 'over_10m', label: 'Trên 10 triệu' }
+  { value: 'over_10m', label: 'Trên 10 triệu' },
+  { value: 'contact', label: 'Giá Liên hệ' }
 ]
 
 const bassOptions = [
@@ -483,10 +523,19 @@ const getShortCatName = (cat) => {
     'dan-karaoke': 'Dàn Karaoke Bộ',
     'loa-di-dong': 'Loa Di Động',
     'cuc-day': 'Cục Đẩy Công Suất',
-    'vang-so-micro': 'Vang Số & Micro'
+    'vang-so-micro': 'Vang Số & Micro',
+    'phu-kien-nguon': 'Nguồn & Phụ Kiện'
   }
   return shortMap[cat.id] || cat.name
 }
+
+const isDbacousticProduct = (p) => {
+  const hay = `${p.id || ''} ${p.name || ''} ${p.badge || ''} ${p.image || ''}`.toLowerCase()
+  return hay.includes('dbacoustic') || hay.includes('dabcoustic')
+}
+
+const dbacousticCount = computed(() => productStore.products.filter(isDbacousticProduct).length)
+const amekCount = computed(() => productStore.products.filter(p => !isDbacousticProduct(p)).length)
 
 const getCatCount = (catId) => {
   if (catId === 'dan-karaoke') return productStore.combos.length || 5
@@ -516,6 +565,7 @@ const priceFilterLabel = computed(() => {
   if (selectedPrice.value === 'under_6m') return 'Dưới 6 triệu'
   if (selectedPrice.value === '6m_10m') return '6 - 10 triệu'
   if (selectedPrice.value === 'over_10m') return 'Trên 10 triệu'
+  if (selectedPrice.value === 'contact') return 'Giá Liên hệ'
   return ''
 })
 
@@ -551,12 +601,20 @@ const currentSortLabel = computed(() => {
 const displayProducts = computed(() => {
   let list = [...productStore.filteredProducts]
 
+  if (selectedBrand.value === 'dbacoustic') {
+    list = list.filter(isDbacousticProduct)
+  } else if (selectedBrand.value === 'amek') {
+    list = list.filter(p => !isDbacousticProduct(p))
+  }
+
   if (selectedPrice.value === 'under_6m') {
-    list = list.filter(p => Number(p.price) < 6000000)
+    list = list.filter(p => Number(p.price) > 0 && Number(p.price) < 6000000)
   } else if (selectedPrice.value === '6m_10m') {
     list = list.filter(p => Number(p.price) >= 6000000 && Number(p.price) <= 10000000)
   } else if (selectedPrice.value === 'over_10m') {
     list = list.filter(p => Number(p.price) > 10000000)
+  } else if (selectedPrice.value === 'contact') {
+    list = list.filter(p => !(Number(p.price) > 0))
   }
 
   if (selectedBass.value !== 'all') {
@@ -568,7 +626,7 @@ const displayProducts = computed(() => {
   }
 
   if (onlyHotSale.value) {
-    list = list.filter(p => Number(p.originalPrice) > Number(p.price))
+    list = list.filter(p => Number(p.price) > 0 && Number(p.originalPrice) > Number(p.price))
   }
 
   if (onlyWithVideo.value) {
@@ -576,9 +634,13 @@ const displayProducts = computed(() => {
   }
 
   if (sortBy.value === 'price_asc') {
-    list.sort((a, b) => a.price - b.price)
+    list.sort((a, b) => {
+      const pa = Number(a.price) > 0 ? Number(a.price) : Number.MAX_SAFE_INTEGER
+      const pb = Number(b.price) > 0 ? Number(b.price) : Number.MAX_SAFE_INTEGER
+      return pa - pb
+    })
   } else if (sortBy.value === 'price_desc') {
-    list.sort((a, b) => b.price - a.price)
+    list.sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
   } else if (sortBy.value === 'discount_desc') {
     list.sort((a, b) => getDiscountRate(b) - getDiscountRate(a))
   } else {
@@ -588,8 +650,19 @@ const displayProducts = computed(() => {
   return list
 })
 
+const paginatedProducts = computed(() => displayProducts.value.slice(0, visibleCount.value))
+const remainingProductsCount = computed(() => Math.max(0, displayProducts.value.length - visibleCount.value))
+
+watch(
+  [() => productStore.selectedCategory, () => productStore.searchQuery, selectedBrand, selectedPrice, selectedBass, selectedRoom, onlyHotSale, onlyWithVideo, sortBy],
+  () => {
+    visibleCount.value = 24
+  }
+)
+
 const hasSubFilter = computed(() => {
   return (
+    selectedBrand.value !== 'all' ||
     selectedPrice.value !== 'all' ||
     selectedBass.value !== 'all' ||
     selectedRoom.value !== 'all' ||
@@ -621,6 +694,7 @@ const selectCat = (catId) => {
 }
 
 const resetSubFilters = () => {
+  selectedBrand.value = 'all'
   selectedPrice.value = 'all'
   selectedBass.value = 'all'
   selectedRoom.value = 'all'
@@ -1625,5 +1699,66 @@ const resetFilter = () => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+}
+
+.brand-quick-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+
+.brand-quick-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.brand-chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.brand-chip:hover {
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+.brand-chip.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.btn-load-more {
+  padding: 12px 28px;
+  border-radius: 12px;
+  border: 1.5px solid #1d4ed8;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-load-more:hover {
+  background: #1d4ed8;
+  color: #ffffff;
 }
 </style>

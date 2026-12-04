@@ -8,13 +8,13 @@
       <span v-else class="status-tag">
         <span class="star-dot" aria-hidden="true">★</span> Bán chạy
       </span>
-      <span v-if="product.roomSize" class="room-pill" :title="`Diện tích phù hợp: ${product.roomSize}`">
+      <span v-if="product.roomSize && product.roomSize !== '-'" class="room-pill" :title="`Diện tích phù hợp: ${product.roomSize}`">
         ↕ {{ product.roomSize }}
       </span>
     </div>
 
     <!-- Ảnh sản phẩm vuông vức, bấm mở chi tiết -->
-    <router-link :to="`/san-pham/${product.id}`" class="card-thumb" :aria-label="product.name">
+    <router-link :to="`/san-pham/${product.id}`" class="card-thumb" :class="{ 'is-contain-thumb': isContainThumb }" :aria-label="product.name">
       <div class="thumb-stage-glow" aria-hidden="true"></div>
       <img :src="product.image" :alt="product.name" loading="lazy" />
       <span v-if="product.videoUrl" class="video-indicator-badge">
@@ -48,30 +48,37 @@
 
       <!-- Khối giá bán + Giá niêm yết gạch ngang + % Giảm -->
       <div class="card-price-block">
-        <div class="current-price">{{ formatCurrency(product.price) }}</div>
-        <div v-if="discountPercent > 0" class="old-price-row">
+        <div class="current-price" :class="{ 'contact-price': isContactPrice }">
+          {{ isContactPrice ? 'Liên hệ' : formatCurrency(product.price) }}
+        </div>
+        <div v-if="!isContactPrice && discountPercent > 0" class="old-price-row">
           <span class="old-price">{{ formatCurrency(product.originalPrice) }}</span>
           <span class="discount-badge">-{{ discountPercent }}%</span>
         </div>
       </div>
 
       <!-- Dòng quà tặng đi kèm -->
-      <p class="gift-line" :title="giftTooltip">
+      <p v-if="!isContactPrice || (product.gifts && product.gifts.length)" class="gift-line" :title="giftTooltip">
         <span class="gift-label">Quà tặng:</span>
         <strong class="gift-text">{{ primaryGift }}</strong>
       </p>
 
       <!-- Đánh giá & Số lượng đã lắp đặt thực tế -->
       <div class="social-meta-row">
-        <span class="rating-chip">{{ displayRating }}/5 <span aria-hidden="true">★</span></span>
-        <span class="meta-divider" aria-hidden="true">|</span>
-        <span class="sold-count">Đã lắp: {{ displayReviewsCount }}</span>
+        <template v-if="!isContactPrice || Number(product.reviewsCount) > 0">
+          <span class="rating-chip">{{ displayRating }}/5 <span aria-hidden="true">★</span></span>
+          <span class="meta-divider" aria-hidden="true">|</span>
+          <span class="sold-count">Đã lắp: {{ displayReviewsCount }}</span>
+        </template>
+        <template v-else>
+          <span class="sold-count">🛡️ Chính hãng • Tư vấn lắp đặt</span>
+        </template>
       </div>
 
       <!-- Cụm nút thao tác gọn gàng vừa khít cột mobile -->
       <div class="card-actions">
         <button
-          v-if="product.inStock !== false"
+          v-if="product.inStock !== false && !isContactPrice"
           class="btn-cart-icon"
           type="button"
           @click="handleAddToCart"
@@ -81,7 +88,7 @@
           🛒
         </button>
         <button class="btn-consult" type="button" @click="handleOrder">
-          {{ product.inStock === false ? 'Đặt Trước Ngay' : 'Tư Vấn Ngay' }}
+          {{ product.inStock === false ? 'Đặt Trước Ngay' : (isContactPrice ? 'Liên Hệ Báo Giá' : 'Tư Vấn Ngay') }}
         </button>
       </div>
     </div>
@@ -101,6 +108,9 @@ const props = defineProps({
 })
 
 const cartStore = useCartStore()
+
+const isContactPrice = computed(() => !(Number(props.product.price) > 0))
+const isContainThumb = computed(() => String(props.product.image || '').includes('dbacoustic.vn'))
 
 const discountPercent = computed(() => {
   const price = Number(props.product.price || 0)
@@ -242,6 +252,15 @@ const handleAddToCart = () => {
   height: 100%;
   object-fit: cover;
   transition: transform 0.42s var(--ease-spring);
+}
+
+.card-thumb.is-contain-thumb {
+  background: #ffffff;
+}
+
+.card-thumb.is-contain-thumb img {
+  object-fit: contain;
+  padding: 6px;
 }
 
 .product-card:hover .card-thumb img {

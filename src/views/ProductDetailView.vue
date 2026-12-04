@@ -61,10 +61,10 @@
 
         <!-- Cột Phải: Thông Tin Mua Hàng -->
         <div class="detail-info">
-          <span class="room-indicator">🏠 Không gian tối ưu: {{ product.roomSize }}</span>
+          <span v-if="product.roomSize && product.roomSize !== '-'" class="room-indicator">🏠 Không gian tối ưu: {{ product.roomSize }}</span>
           <h1 class="product-name">{{ product.name }}</h1>
 
-          <div class="rating-strip">
+          <div v-if="Number(product.reviewsCount) > 0" class="rating-strip">
             <span class="stars">⭐⭐⭐⭐⭐</span>
             <span class="score">{{ product.rating }} / 5.0</span>
             <span class="reviews-count">({{ product.reviewsCount }} đánh giá thực tế)</span>
@@ -72,13 +72,16 @@
 
           <div class="pricing-card">
             <div class="price-row">
-              <span class="sale-price">{{ formatCurrency(product.price) }}</span>
-              <span v-if="product.originalPrice > product.price" class="original-price">
+              <span class="sale-price">{{ Number(product.price) > 0 ? formatCurrency(product.price) : 'Liên hệ' }}</span>
+              <span v-if="Number(product.price) > 0 && product.originalPrice > product.price" class="original-price">
                 {{ formatCurrency(product.originalPrice) }}
               </span>
             </div>
-            <p class="saving-notice" v-if="product.originalPrice > product.price">
+            <p class="saving-notice" v-if="Number(product.price) > 0 && product.originalPrice > product.price">
               ✓ Tiết kiệm: {{ formatCurrency(product.originalPrice - product.price) }} khi đặt hôm nay
+            </p>
+            <p class="saving-notice" v-else-if="!(Number(product.price) > 0)">
+              📞 Liên hệ trực tiếp Tú Audio để nhận báo giá chính hãng &amp; tư vấn phối ghép
             </p>
           </div>
 
@@ -99,11 +102,15 @@
           </div>
 
           <div class="actions-row">
-            <button class="btn-primary btn-large" type="button" @click="handleAddToCart">
+            <button v-if="Number(product.price) > 0" class="btn-primary btn-large" type="button" @click="handleAddToCart">
               🛒 Thêm Vào Giỏ Hàng
             </button>
-            <button class="btn-secondary btn-large" type="button" @click="handleConsult">
-              📞 Đăng Ký Thử Tại Nhà
+            <button
+              :class="[Number(product.price) > 0 ? 'btn-secondary' : 'btn-primary', 'btn-large']"
+              type="button"
+              @click="handleConsult"
+            >
+              {{ Number(product.price) > 0 ? '📞 Đăng Ký Thử Tại Nhà' : '📞 Liên Hệ Báo Giá Ngay' }}
             </button>
             <router-link to="/thu-cu-doi-moi" class="btn-outline btn-trade">
               🔄 Đổi Loa Cũ Lấy Loa Này
@@ -322,7 +329,7 @@ watchEffect(() => {
       '@type': 'Offer',
       'url': pageUrl,
       'priceCurrency': 'VND',
-      'price': p.price ? String(p.price) : '0',
+      ...(Number(p.price) > 0 ? { 'price': String(p.price) } : {}),
       'priceValidUntil': '2027-12-31',
       'itemCondition': 'https://schema.org/NewCondition',
       'availability': p.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',

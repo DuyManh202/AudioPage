@@ -105,6 +105,7 @@
             <option value="cuc-day">Cục Đẩy Công Suất</option>
             <option value="vang-so-micro">Vang Số &amp; Micro</option>
             <option value="loa-di-dong">Loa Di Động / Kéo</option>
+            <option value="phu-kien-nguon">Quản Lý Nguồn &amp; Phụ Kiện</option>
           </select>
 
           <select v-model="saleFilter" class="adm-select-filter" aria-label="Lọc theo chiến dịch sale">
@@ -164,8 +165,8 @@
 
               <td>
                 <div class="price-col">
-                  <strong class="selling-price">{{ formatCurrency(product.price) }}</strong>
-                  <template v-if="getProductDiscount(product) > 0">
+                  <strong class="selling-price">{{ Number(product.price) > 0 ? formatCurrency(product.price) : 'Liên hệ' }}</strong>
+                  <template v-if="Number(product.price) > 0 && getProductDiscount(product) > 0">
                     <div class="sale-sub-line">
                       <span class="orig-strike">{{ formatCurrency(product.originalPrice) }}</span>
                       <span class="adm-badge adm-badge-sale">
@@ -282,6 +283,7 @@
                     <option value="cuc-day">Cục Đẩy Công Suất</option>
                     <option value="vang-so-micro">Vang Số &amp; Micro</option>
                     <option value="loa-di-dong">Loa Di Động / Loa Kéo</option>
+                    <option value="phu-kien-nguon">Quản Lý Nguồn &amp; Phụ Kiện</option>
                   </select>
                 </div>
 
@@ -608,7 +610,8 @@ const getCategoryName = (slug) => {
     'loa-sub': 'Loa Sub',
     'cuc-day': 'Cục Đẩy',
     'vang-so-micro': 'Vang & Mic',
-    'loa-di-dong': 'Loa Kéo'
+    'loa-di-dong': 'Loa Kéo',
+    'phu-kien-nguon': 'Quản Lý Nguồn & PK'
   }
   return map[slug] || slug
 }
