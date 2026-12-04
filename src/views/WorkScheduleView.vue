@@ -1,26 +1,26 @@
 <template>
   <div class="schedule-page container">
-    <!-- 1. HERO TRẠNG THÁI TRỰC TIẾP HÔM NAY & HÀNH TRÌNH SẮP ĐẾN (CHỈ DÀNH CHO KHÁCH) -->
+    <!-- 1. LỊCH HỖ TRỢ TẠI NHÀ HÔM NAY VÀ CÁC TUẦN TỚI -->
     <section class="schedule-hero-card">
       <div class="hero-top-row">
         <div class="hero-live-pill">
           <span class="live-pulse-dot" aria-hidden="true"></span>
-          <span>LỊCH CÔNG TÁC CÔNG KHAI • CẬP NHẬT TRỰC TIẾP</span>
+          <span>LỊCH HỖ TRỢ TẠI NHÀ • CẬP NHẬT TRỰC TIẾP</span>
         </div>
       </div>
 
       <h1 class="hero-title">
-        Lịch Công Tác &amp; <span class="accent-blue">Đặt Lịch Tận Nhà</span>
+        Đặt Lịch <span class="accent-blue">Hỗ Trợ Tại Nhà</span>
       </h1>
       <p class="hero-subtitle">
-        Xem ngay hôm nay anh Tú Audio đang ở tỉnh nào, lịch trình di chuyển các tỉnh sắp tới và đặt lịch căn chỉnh / lắp đặt đúng ngày anh có mặt tại khu vực nhà mình.
+        Xem ngày anh Tú nhận hỗ trợ tại khu vực của mình và gửi yêu cầu lắp đặt, căn chỉnh tại nhà. Anh Tú sẽ liên hệ để xác nhận lịch hẹn.
       </p>
 
       <!-- Thẻ vị trí hôm nay -->
       <div class="today-status-box">
         <div class="today-icon-box" aria-hidden="true">📍</div>
         <div class="today-info">
-          <span class="today-label">HÔM NAY ({{ formatDateVN(todayDate) }}) ANH TÚ ĐANG Ở:</span>
+          <span class="today-label">LỊCH HỖ TRỢ HÔM NAY ({{ formatDateVN(todayDate) }}):</span>
           <div v-if="todayLocations.length > 0" class="today-locations-list">
             <div v-for="loc in todayLocations" :key="loc.id" class="today-location-item">
               <strong class="today-province">{{ loc.province }}</strong>
@@ -29,8 +29,7 @@
             </div>
           </div>
           <div v-else class="today-location-item">
-            <strong class="today-province">Vĩnh Phúc (Showroom Tú Audio)</strong>
-            <span class="today-district"> — 220 Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên</span>
+            <strong class="today-province">Chưa có lịch hỗ trợ được đăng</strong>
           </div>
         </div>
         <button type="button" class="btn-book-now-hero" @click="scrollToBookingForm">
@@ -38,11 +37,11 @@
         </button>
       </div>
 
-      <!-- Hành trình các tỉnh sắp đến -->
+      <!-- Các lịch nhận hỗ trợ sắp tới -->
       <div class="upcoming-strip-section">
         <div class="upcoming-header">
-          <span class="upcoming-title">🚗 Các tỉnh sắp đến ({{ upcomingTrips.length }} lịch trình)</span>
-          <span class="upcoming-hint">Bấm vào chuyến đi để đặt lịch ghép đúng ngày</span>
+          <span class="upcoming-title">📍 Lịch hỗ trợ sắp tới ({{ upcomingTrips.length }})</span>
+          <span class="upcoming-hint">Chọn lịch phù hợp để điền nhanh ngày và khu vực</span>
         </div>
 
         <div v-if="upcomingTrips.length > 0" class="upcoming-cards-scroll">
@@ -67,7 +66,7 @@
         </div>
 
         <div v-else class="upcoming-empty">
-          Hiện chưa có chuyến đi xa cố định nào được đăng thêm. Anh/chị có thể chọn tỉnh ở bên dưới để đặt lịch — anh Tú làm việc toàn miền Bắc &amp; miền Trung!
+          Hiện chưa có lịch nhận hỗ trợ sắp tới được đăng. Anh/chị có thể chọn khu vực và gửi ngày giờ mong muốn bên dưới.
         </div>
       </div>
     </section>
@@ -76,8 +75,8 @@
     <section class="province-checker-card">
       <div class="checker-head">
         <div>
-          <h2 class="section-heading">🔎 Kiểm tra xem anh Tú có đến tỉnh của anh không?</h2>
-          <p class="section-sub">Nhập hoặc chọn tỉnh nhà mình để biết ngay ngày anh Tú có mặt gần nhất.</p>
+          <h2 class="section-heading">🔎 Tìm lịch hỗ trợ theo tỉnh</h2>
+          <p class="section-sub">Nhập hoặc chọn tỉnh để xem các ngày anh Tú nhận hỗ trợ tại khu vực đó.</p>
         </div>
       </div>
 
@@ -120,8 +119,8 @@
         <div v-if="checkProvinceQuery.trim()" class="checker-result-box" :class="matchedProvinceTrips.length > 0 ? 'has-match' : 'no-match'">
           <template v-if="matchedProvinceTrips.length > 0">
             <div class="result-header-line">
-              <span class="result-badge success">✅ CÓ LỊCH ĐẾN {{ checkProvinceQuery.trim().toUpperCase() }}</span>
-              <span class="result-count">Tìm thấy {{ matchedProvinceTrips.length }} lịch trình sắp tới</span>
+              <span class="result-badge success">✅ CÓ LỊCH HỖ TRỢ Ở {{ checkProvinceQuery.trim().toUpperCase() }}</span>
+              <span class="result-count">Tìm thấy {{ matchedProvinceTrips.length }} lịch sắp tới</span>
             </div>
             <div class="matched-trips-list">
               <div v-for="t in matchedProvinceTrips" :key="t.id" class="matched-trip-row">
@@ -152,18 +151,18 @@
       </transition>
     </section>
 
-    <!-- 3. BỐ CỤC CHÍNH 2 CỘT: LỊCH CÔNG KHAI & GOOGLE CALENDAR (TRÁI) + FORM ĐẶT LỊCH KHÁCH (PHẢI) -->
+    <!-- 3. LỊCH HỖ TRỢ THEO TUẦN VÀ FORM ĐẶT LỊCH TẠI NHÀ -->
     <div class="schedule-main-grid">
       <!-- CỘT TRÁI: LỊCH THÁNG TRỰC QUAN -->
       <section class="calendar-panel-card">
         <div class="visual-calendar-wrap">
           <div class="cal-month-nav">
-            <button type="button" class="cal-nav-btn" @click="changeMonth(-1)" aria-label="Tháng trước">‹</button>
+            <button type="button" class="cal-nav-btn" @click="changeWeek(-1)" aria-label="Tuần trước">‹</button>
             <div class="cal-month-title">
-              <strong>Tháng {{ currentMonth + 1 }} / {{ currentYear }}</strong>
+              <strong>{{ weekTitle }}</strong>
               <button type="button" class="btn-today-pill" @click="goToToday">Hôm nay</button>
             </div>
-            <button type="button" class="cal-nav-btn" @click="changeMonth(1)" aria-label="Tháng sau">›</button>
+            <button type="button" class="cal-nav-btn" @click="changeWeek(1)" aria-label="Tuần sau">›</button>
           </div>
 
           <div class="cal-weekdays-row">
@@ -213,7 +212,7 @@
               <div>
                 <h3>Chi tiết ngày {{ formatDateVN(selectedDateStr) }}</h3>
                 <span class="day-detail-sub">
-                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch trình trong ngày này` : 'Chưa có lịch trình nào trong ngày này' }}
+                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch hẹn trong ngày này` : 'Chưa có lịch hẹn nào trong ngày này' }}
                 </span>
               </div>
               <button type="button" class="btn-quick-book-day" @click="prefillDateOnly(selectedDateStr)">
@@ -231,7 +230,7 @@
                   <span :class="['status-pill', ev.isConfirmed ? 'badge-confirmed' : 'badge-pending']">
                     {{
                       ev.entryType === 'OWNER_TRIP'
-                        ? '🚗 Lịch công tác Anh Tú'
+                        ? '🏠 Lịch nhận hỗ trợ tại nhà'
                         : ev.isConfirmed
                           ? '✅ Lịch hẹn đã xác nhận'
                           : '⏳ Khách mới đặt — Chờ xác nhận'
@@ -462,15 +461,13 @@ const matchedProvinceTrips = computed(() => {
 })
 
 const calendarCells = computed(() => {
-  const year = currentYear.value
-  const month = currentMonth.value
-  const firstDay = new Date(year, month, 1)
-  const startOffset = (firstDay.getDay() + 6) % 7
-  const gridStart = new Date(year, month, 1 - startOffset)
-
+  const [year, month, day] = selectedDateStr.value.split('-').map(Number)
+  const selected = new Date(year, month - 1, day)
+  const mondayOffset = (selected.getDay() + 6) % 7
+  const weekStart = new Date(year, month - 1, day - mondayOffset)
   const cells = []
-  for (let i = 0; i < 42; i++) {
-    const dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i)
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i)
     const y = dt.getFullYear()
     const m = String(dt.getMonth() + 1).padStart(2, '0')
     const d = String(dt.getDate()).padStart(2, '0')
@@ -480,29 +477,30 @@ const calendarCells = computed(() => {
     cells.push({
       dateStr,
       day: dt.getDate(),
-      inMonth: dt.getMonth() === month,
+      inMonth: dt.getMonth() === month - 1,
       events: dayEvents
     })
   }
   return cells
 })
 
+const weekTitle = computed(() => {
+  if (!calendarCells.value.length) return ''
+  const first = calendarCells.value[0].dateStr
+  const last = calendarCells.value[6].dateStr
+  return `Tuần ${formatDateVN(first)} – ${formatDateVN(last)}`
+})
+
 const selectedDayEvents = computed(() => {
   return allItems.value.filter(ev => ev.startDate <= selectedDateStr.value && ev.endDate >= selectedDateStr.value)
 })
 
-function changeMonth(delta) {
-  let m = currentMonth.value + delta
-  let y = currentYear.value
-  if (m < 0) {
-    m = 11
-    y -= 1
-  } else if (m > 11) {
-    m = 0
-    y += 1
-  }
-  currentMonth.value = m
-  currentYear.value = y
+function changeWeek(delta) {
+  const [year, month, day] = selectedDateStr.value.split('-').map(Number)
+  const next = new Date(year, month - 1, day + delta * 7)
+  selectedDateStr.value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
+  currentYear.value = next.getFullYear()
+  currentMonth.value = next.getMonth()
 }
 
 function goToToday() {

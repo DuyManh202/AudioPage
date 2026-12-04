@@ -89,7 +89,7 @@
           @click="mobileNavOpen = false"
         >
           <AdminIcon name="globe" :size="18" />
-          <span class="nav-text">Lịch Công Tác &amp; Đặt Lịch</span>
+          <span class="nav-text">Lịch Hỗ Trợ Tại Nhà</span>
         </router-link>
 
         <router-link

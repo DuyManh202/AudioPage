@@ -1,11 +1,12 @@
 <template>
   <div class="adm-page">
-    <!-- Đầu trang Quản Lý Lịch Công Tác (Trong Admin) -->
+    <!-- Đầu trang quản lý lịch hỗ trợ tại nhà -->
     <div class="adm-page-head">
       <div>
-        <h1 class="adm-page-title">Quản Lý Lịch Công Tác &amp; Duyệt Lịch Khách</h1>
+        <span class="sched-eyebrow">ĐIỀU HÀNH · HỖ TRỢ TẠI NHÀ</span>
+        <h1 class="adm-page-title">Lịch Hỗ Trợ Tại Nhà &amp; Lịch Hẹn Khách</h1>
         <p class="adm-page-sub">
-          Anh Tú lên lịch các chuyến công tác nhiều ngày, duyệt xác nhận lịch khách đặt (đổi màu Cam Vàng → Xanh Dương) và cấu hình đồng bộ Google Calendar.
+          Quản lý khu vực và thời gian nhận hỗ trợ, xác nhận lịch khách đặt (đổi màu Cam Vàng → Xanh Dương) và cấu hình đồng bộ Google Calendar.
         </p>
       </div>
       <div class="adm-head-actions">
@@ -28,7 +29,7 @@
         <div class="kpi-icon-wrap bg-blue">📍</div>
         <div class="kpi-info">
           <span class="kpi-val-text">{{ todayLocationSummary }}</span>
-          <span class="kpi-lbl">Vị trí hôm nay ({{ formatDateVN(todayDate) }})</span>
+          <span class="kpi-lbl">Khu vực hỗ trợ hôm nay ({{ formatDateVN(todayDate) }})</span>
         </div>
       </div>
 
@@ -36,7 +37,7 @@
         <div class="kpi-icon-wrap bg-indigo">🚗</div>
         <div class="kpi-info">
           <span class="kpi-num">{{ upcomingTrips.length }}</span>
-          <span class="kpi-lbl">Lịch trình sắp tới (đã xác nhận)</span>
+          <span class="kpi-lbl">Lịch hỗ trợ sắp tới (đã xác nhận)</span>
         </div>
       </div>
 
@@ -91,7 +92,7 @@
         <div class="color-legend-bar">
           <div class="legend-item">
             <span class="legend-swatch swatch-owner"></span>
-            <span><strong>Màu Xanh Dương:</strong> Lịch anh Tú tự lên &amp; Lịch khách <u>đã xác nhận OK</u></span>
+            <span><strong>Màu Xanh Dương:</strong> Lịch hỗ trợ anh Tú đăng &amp; Lịch khách <u>đã xác nhận OK</u></span>
           </div>
           <div class="legend-item">
             <span class="legend-swatch swatch-pending"></span>
@@ -102,12 +103,12 @@
         <!-- TAB 1: LỊCH THÁNG -->
         <div v-if="calendarTab === 'visual'">
           <div class="cal-month-nav">
-            <button type="button" class="cal-nav-btn" @click="changeMonth(-1)">‹</button>
+            <button type="button" class="cal-nav-btn" @click="changeWeek(-1)" aria-label="Tuần trước">‹</button>
             <div class="cal-month-title">
-              <strong>Tháng {{ currentMonth + 1 }} / {{ currentYear }}</strong>
+              <strong>{{ weekTitle }}</strong>
               <button type="button" class="btn-today-pill" @click="goToToday">Hôm nay</button>
             </div>
-            <button type="button" class="cal-nav-btn" @click="changeMonth(1)">›</button>
+            <button type="button" class="cal-nav-btn" @click="changeWeek(1)" aria-label="Tuần sau">›</button>
           </div>
 
           <div class="cal-weekdays-row">
@@ -156,11 +157,11 @@
               <div>
                 <h3>Chi tiết ngày {{ formatDateVN(selectedDateStr) }}</h3>
                 <span class="day-detail-sub">
-                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch trình trong ngày này` : 'Trống lịch trong ngày này' }}
+                  {{ selectedDayEvents.length > 0 ? `Có ${selectedDayEvents.length} lịch trong ngày này` : 'Chưa có lịch trong ngày này' }}
                 </span>
               </div>
               <button type="button" class="btn-quick-add" @click="prefillOwnerDate(selectedDateStr)">
-                + Lên lịch ngày này
+                + Mở lịch hỗ trợ ngày này
               </button>
             </div>
 
@@ -250,7 +251,7 @@
               class="gcal-iframe"
               frameborder="0"
               scrolling="no"
-              title="Google Calendar Lịch Công Tác Tú Audio"
+              title="Google Calendar Lịch Hỗ Trợ Tại Nhà Tú Audio"
             ></iframe>
           </div>
           <div v-else class="gcal-setup-empty">
@@ -279,7 +280,7 @@
             :class="['sub-tab-btn', { active: adminTab === 'create' }]"
             @click="adminTab = 'create'"
           >
-            ➕ Lên Lịch Đi Làm
+            ➕ Lịch Nhận Hỗ Trợ
           </button>
           <button
             type="button"
@@ -298,15 +299,15 @@
           </button>
         </div>
 
-        <!-- TAB 1: ANH TÚ LÊN LỊCH CÔNG TÁC (HỖ TRỢ NHIỀU NGÀY) -->
+        <!-- TAB 1: ANH TÚ ĐĂNG THỜI GIAN NHẬN HỖ TRỢ -->
         <form v-if="adminTab === 'create'" @submit.prevent="submitOwnerTrip" class="ios-form">
           <div class="form-intro">
-            <h3>🚗 Đăng Chuyến Công Tác Mới</h3>
-            <p>Lịch anh lên sẽ hiển thị công khai trên <code>/lich-trinh</code> với <strong>màu Xanh Dương</strong> và tự động đẩy lên Google Calendar.</p>
+            <h3>🏠 Đăng Lịch Nhận Hỗ Trợ</h3>
+            <p>Khu vực và thời gian anh đăng sẽ hiển thị trên trang đặt lịch với <strong>màu Xanh Dương</strong> và tự động đồng bộ Google Calendar.</p>
           </div>
 
           <div class="form-group">
-            <label>Tỉnh / Thành phố công tác <span class="req">*</span></label>
+            <label>Tỉnh / Thành phố nhận hỗ trợ <span class="req">*</span></label>
             <input
               v-model="ownerForm.province"
               list="admin-vietnam-provinces"
@@ -362,12 +363,12 @@
           </div>
 
           <div class="form-group">
-            <label>Ghi chú hành trình (hiển thị công khai)</label>
+            <label>Ghi chú dịch vụ / khu vực (hiển thị công khai)</label>
             <textarea
               v-model="ownerForm.note"
               rows="2"
               class="ios-input ios-textarea"
-              placeholder="VD: Đợt công tác lắp dàn & căn chỉnh vang số tuyến QL1A..."
+              placeholder="VD: Nhận lắp đặt và căn chỉnh dàn karaoke tại khu vực..."
             ></textarea>
           </div>
 
@@ -376,7 +377,7 @@
           </div>
 
           <button type="submit" class="btn-submit-owner" :disabled="submittingOwner">
-            {{ submittingOwner ? 'Đang lưu...' : '🚗 Đăng Lịch Công Tác (Màu Xanh Anh Tú)' }}
+            {{ submittingOwner ? 'Đang lưu...' : '🏠 Đăng Lịch Nhận Hỗ Trợ' }}
           </button>
         </form>
 
@@ -568,7 +569,7 @@ const todayLocationSummary = computed(() => {
   if (todayLocations.value.length > 0) {
     return todayLocations.value.map(l => l.province).join(', ')
   }
-  return 'Showroom Vĩnh Phúc'
+  return 'Chưa đăng lịch hỗ trợ'
 })
 
 function formatDateVN(dateStr) {
@@ -586,15 +587,13 @@ function formatDateRangeShort(startStr, endStr) {
 }
 
 const calendarCells = computed(() => {
-  const year = currentYear.value
-  const month = currentMonth.value
-  const firstDay = new Date(year, month, 1)
-  const startOffset = (firstDay.getDay() + 6) % 7
-  const gridStart = new Date(year, month, 1 - startOffset)
-
+  const [year, month, day] = selectedDateStr.value.split('-').map(Number)
+  const selected = new Date(year, month - 1, day)
+  const mondayOffset = (selected.getDay() + 6) % 7
+  const weekStart = new Date(year, month - 1, day - mondayOffset)
   const cells = []
-  for (let i = 0; i < 42; i++) {
-    const dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i)
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i)
     const y = dt.getFullYear()
     const m = String(dt.getMonth() + 1).padStart(2, '0')
     const d = String(dt.getDate()).padStart(2, '0')
@@ -604,29 +603,28 @@ const calendarCells = computed(() => {
     cells.push({
       dateStr,
       day: dt.getDate(),
-      inMonth: dt.getMonth() === month,
+      inMonth: dt.getMonth() === month - 1,
       events: dayEvents
     })
   }
   return cells
 })
 
+const weekTitle = computed(() => {
+  if (!calendarCells.value.length) return ''
+  return `Tuần ${formatDateVN(calendarCells.value[0].dateStr)} – ${formatDateVN(calendarCells.value[6].dateStr)}`
+})
+
 const selectedDayEvents = computed(() => {
   return allItems.value.filter(ev => ev.startDate <= selectedDateStr.value && ev.endDate >= selectedDateStr.value)
 })
 
-function changeMonth(delta) {
-  let m = currentMonth.value + delta
-  let y = currentYear.value
-  if (m < 0) {
-    m = 11
-    y -= 1
-  } else if (m > 11) {
-    m = 0
-    y += 1
-  }
-  currentMonth.value = m
-  currentYear.value = y
+function changeWeek(delta) {
+  const [year, month, day] = selectedDateStr.value.split('-').map(Number)
+  const next = new Date(year, month - 1, day + delta * 7)
+  selectedDateStr.value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
+  currentYear.value = next.getFullYear()
+  currentMonth.value = next.getMonth()
 }
 
 function goToToday() {
@@ -665,7 +663,7 @@ async function fetchSchedule(silent = true) {
       settingsForm.webhookUrl = googleCalendar.value.webhookUrl || ''
     }
   } catch (err) {
-    adminStore.showNotice(err.message || 'Lỗi tải dữ liệu lịch công tác.', 'error')
+    adminStore.showNotice(err.message || 'Lỗi tải dữ liệu lịch hỗ trợ.', 'error')
   } finally {
     isLoading.value = false
   }
@@ -690,8 +688,8 @@ async function submitOwnerTrip() {
     if (res?.success) {
       ownerFeedback.type = 'success'
       ownerFeedback.message = res.googleCalendarSynced
-        ? 'Đã đăng lịch công tác & tự động đồng bộ lên Google Calendar!'
-        : 'Đã đăng lịch công tác công khai lên website!'
+        ? 'Đã đăng lịch hỗ trợ và đồng bộ lên Google Calendar!'
+        : 'Đã đăng lịch hỗ trợ công khai lên website!'
       const tripDate = ownerForm.startDate
       ownerForm.district = ''
       ownerForm.note = ''
@@ -702,11 +700,11 @@ async function submitOwnerTrip() {
         currentYear.value = y
         currentMonth.value = m - 1
       }
-      adminStore.showNotice('Đã đăng lịch công tác thành công!', 'success')
+      adminStore.showNotice('Đã đăng lịch hỗ trợ thành công!', 'success')
     }
   } catch (err) {
     ownerFeedback.type = 'error'
-    ownerFeedback.message = err.message || 'Lỗi khi lưu lịch công tác.'
+    ownerFeedback.message = err.message || 'Lỗi khi lưu lịch hỗ trợ.'
   } finally {
     submittingOwner.value = false
   }
@@ -812,7 +810,7 @@ async function saveScheduleSettings() {
       settingsFeedback.type = 'success'
       settingsFeedback.message = 'Đã lưu cài đặt Google Calendar thành công!'
       await fetchSchedule(true)
-      adminStore.showNotice('Đã lưu cài đặt Lịch Công Tác thành công!', 'success')
+      adminStore.showNotice('Đã lưu cài đặt lịch hỗ trợ thành công!', 'success')
     }
   } catch (err) {
     settingsFeedback.type = 'error'
@@ -1528,6 +1526,127 @@ onMounted(() => {
 .pb-contact { display: flex; gap: 8px; flex-wrap: wrap; }
 .pb-note { margin: 0; font-size: 0.78rem; color: #475569; }
 .pb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+/* Work schedule dashboard refresh */
+.adm-page {
+  --sched-ink: #18243a;
+  --sched-muted: #71809a;
+  --sched-line: #e4eaf2;
+  --sched-blue: #1769e0;
+  color: var(--sched-ink);
+  background: #f5f7fb;
+  min-height: 100%;
+}
+
+.sched-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 7px;
+  color: #55729e;
+  font-size: .68rem;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+
+.adm-page-head { align-items: center; gap: 24px; margin-bottom: 22px; }
+.adm-page-title { color: var(--sched-ink); letter-spacing: -.035em; }
+.adm-page-sub { max-width: 690px; line-height: 1.55; }
+.adm-head-actions { gap: 9px; }
+.adm-head-actions .adm-btn { min-height: 40px; border-radius: 11px; }
+
+.sched-kpi-grid { gap: 12px; margin-bottom: 20px; }
+.kpi-card {
+  position: relative;
+  min-height: 88px;
+  padding: 16px 17px;
+  border: 1px solid var(--sched-line);
+  border-radius: 15px;
+  box-shadow: 0 3px 12px rgba(26, 45, 78, .035);
+  background: #fff;
+}
+.kpi-card::before {
+  position: absolute;
+  inset: 15px auto 15px 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: #8dbbff;
+  content: '';
+}
+.kpi-card:nth-child(3)::before { background: #f4b642; }
+.kpi-card:nth-child(4)::before { background: #56c99a; }
+.kpi-icon-wrap { width: 42px; height: 42px; border-radius: 12px; }
+.kpi-num { font-size: 1.55rem; letter-spacing: -.04em; }
+.kpi-val-text { font-size: .9rem; }
+.kpi-lbl { color: var(--sched-muted); font-size: .72rem; }
+
+.admin-sched-grid { grid-template-columns: minmax(0, 1.42fr) minmax(370px, .92fr); gap: 16px; }
+.calendar-card, .control-card {
+  padding: 17px;
+  border: 1px solid var(--sched-line);
+  border-radius: 17px;
+  box-shadow: 0 5px 22px rgba(26, 45, 78, .045);
+  background: #fff;
+}
+.control-card { position: sticky; top: 16px; }
+.panel-top-bar { margin-bottom: 14px; }
+.ios-segmented-control { padding: 4px; border: 1px solid #edf1f6; background: #f6f8fb; }
+.seg-btn { padding: 8px 14px; border-radius: 9px; }
+.seg-btn.active { color: var(--sched-blue); box-shadow: 0 2px 7px rgba(23, 53, 94, .1); }
+.color-legend-bar { padding: 10px 12px; border-color: #e8edf5; background: #f9fbfd; }
+.cal-month-nav { margin: 3px 0 13px; }
+.cal-month-title { font-size: 1.08rem; letter-spacing: -.02em; }
+.cal-nav-btn { width: 36px; height: 36px; color: #31435f; transition: .16s ease; }
+.cal-nav-btn:hover { border-color: #9cc2ff; background: #f2f7ff; color: var(--sched-blue); }
+.cal-weekdays-row { margin-bottom: 7px; }
+.cal-wd { color: #8592a7; font-size: .68rem; letter-spacing: .06em; }
+.cal-days-grid { gap: 6px; }
+.cal-day-cell {
+  min-height: 82px;
+  padding: 6px;
+  border-color: #e9edf3;
+  border-radius: 11px;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.cal-day-cell:hover { border-color: #aacaff; background: #f8fbff; }
+.cal-day-cell.is-other-month { opacity: .42; }
+.cal-day-cell.is-today { border-color: #76adff; background: #f0f6ff; }
+.cal-day-cell.is-selected { box-shadow: 0 0 0 2px #438cff; }
+.cal-day-num { font-size: .76rem; }
+.cal-day-count { background: #edf1f7; }
+.cal-event-pill { min-width: 0; padding: 3px 5px; border-radius: 5px; font-size: .61rem; }
+.cal-event-pill.pill-owner-confirmed { background: #2876e5; }
+.cal-event-pill.pill-customer-pending { background: #fff7e5; color: #9a5a00; border-color: #e8ad42; }
+.selected-day-detail { margin-top: 18px; padding-top: 16px; }
+.day-detail-head h3 { letter-spacing: -.02em; }
+.event-detail-card { padding: 13px; border-radius: 12px; }
+
+.owner-sub-tabs { gap: 7px; margin-bottom: 18px; }
+.sub-tab-btn {
+  min-height: 40px;
+  padding: 8px 6px;
+  border-color: #e5eaf1;
+  border-radius: 10px;
+  background: #f8fafc;
+  transition: .16s ease;
+}
+.sub-tab-btn:hover { border-color: #b8cef0; background: #f2f7ff; }
+.sub-tab-btn.active { background: #1769e0; border-color: #1769e0; box-shadow: 0 4px 10px rgba(23, 105, 224, .17); }
+.form-intro { margin-bottom: 9px; }
+.form-intro h3 { font-size: 1.08rem; letter-spacing: -.025em; }
+.form-intro p { line-height: 1.55; }
+.ios-form { gap: 13px; }
+.form-group { gap: 6px; }
+.form-group label { color: #35435b; font-size: .76rem; }
+.ios-input { min-height: 41px; border-color: #dbe3ee; border-radius: 10px; background: #fbfcfe; }
+.ios-textarea { min-height: 70px; }
+.ios-input:focus { border-color: #5b9afa; box-shadow: 0 0 0 3px rgba(23, 105, 224, .11); }
+.btn-submit-owner { min-height: 44px; border-radius: 11px; background: linear-gradient(110deg, #1875ed, #075cc8); box-shadow: 0 5px 12px rgba(23, 105, 224, .17); transition: transform .15s ease, box-shadow .15s ease; }
+.btn-submit-owner:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 7px 16px rgba(23, 105, 224, .23); }
+.pending-booking-card { border-radius: 13px; padding: 14px; background: #fffbf1; }
+
+@media (max-width: 1180px) {
+  .control-card { position: static; }
+}
 
 @media (max-width: 1180px) {
   .sched-kpi-grid { grid-template-columns: repeat(2, 1fr); }
