@@ -155,31 +155,44 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
 
 CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
-        const aiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: aiPrompt }] }],
-            generationConfig: {
-              temperature: 0.25,
-              maxOutputTokens: 2048,
-              thinkingConfig: { thinkingBudget: 0 }
-            }
-          }),
-          signal: AbortSignal.timeout(10000)
-        })
+        const candidateModels = [...new Set([model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+        for (const activeModel of candidateModels) {
+          try {
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${apiKey}`
+            const aiRes = await fetch(geminiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: aiPrompt }] }],
+                generationConfig: {
+                  temperature: 0.25,
+                  maxOutputTokens: 2048,
+                  thinkingConfig: { thinkingBudget: 0 }
+                }
+              }),
+              signal: AbortSignal.timeout(12000)
+            })
 
-        const aiData = await aiRes.json().catch(() => ({}))
-        const cand = aiData.candidates?.[0]
-        const rawAiText = cand?.content?.parts?.[0]?.text?.trim()
-        const cleanReply = (txt) => (txt || '').replace(/^\[(PUBLIC|PRIVATE)_REPLY\]\s*:?\s*/gi, '').replace(/^[:\-\s]+/, '').trim()
-        const cleaned = cleanReply(rawAiText)
-        const verified = verifyAndCleanOutput({ rawReply: cleaned, finishReason: cand?.finishReason, isComment: true })
-        if (verified.ok) {
-          publicReplyText = verified.cleanedReply
-        } else if (verified.fallback) {
-          publicReplyText = verified.fallback
+            const aiData = await aiRes.json().catch(() => ({}))
+            if (!aiRes.ok) {
+              console.warn(`[AI Comment Gen Warning] Model ${activeModel} HTTP ${aiRes.status}:`, aiData?.error?.message || 'Unknown')
+              continue
+            }
+            const cand = aiData.candidates?.[0]
+            const rawAiText = cand?.content?.parts?.[0]?.text?.trim()
+            const cleanReply = (txt) => (txt || '').replace(/^\[(PUBLIC|PRIVATE)_REPLY\]\s*:?\s*/gi, '').replace(/^[:\-\s]+/, '').trim()
+            const cleaned = cleanReply(rawAiText)
+            const verified = verifyAndCleanOutput({ rawReply: cleaned, finishReason: cand?.finishReason, isComment: true })
+            if (verified.ok) {
+              publicReplyText = verified.cleanedReply
+              break
+            } else if (verified.fallback) {
+              publicReplyText = verified.fallback
+              break
+            }
+          } catch (modelErr) {
+            console.warn(`[AI Comment Gen Warning] Model ${activeModel}:`, modelErr.message)
+          }
         }
       } catch (aiErr) {
         console.warn('[AI Comment Gen Warning]:', aiErr.message)

@@ -495,6 +495,8 @@ let fbSyncStartedAt = 0
 let fbLastSyncMs = 0
 let fbLastSyncedAt = null
 let fbLastSyncError = ''
+let fbLastLeadsSyncMs = 0
+const FB_LEADS_SYNC_INTERVAL_MS = 5 * 60 * 1000
 
 const syncFacebookConversations = async ({ force = false } = {}) => {
   if (!canReadFacebookPageInbox()) return { synced: false, configured: false }
@@ -553,6 +555,7 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
 
       let syncedCustomers = 0
       let syncedMessages = 0
+      let hasAnyPhoneUpdate = false
       for (const conv of resp.body?.data || []) {
         const participants = Array.isArray(conv.participants?.data) ? conv.participants.data : []
         const rawMessages = Array.isArray(conv.messages?.data) ? conv.messages.data : []
@@ -669,21 +672,37 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
         if (inferredPhone || inferredProvince || inferredAddress) {
           await syncOpenOrdersForCustomer({ customerName: syncedCustomer.customer_name, phone: syncedCustomer.phone, address: syncedCustomer.address })
           if (syncedCustomer.phone) {
-            await syncFbCustomersToLeads().catch(() => {})
+            hasAnyPhoneUpdate = true
           }
         }
         syncedCustomers += 1
 
+        // Chỉ xử lý các tin nhắn chưa có trong CSDL để rút gọn từ ~2500 query xuống ~50 query/chu kỳ
+        const msgIds = normalizedMessages.map(m => m.platformMessageId).filter(Boolean)
+        let existingMsgIdSet = new Set()
+        if (msgIds.length > 0) {
+          const existingRes = await query(
+            'SELECT platform_message_id FROM facebook_care_messages WHERE customer_id = $1 AND platform_message_id = ANY($2::text[])',
+            [customerId, msgIds]
+          ).catch(() => ({ rows: [] }))
+          existingMsgIdSet = new Set(existingRes.rows.map(r => r.platform_message_id))
+        }
+
         for (const msg of normalizedMessages) {
-          await query(`UPDATE facebook_care_messages
-            SET platform_message_id = $1,
-                attachments = CASE WHEN $6::jsonb IS NOT NULL AND jsonb_array_length($6::jsonb) > 0 THEN $6::jsonb ELSE facebook_care_messages.attachments END
-            WHERE id = (
-              SELECT id FROM facebook_care_messages
-              WHERE customer_id = $2 AND platform_message_id IS NULL AND direction = $3 AND body = $4
-                AND ABS(EXTRACT(EPOCH FROM (created_at - $5::timestamptz))) <= 180
-              LIMIT 1
-            )`, [msg.platformMessageId, customerId, msg.direction, msg.body, msg.createdAt, JSON.stringify(msg.attachments || [])])
+          if (existingMsgIdSet.has(msg.platformMessageId) && (!msg.attachments || msg.attachments.length === 0)) {
+            continue
+          }
+          if (!existingMsgIdSet.has(msg.platformMessageId)) {
+            await query(`UPDATE facebook_care_messages
+              SET platform_message_id = $1,
+                  attachments = CASE WHEN $6::jsonb IS NOT NULL AND jsonb_array_length($6::jsonb) > 0 THEN $6::jsonb ELSE facebook_care_messages.attachments END
+              WHERE id = (
+                SELECT id FROM facebook_care_messages
+                WHERE customer_id = $2 AND platform_message_id IS NULL AND direction = $3 AND body = $4
+                  AND ABS(EXTRACT(EPOCH FROM (created_at - $5::timestamptz))) <= 180
+                LIMIT 1
+              )`, [msg.platformMessageId, customerId, msg.direction, msg.body, msg.createdAt, JSON.stringify(msg.attachments || [])])
+          }
           const inserted = await query(`INSERT INTO facebook_care_messages
             (id, customer_id, body, direction, created_by, platform_message_id, created_at, attachments)
             VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::jsonb)
@@ -782,6 +801,12 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
       fbLastSyncMs = Date.now()
       fbLastSyncedAt = new Date(fbLastSyncMs).toISOString()
       fbLastSyncError = ''
+
+      // Đồng bộ Leads tối đa 1 lần mỗi 5 phút (chạy nền sau khi xong vòng lặp, không chặn Messenger/Comment Sync)
+      if (hasAnyPhoneUpdate && Date.now() - fbLastLeadsSyncMs >= FB_LEADS_SYNC_INTERVAL_MS) {
+        fbLastLeadsSyncMs = Date.now()
+        syncFbCustomersToLeads().catch(err => console.warn('[Background Leads Sync Error]:', err.message))
+      }
 
       // Kích hoạt quét bình luận độc lập (không chặn kết quả đồng bộ Messenger)
       syncFacebookPageComments().catch(err => console.warn('[syncFacebookPageComments Trigger Error]:', err.message))
@@ -1073,19 +1098,27 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
   if (fbAutoReplyInFlight.has(customerId)) return
   if (!isFacebookMessengerConfigured()) return
 
-  // Khóa Advisory Lock ở mức CSDL theo customerId để ngăn ngừa 2 tiến trình Node hoặc đồng bộ chạy song song
+  // Khóa Advisory Lock ở mức CSDL trên 1 kết nối riêng theo customerId để ngăn ngừa 2 tiến trình Node chạy song song
+  let lockClient = null
   let hasDbLock = false
   try {
-    const lockCheck = await query('SELECT pg_try_advisory_lock(hashtext($1)) as locked', [customerId])
+    lockClient = await pool.connect()
+    const lockCheck = await lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) as locked', [customerId])
     hasDbLock = Boolean(lockCheck?.rows?.[0]?.locked)
     if (!hasDbLock) {
       console.log(`[Facebook AI] Khách ${customerId} đang được tiến trình khác xử lý (advisory lock) -> Bỏ qua.`)
+      try { lockClient.release() } catch {}
       return
     }
   } catch (lockErr) {
     console.warn('[Facebook AI] Lỗi kiểm tra advisory lock:', lockErr.message)
+    if (lockClient) {
+      try { lockClient.release() } catch {}
+      lockClient = null
+    }
   }
 
+  let latestText = ''
   fbAutoReplyInFlight.add(customerId)
   try {
     const [customerResult, humanCheckResult, historyResult, productsResult, combosResult] = await Promise.all([
@@ -1180,7 +1213,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     if (!pendingInboundMsgs.length) return
 
     // Gộp tất cả các tin nhắn mới của khách thành 1 văn bản đầy đủ, ngăn cách bằng xuống dòng
-    const latestText = pendingInboundMsgs
+    latestText = pendingInboundMsgs
       .map(m => (m.body || '').trim())
       .filter(b => b && !isSystemFacebookNotice(b))
       .join('\n')
@@ -1451,8 +1484,11 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       WHERE id=$1
     `, [customerId]).catch(() => {})
   } finally {
-    if (hasDbLock) {
-      await query('SELECT pg_advisory_unlock(hashtext($1))', [customerId]).catch(() => {})
+    if (lockClient) {
+      if (hasDbLock) {
+        await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))', [customerId]).catch(() => {})
+      }
+      try { lockClient.release() } catch {}
     }
     fbAutoReplyInFlight.delete(customerId)
   }
