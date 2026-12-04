@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { randomUUID } from 'crypto'
 import { createHmac, timingSafeEqual } from 'crypto'
-import { query, withTransaction, pool } from './db.js'
+import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
 import { handleFacebookComment } from './facebookCommentHandler.js'
@@ -488,6 +488,35 @@ const isSystemFacebookNotice = (body) => {
   )
 }
 
+const acquireDbLease = async (leaseKey, ttlMs = 90000) => {
+  const ownerId = `${process.pid}-${randomUUID().slice(0, 8)}`
+  const nowMs = Date.now()
+  const expiresAt = nowMs + ttlMs
+  try {
+    const res = await query(`
+      INSERT INTO system_settings (key, value, updated_at)
+      VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
+      ON CONFLICT (key) DO UPDATE SET
+        value = EXCLUDED.value,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE COALESCE((system_settings.value->>'expiresAt')::bigint, 0) < $3
+      RETURNING key
+    `, [leaseKey, JSON.stringify({ ownerId, expiresAt }), nowMs])
+    return res.rows.length > 0 ? ownerId : null
+  } catch (err) {
+    console.warn(`[DB Lease ${leaseKey}] Warning:`, err.message)
+    return ownerId
+  }
+}
+
+const releaseDbLease = async (leaseKey, ownerId) => {
+  if (!ownerId) return
+  await query(`
+    DELETE FROM system_settings
+    WHERE key = $1 AND value->>'ownerId' = $2
+  `, [leaseKey, ownerId]).catch(() => {})
+}
+
 const FB_SYNC_INTERVAL_MS = 25000
 const FB_SYNC_STALE_LOCK_MS = 90000
 let fbSyncInFlight = null
@@ -512,26 +541,16 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
 
   fbSyncStartedAt = Date.now()
   fbSyncInFlight = (async () => {
-    let lockClient = null
-    let hasClusterSyncLock = false
+    const syncLeaseKey = '__lease_meta_fb_sync'
+    let syncLeaseOwner = null
     try {
-      lockClient = await pool.connect()
-      const lockRes = await lockClient.query("SELECT pg_try_advisory_lock(hashtext('meta_fb_sync_cluster_lock')) as locked")
-      hasClusterSyncLock = Boolean(lockRes?.rows?.[0]?.locked)
-      if (!hasClusterSyncLock) {
+      syncLeaseOwner = await acquireDbLease(syncLeaseKey, FB_SYNC_STALE_LOCK_MS)
+      if (!syncLeaseOwner) {
         return { synced: false, cached: true, reason: 'another_node_process_syncing' }
       }
-    } catch (e) {
-      console.warn('[Facebook Sync] Lock error:', e.message)
-      if (lockClient) {
-        try { lockClient.release() } catch {}
-        lockClient = null
-      }
-    }
 
-    const pageToken = await getMetaPageAccessToken()
-    const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
-    try {
+      const pageToken = await getMetaPageAccessToken()
+      const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
       const fetchConversations = async (fields) => {
         const url = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(pageId)}/conversations`)
         url.searchParams.set('platform', 'messenger')
@@ -818,12 +837,7 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
       console.warn('[Facebook Sync] Failed:', fbLastSyncError)
       return { synced: false, lastSyncedAt: fbLastSyncedAt, error: fbLastSyncError }
     } finally {
-      if (lockClient) {
-        if (hasClusterSyncLock) {
-          await lockClient.query("SELECT pg_advisory_unlock(hashtext('meta_fb_sync_cluster_lock'))").catch(() => {})
-        }
-        try { lockClient.release() } catch {}
-      }
+      await releaseDbLease(syncLeaseKey, syncLeaseOwner)
       fbSyncInFlight = null
       fbSyncStartedAt = 0
     }
@@ -860,8 +874,8 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
 
   fbCommentSyncStartedAt = Date.now()
   fbCommentSyncInFlight = (async () => {
-    let lockClient = null
-    let hasCommentLock = false
+    const commentLeaseKey = '__lease_meta_fb_comment_sync'
+    let commentLeaseOwner = null
     try {
       if (!(await isFacebookCommentAiEnabled())) {
         return { synced: false, disabled: true }
@@ -873,19 +887,9 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
         return { synced: false, error: fbLastCommentSyncError }
       }
 
-      try {
-        lockClient = await pool.connect()
-        const lockRes = await lockClient.query("SELECT pg_try_advisory_lock(hashtext('meta_fb_comment_sync_lock')) as locked")
-        hasCommentLock = Boolean(lockRes?.rows?.[0]?.locked)
-        if (!hasCommentLock) {
-          return { synced: false, cached: true, reason: 'another_process_syncing_comments' }
-        }
-      } catch (lockErr) {
-        console.warn('[Page Comment Sync] Lock error:', lockErr.message)
-        if (lockClient) {
-          try { lockClient.release() } catch {}
-          lockClient = null
-        }
+      commentLeaseOwner = await acquireDbLease(commentLeaseKey, FB_COMMENT_SYNC_STALE_LOCK_MS)
+      if (!commentLeaseOwner) {
+        return { synced: false, cached: true, reason: 'another_process_syncing_comments' }
       }
 
       const apiKey = await getGeminiApiKey()
@@ -1028,12 +1032,7 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
       console.warn('[syncFacebookPageComments Error]:', fbLastCommentSyncError)
       return { synced: false, error: fbLastCommentSyncError, lastSyncedAt: fbLastCommentSyncedAt }
     } finally {
-      if (lockClient) {
-        if (hasCommentLock) {
-          await lockClient.query("SELECT pg_advisory_unlock(hashtext('meta_fb_comment_sync_lock'))").catch(() => {})
-        }
-        try { lockClient.release() } catch {}
-      }
+      await releaseDbLease(commentLeaseKey, commentLeaseOwner)
       fbCommentSyncInFlight = null
       fbCommentSyncStartedAt = 0
     }
@@ -1095,32 +1094,19 @@ export const isWhitelistedTestCustomer = (customer, customerId, psid) => {
 const fbAutoReplyInFlight = new Set()
 
 const autoReplyToFacebookCustomer = async (customerId, psid) => {
-  if (fbAutoReplyInFlight.has(customerId)) return
+  if (fbAutoReplyInFlight.has(customerId) || fbAutoReplyInFlight.size >= 3) return
   if (!isFacebookMessengerConfigured()) return
 
-  // Khóa Advisory Lock ở mức CSDL trên 1 kết nối riêng theo customerId để ngăn ngừa 2 tiến trình Node chạy song song
-  let lockClient = null
-  let hasDbLock = false
-  try {
-    lockClient = await pool.connect()
-    const lockCheck = await lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) as locked', [customerId])
-    hasDbLock = Boolean(lockCheck?.rows?.[0]?.locked)
-    if (!hasDbLock) {
-      console.log(`[Facebook AI] Khách ${customerId} đang được tiến trình khác xử lý (advisory lock) -> Bỏ qua.`)
-      try { lockClient.release() } catch {}
-      return
-    }
-  } catch (lockErr) {
-    console.warn('[Facebook AI] Lỗi kiểm tra advisory lock:', lockErr.message)
-    if (lockClient) {
-      try { lockClient.release() } catch {}
-      lockClient = null
-    }
-  }
-
+  const replyLeaseKey = `__lease_fb_reply_${customerId}`
+  let replyLeaseOwner = null
   let latestText = ''
   fbAutoReplyInFlight.add(customerId)
   try {
+    replyLeaseOwner = await acquireDbLease(replyLeaseKey, 60000)
+    if (!replyLeaseOwner) {
+      console.log(`[Facebook AI] Khách ${customerId} đang được tiến trình khác xử lý -> Bỏ qua.`)
+      return
+    }
     const [customerResult, humanCheckResult, historyResult, productsResult, combosResult] = await Promise.all([
       query('SELECT customer_name, facebook_id, phone, interest, notes, status, assigned_to, ai_enabled FROM facebook_care_customers WHERE id=$1', [customerId]),
       query(`
@@ -1484,12 +1470,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       WHERE id=$1
     `, [customerId]).catch(() => {})
   } finally {
-    if (lockClient) {
-      if (hasDbLock) {
-        await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))', [customerId]).catch(() => {})
-      }
-      try { lockClient.release() } catch {}
-    }
+    await releaseDbLease(replyLeaseKey, replyLeaseOwner)
     fbAutoReplyInFlight.delete(customerId)
   }
 }
