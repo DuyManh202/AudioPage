@@ -472,16 +472,21 @@ const fetchFacebookProfileName = async (psid) => {
 const isSystemFacebookNotice = (body) => {
   if (!body) return false
   const str = String(body).trim()
+  const lower = str.toLowerCase()
   return (
     str.startsWith('Facebook tạo đoạn chat') ||
     str.includes('Facebook tạo đoạn chat này vì') ||
-    str.includes('đã trả lời tin nhắn chào mừng tự động') ||
+    lower.includes('đã trả lời một quảng cáo') ||
+    lower.includes('đã trả lời một bài viết') ||
+    lower.includes('replied to an ad') ||
+    lower.includes('đã trả lời tin nhắn chào mừng tự động') ||
     str.includes('Để thay đổi hoặc gỡ lời chào này') ||
     str.startsWith('Đã thêm nhãn tự động:') ||
     str.includes('Đã đặt giai đoạn của khách hàng tiềm năng') ||
     str.includes('Đoạn chat này chưa dùng được tính năng phản hồi bằng AI') ||
     str.includes('Bạn có muốn được chỉ định cho cuộc trò chuyện này') ||
     str.includes('Bạn đã được chỉ định cho cuộc trò chuyện này') ||
+    lower.includes('đã chỉ định cuộc trò chuyện này cho') ||
     (str.includes('Dạ em chào bác') && str.includes('Em là trợ lý âm thanh của Tú Audio')) ||
     str.includes('phường Vĩnh Yên, tỉnh Phú thọ ạ') ||
     str.includes('Có chỗ đỗ xe ô tô ạ')
@@ -1117,6 +1122,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           AND (created_by IS NULL OR (created_by NOT LIKE '%AI%' AND created_by NOT LIKE '%Tú Audio Page%'))
           AND body NOT ILIKE '%trợ lý âm thanh%'
           AND body NOT ILIKE '%tin nhắn chào mừng%'
+          AND body NOT ILIKE '%đã trả lời một quảng cáo%'
+          AND body NOT ILIKE '%đã trả lời một bài viết%'
+          AND body NOT ILIKE '%replied to an ad%'
+          AND body NOT ILIKE '%chỉ định cuộc trò chuyện%'
           AND body NOT ILIKE '%Đã đặt giai đoạn%'
           AND body NOT ILIKE '%Đã thêm nhãn%'
           AND body NOT ILIKE '%Facebook tạo đoạn chat%'
@@ -1241,8 +1250,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
 
     // KIỂM TRA NHÂN SỰ THẬT ĐANG TRỰC TIẾP CHAT (ĐẶT TRƯỚC M-19 ĐỂ TRÁNH CHEN TIN KHI NGƯỜI THẬT ĐANG NHẮN)
     let isHumanStaffActive = false
-    if (!isCurrentInboundCommentReferral && humanCheckResult.rows.length > 0 && humanCheckResult.rows[0].created_at) {
-      const lastHumanMsg = humanCheckResult.rows[0]
+    const realHumanMsg = (humanCheckResult.rows || []).find(r => !isSystemFacebookNotice(r.body))
+    if (!isCurrentInboundCommentReferral && realHumanMsg && realHumanMsg.created_at) {
+      const lastHumanMsg = realHumanMsg
       const humanAgeMinutes = (Date.now() - new Date(lastHumanMsg.created_at).getTime()) / (1000 * 60)
       const inboundAfterHuman = latestInbound?.created_at && (
         new Date(latestInbound.created_at).getTime() > new Date(lastHumanMsg.created_at).getTime() ||
