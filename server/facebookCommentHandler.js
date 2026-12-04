@@ -116,12 +116,15 @@ export const handleFacebookComment = async ({
     // Nhận diện nhanh các ý định phổ biến trên bình luận (Địa chỉ, Giá, Tận nhà, Khen)
     // SỬ DỤNG RANH GIỚI TỪ \b ĐỂ TRÁNH BẮT NHẦM "gia đình", "tham gia", "đánh giá"...
     const lower = cleanMsg.toLowerCase()
+    const isScheduleQuery = /(lịch công tác|lịch trình|đặt lịch|bao giờ qua|khi nào qua|khi nào về|bao giờ về|có về\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|có qua\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|lịch đi tỉnh|lich cong tac|dat lich)/i.test(lower)
     const isAddressQuery = /(^|[\s,.\-?!])(ở đâu|địa chỉ|chỗ nào|o dau|dia chi)([\s,.\-?!]|$)/i.test(lower)
     const isPriceQuery = /(^|[\s,.\-?!])(giá|bao nhiêu|nhiêu tiền|báo giá|bao nhieu|nhieu tien)([\s,.\-?!]|$)/i.test(lower) && !/(gia đình|gia dinh|tham gia|đánh giá|danh gia)/i.test(lower)
     const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong)([\s,.\-?!]|$)/i.test(lower)
     const isCompliment = /^(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi)$/i.test(lower.trim())
 
-    if (isAddressQuery) {
+    if (isScheduleQuery) {
+      publicReplyText = 'Dạ anh xem ngày anh Tú về tỉnh và đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn Messenger / Zalo 0984.259.898 để em sắp xếp lịch qua nhà hỗ trợ ạ!'
+    } else if (isAddressQuery) {
       publicReplyText = TEMPLATES.C01_DIA_CHI
     } else if (isPriceQuery) {
       publicReplyText = TEMPLATES.C02_HOI_GIA
@@ -149,7 +152,7 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
    - Khách hỏi lỗi/bệnh âm thanh (hú rít, rè, mất mic): Đồng cảm, giải thích ngắn gọn nguyên nhân và xin ảnh mặt sau/cổng cắm để hướng dẫn.
    - Khách hỏi thứ tự kết nối / đấu nối bộ dàn có nâng tiếng (mic + vang + nâng tiếng + cục đẩy): BẮT BUỘC trả lời đúng kỹ thuật: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Cấm chỉ cắm vang xuống nâng tiếng).
    - Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới: Khẳng định bên em CÓ nhận thu mua dàn cũ và thu cũ đổi mới, mời khách gửi ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem định giá hỗ trợ (tuyệt đối cấm từ chối).
-   - Khách hỏi lịch công tác / khi nào qua tỉnh nào / muốn đặt lịch: Gửi link xem lịch & đặt lịch trực tiếp https://www.amek.io.vn/lich-trinh để khách kiểm tra ngày anh Tú đến tỉnh và điền lịch hẹn.
+   - Khách hỏi lịch công tác / khi nào qua tỉnh nào / có về tỉnh nào không / muốn đặt lịch: Gửi link xem lịch & đặt lịch tại https://www.amek.io.vn/lich-trinh kèm mời nhắn Messenger hoặc Zalo 0984.259.898 để em sắp xếp lịch (KHÔNG xin khách để lại SĐT công khai dưới bình luận).
 4. ĐỘ DÀI: 1 đến 2 câu ngắn gọn (dưới 40 từ), súc tích, tình cảm, kết câu lôi kéo tự nhiên (nhắn tin qua Messenger hoặc Zalo 0984.259.898).
 5. TUYỆT ĐỐI CẤM: Không bịa giá thiết bị, không tự hẹn giờ qua nhà, không hứa hẹn dứt điểm, không dùng từ "Khách Facebook".
 

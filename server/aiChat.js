@@ -123,7 +123,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'WORK_SCHEDULE_LINK',
-      reply: 'Dạ anh xem ngay lịch công tác các tỉnh anh Tú đang ở / sắp đến và điền form đặt lịch trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Gửi xong lịch tự hiện lên bảng và anh Tú sẽ liên hệ xác nhận ngay!'
+      reply: 'Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!'
     }
   }
 

@@ -286,7 +286,7 @@ export const FEW_SHOT_EXAMPLES = [
   {
     input: 'Bao giờ anh đi qua Thanh Hóa vậy, tôi muốn đặt lịch chỉnh dàn?',
     hasPhone: false,
-    reply: 'Dạ anh xem lịch công tác các tỉnh và đặt lịch trực tiếp tại https://www.amek.io.vn/lich-trinh giúp em nhé, anh Tú sẽ liên hệ xác nhận ngay ạ!'
+    reply: 'Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!'
   }
 ]
 
@@ -336,7 +336,8 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
      + Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (loa, đẩy, vang, micro, dàn karaoke cũ).
      + TUYỆT ĐỐI CẤM từ chối hay nói "không thu mua đồ cũ". Xin số Zalo để khách gửi ảnh bộ dàn cũ cho bên em định giá hỗ trợ.
    - Khách hỏi LỊCH CÔNG TÁC / KHI NÀO ĐẾN TỈNH NÀO / MUỐN ĐẶT LỊCH LÀM:
-     + Gửi đường link form lịch công tác & đặt lịch chính thức: https://www.amek.io.vn/lich-trinh để khách kiểm tra tỉnh anh Tú đang ở, ngày sắp đến và điền thông tin đặt lịch trực tiếp lên lịch của anh Tú.
+     + Khi CHƯA CÓ số Zalo (hasPhone = false): Vừa gửi link xem lịch & đặt lịch trực tiếp https://www.amek.io.vn/lich-trinh VỪA mở lối xin số Zalo và địa chỉ cho khách ngại điền web. Mẫu chuẩn: "Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!"
+     + Khi ĐÃ CÓ số Zalo (hasPhone = true): Chỉ gửi link https://www.amek.io.vn/lich-trinh để khách xem lịch và báo anh Tú sẽ liên hệ xác nhận (tuyệt đối không xin lại số).
 
 4. CHÍNH SÁCH BẢO HÀNH & KIẾN THỨC KỸ THUẬT CHUẨN TÚ AUDIO:
    - Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
