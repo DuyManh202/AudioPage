@@ -117,184 +117,100 @@ export const GEMINI_REPLY_SCHEMA = {
 }
 
 /**
- * 20 CẶP VÍ DỤ FEW-SHOT CHUẨN 3 NGUYÊN TẮC TÂM LÝ & NGHIỆP VỤ TÚ AUDIO
+ * 16 CẶP VÍ DỤ FEW-SHOT TINH GỌN CHUẨN NGHIỆP VỤ TÚ AUDIO (TỐI ƯU TỐC ĐỘ PHẢN HỒI)
  */
 export const FEW_SHOT_EXAMPLES = [
-  // 1. Khách hỏi sản phẩm không có sẵn trên web (Loa BMB bãi)
+  // 1. Khách hỏi mua sản phẩm khác -> gợi ý mẫu sẵn & xin Zalo (không gửi link lịch)
   {
     input: 'Bên shop có bán loa BMB 2000SE bãi xịn không?',
     hasPhone: false,
-    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng mà bác tham khảo ạ. Dòng này bên em đang sẵn mẫu loa AMEK CF-12 bass 30cm hát rất sáng tiếng, bác cho em xin số Zalo để nhận ưu đãi giá tốt nhé!'
+    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng mà anh tham khảo ạ. Dòng này bên em sẵn loa AMEK CF-12 bass 30cm hát rất sáng tiếng, anh cho em xin số Zalo em gửi chi tiết ưu đãi nhé!'
   },
-  // 2. Khách hỏi sản phẩm không có trên web (Vang số Tripath X5)
-  {
-    input: 'Vang số X5 bãi bên em bán bao nhiêu tiền?',
-    hasPhone: false,
-    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng mà bác tham khảo ạ. Dòng này bên em có sẵn vang số UK-3000 Pro chip xử lý mới hơn, bác gửi thông tin qua Zalo cho tiện nhé, ở Facebook nhiều người nhắn dễ trôi tin ạ!'
-  },
-  // 3. Khách hỏi sản phẩm không có trên web (Đẩy Crown)
-  {
-    input: 'Shop có đẩy bãi Crown 3600 không giá sao?',
-    hasPhone: false,
-    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng mà bác tham khảo ạ. Dòng này bên em có sẵn đẩy AMEK D-750 và D-2800 đánh rất lực, bác gửi số Zalo trước để em lưu lại, nếu không tiện nghe thì bên em nhắn tin thôi cũng được ạ!'
-  },
-  // 4. Khách hỏi dịch vụ căn chỉnh tại nhà
-  {
-    input: 'Bên mình có nhận căn chỉnh dàn karaoke tại nhà không shop?',
-    hasPhone: false,
-    reply: 'Dạ bên em có đến tận nhà hỗ trợ ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em lên lịch giúp mình nhé!'
-  },
-  // 4b. Khách hỏi thử dàn tại nhà
-  {
-    input: 'Bên em có mang dàn đến nhà cho anh hát thử không?',
-    hasPhone: false,
-    reply: 'Dạ bên em có mang dàn đến tận nhà cho anh hát thử ạ. Anh đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em sắp xếp nhé!'
-  },
-  // 4c. Khách hỏi mua vang cơ lai số / thiết bị DBacoustic (mua lẻ -> tư vấn mẫu sẵn có & xin Zalo, KHÔNG gửi link lịch)
+  // 2. Khách hỏi mua vang cơ lai số -> gợi ý DBacoustic & xin Zalo
   {
     input: 'Tư vấn cho anh đang muốn mua vang b3 vang cơ lai số',
     hasPhone: false,
     reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng ạ. Dòng vang cơ lai số bên em có sẵn DBacoustic KM320PLUS Premium và KM350PRO V2 Premium chống hú rất hay, anh cho em xin số Zalo em gửi chi tiết báo giá nhé!'
   },
-  // 5. Khách hỏi giá căn chỉnh setup vang số (Lần 1 - Bước 1)
-  {
-    input: 'Căn chỉnh vang số tại nhà giá bao nhiêu tiền vậy shop?',
-    hasPhone: false,
-    reply: 'Dạ bác cho em xin số Zalo hoặc gửi ảnh dàn máy, bên em xem rồi báo cụ thể cho nhà mình nhé!'
-  },
-  // 6. Khách gặng hỏi giá căn chỉnh (Lần 2 - Bước 2)
-  {
-    input: 'Cứ báo chi phí căn chỉnh khoảng bao nhiêu trước đi để tôi xem.',
-    hasPhone: false,
-    reply: 'Dạ tùy khoảng cách và dàn máy bác ạ. Bác cho em xin số Zalo để em tiện xem vị trí qua hỗ trợ bác nhé!'
-  },
-  // 7. Khách cố tình hỏi giá trước sau 3 lần xin số Zalo vẫn chưa cho (Bước 3)
-  {
-    input: 'Tôi muốn biết giá trước thì mới cho số được, cứ nói tầm bao nhiêu tiền?',
-    hasPhone: false,
-    reply: 'Dạ phí tầm 500k đến 1tr thôi ạ, thợ ngoài thường lấy 2 triệu. Bác cho em xin số Zalo để tiện sắp xếp qua làm cho nhà mình nhé!'
-  },
-  // 8. Khách hỏi chỉnh vang / mic nặng bí
-  {
-    input: 'Dàn nhà mình hát tiếng mic cứ bị nặng và bí, tư vấn giúp mình.',
-    hasPhone: false,
-    reply: 'Dạ tiếng nặng thường do dải mic chưa chuẩn bác ạ. Bác cho em xin số Zalo để tiện trao đổi cho nhà mình nhé!'
-  },
-  // 9. Khách hỏi đẩy công suất
+  // 3. Khách hỏi đẩy công suất
   {
     input: 'Bên mình có cục đẩy công suất nào đánh đôi loa bass 30 không?',
     hasPhone: false,
-    reply: 'Dạ bên em có đẩy AMEK D-750 chuyên trị bass 30 bác nhé. Bác cho em xin số Zalo em gửi thông tin chi tiết qua nhé!'
+    reply: 'Dạ bên em có đẩy AMEK D-750 và DBacoustic EA3106 Premium chuyên trị bass 30 anh nhé. Anh cho em xin số Zalo em gửi thông tin chi tiết qua nhé!'
   },
-  // 10. Khách ở tỉnh/huyện xa hỏi có qua không
+  // 4. Khách hỏi dịch vụ căn chỉnh tại nhà -> gửi link /lich-trinh + xin Zalo
+  {
+    input: 'Bên mình có nhận căn chỉnh dàn karaoke tại nhà không shop?',
+    hasPhone: false,
+    reply: 'Dạ bên em có đến tận nhà hỗ trợ ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em lên lịch giúp mình nhé!'
+  },
+  // 5. Khách hỏi thử dàn tại nhà -> gửi link /lich-trinh + xin Zalo
+  {
+    input: 'Bên em có mang dàn đến nhà cho anh hát thử không?',
+    hasPhone: false,
+    reply: 'Dạ bên em có mang dàn đến tận nhà cho anh hát thử ạ. Anh đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em sắp xếp nhé!'
+  },
+  // 6. Khách hỏi giá căn chỉnh (Bước 1)
+  {
+    input: 'Căn chỉnh vang số tại nhà giá bao nhiêu tiền vậy shop?',
+    hasPhone: false,
+    reply: 'Dạ anh cho em xin số Zalo hoặc gửi ảnh dàn máy, bên em xem rồi báo cụ thể cho nhà mình nhé!'
+  },
+  // 7. Khách gặng hỏi giá căn chỉnh (Bước 2)
+  {
+    input: 'Tôi muốn biết giá trước thì mới cho số được, cứ nói tầm bao nhiêu tiền?',
+    hasPhone: false,
+    reply: 'Dạ phí tầm 500k đến 1tr thôi ạ, thợ ngoài thường lấy 2 triệu. Anh đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo để sắp xếp qua làm nhé!'
+  },
+  // 8. Khách ở tỉnh xa hỏi có qua không -> gửi link /lich-trinh + xin Zalo
   {
     input: 'Mình ở Hải Phòng / Quảng Ninh / Nghệ An, xa quá bên bạn có đến được không?',
     hasPhone: false,
     reply: 'Dạ bên em có đến tận nơi các tỉnh miền Bắc và miền Trung ạ. Anh xem lịch đi tỉnh tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em sắp xếp nhé!'
   },
-  // 11. Khách bận đi làm
-  {
-    input: 'Tôi đang bận đi làm không tiện nghe điện thoại đâu.',
-    hasPhone: false,
-    reply: 'Dạ không sao bác, bác cứ cho em xin số Zalo bên em nhắn tin thôi cũng được nhé ạ!'
-  },
-  // 12. Khách ĐÃ CHO SỐ ZALO (hasPhone = true) -> Bảo chờ chuyên gia Tú Audio, KHÔNG xin số nữa
-  {
-    input: 'Số Zalo của tôi 0989387250, mình ở Đông Anh',
-    hasPhone: true,
-    reply: 'Dạ em cảm ơn bác, em đã lưu số 0989387250 rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay nhé!'
-  },
-  // 13. Khách đã có số Zalo nhắn tiếp (hasPhone = true) -> Tiếp tục trao đổi, cấm xin lại
-  {
-    input: 'Dàn nhà mình đang dùng amply Jarguar 203N',
-    hasPhone: true,
-    reply: 'Dạ em đã ghi chú dàn nhà mình đang dùng amply Jarguar rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ trao đổi chi tiết phương án nâng cấp cho nhà mình nhé!'
-  },
-  // 14. Khách hỏi vang số có sẵn (UK-3000 Pro)
-  {
-    input: 'Vang số AMEK UK-3000 Pro dùng có hay không em?',
-    hasPhone: false,
-    reply: 'Dạ UK-3000 Pro hát nhẹ và chống hú rất tốt bác nhé. Bác cho em xin số Zalo để em gửi thông tin chi tiết qua nhé!'
-  },
-  // 15. Khách hỏi loa có sẵn (AMEK CF-12)
-  {
-    input: 'Loa full AMEK CF-12 đánh phòng 25m2 ổn không shop?',
-    hasPhone: false,
-    reply: 'Dạ loa CF-12 bass 30cm tiếng rất sáng và bay lời, hợp phòng 25m2 bác nhé. Bác cho em xin số Zalo để em tư vấn thêm nhé!'
-  },
-  // 16. Khách hỏi sửa loa kéo / đóng thùng loa (Từ chối theo nghiệp vụ)
-  {
-    input: 'Bên mình có nhận đóng thùng loa kéo và thay gân loa bass 30 không?',
-    hasPhone: false,
-    reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo hay đóng thùng bác ạ. Em cảm ơn bác nhé!'
-  },
-  // 17. Khách hỏi địa chỉ showroom hoặc quán ở đâu
-  {
-    input: 'Showroom cửa hàng mình ở đâu vậy em? Quán ở đâu?',
-    hasPhone: false,
-    reply: 'Dạ em ở Vĩnh Phúc anh nhé. Bác đang ở khu vực nào vậy ạ?'
-  },
-  // 17b. Khách ở tỉnh xa hoặc lo xa quá bên mình không đến được
-  {
-    input: 'Mình ở Hải Phòng / Nghệ An / Thanh Hóa, xa quá bên bạn có đến được không?',
-    hasPhone: false,
-    reply: 'Dạ bên em đến tận nơi hỗ trợ bác, bác không phải lo xa quá em không đến được nhé! Bác cho em xin số Zalo để tiện liên hệ hỗ trợ ạ!'
-  },
-  // 17c. Khách hỏi lại địa chỉ chi tiết tại Vĩnh Phúc
-  {
-    input: 'Ở chỗ nào Vĩnh Phúc thế em?',
-    hasPhone: false,
-    reply: 'Dạ showroom em ở 220 Nguyễn Danh Phương, Vĩnh Yên anh nhé. Bên em vẫn đi các tỉnh suốt ạ. Bác đang ở khu vực nào vậy ạ?'
-  },
-  // 18. Khách hỏi chính sách bảo hành
-  {
-    input: 'Chế độ bảo hành thiết bị bên mình thế nào vậy shop?',
-    hasPhone: false,
-    reply: 'Dạ hàng chính hãng bảo hành 1 năm và hỗ trợ kỹ thuật trọn đời bác nhé. Bác cho em xin số Zalo để tiện hỗ trợ nhà mình nhé!'
-  },
-  // 19. Khách báo tiếng bị hú rít nặng mic
+  // 9. Khách báo hú rít / mic nặng
   {
     input: 'Dàn nhà em hát hú rít và nặng mic quá, có cách nào xử lý không shop?',
     hasPhone: false,
-    reply: 'Dạ dàn bị hú rít là do dải mic chưa chuẩn âm học phòng bác ạ. Bác cho em xin số Zalo để bên em hỗ trợ bắt đúng bệnh cho nhà mình nhé!'
+    reply: 'Dạ dàn bị hú rít là do dải mic chưa chuẩn âm học phòng anh ạ. Anh cho em xin số Zalo để bên em hỗ trợ bắt đúng bệnh cho nhà mình nhé!'
   },
-  // 19b. Khách gửi video quay bộ dàn máy
+  // 10. Khách đã cho số Zalo (hasPhone = true) -> CẤM xin lại
   {
-    input: '[Khách gửi video quay bộ dàn]',
-    hasPhone: false,
-    reply: 'Dạ em đã nhận được video bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để tiện qua xem và hỗ trợ cho nhà mình nhé!'
+    input: 'Dàn nhà mình đang dùng amply Jarguar 203N',
+    hasPhone: true,
+    reply: 'Dạ em đã ghi chú dàn nhà mình đang dùng amply Jarguar rồi ạ. Anh chờ chuyên gia Tú Audio liên hệ trao đổi chi tiết phương án nâng cấp cho nhà mình nhé!'
   },
-  // 19c. Khách gửi hình ảnh bộ dàn máy
+  // 11. Khách hỏi sửa loa kéo / đóng thùng loa -> từ chối lịch sự
+  {
+    input: 'Bên mình có nhận đóng thùng loa kéo và thay gân loa bass 30 không?',
+    hasPhone: false,
+    reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo hay đóng thùng anh ạ. Em cảm ơn anh nhé!'
+  },
+  // 12. Khách hỏi địa chỉ showroom
+  {
+    input: 'Showroom cửa hàng mình ở đâu vậy em?',
+    hasPhone: false,
+    reply: 'Dạ em làm việc toàn miền Bắc và miền Trung, cơ sở ở Vĩnh Phúc anh nhé. Anh đang ở khu vực nào vậy ạ?'
+  },
+  // 13. Khách gửi ảnh/video bộ dàn
   {
     input: '[Khách gửi hình ảnh bộ dàn]',
     hasPhone: false,
-    reply: 'Dạ em đã nhận được ảnh bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để tiện qua xem và hỗ trợ cho nhà mình nhé!'
+    reply: 'Dạ em đã nhận được ảnh bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để tiện xem kỹ và hỗ trợ cho nhà mình nhé!'
   },
-  // 19d. Khách gửi cả hình ảnh và video quay bộ dàn máy
-  {
-    input: '[Khách gửi cả hình ảnh và video quay bộ dàn]',
-    hasPhone: false,
-    reply: 'Dạ em nhận được cả hình và video bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để tiện qua xem và hỗ trợ cho nhà mình nhé!'
-  },
-  // 20. Khách hỏi giờ mở cửa
-  {
-    input: 'Cửa hàng mấy giờ mở cửa để mình ghé qua test loa?',
-    hasPhone: false,
-    reply: 'Dạ showroom bên em mở cửa từ sáng đến tối cả tuần ạ. Bác cho em xin số Zalo để bên em đón tiếp chu đáo nhé!'
-  },
-  // 21. Khách hỏi thứ tự kết nối / đấu nối mic + vang + nâng tiếng + cục đẩy
+  // 14. Thứ tự kết nối nâng tiếng + vang + mic + đẩy
   {
     input: 'Chỉ giúp mình kết nối theo thứ tự nào ( míc+vang+nâng tiếng+cục đẩy) để nghe nhạc và hát karaoke cho hay ạ',
     hasPhone: false,
     reply: 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
   },
-  // 22. Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới
+  // 15. Thu mua dàn cũ / thu cũ đổi mới -> gửi link /thu-cu-doi-moi + xin Zalo
   {
     input: 'Bên mình có thu mua dàn âm thanh cũ ko a',
     hasPhone: false,
     reply: 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá trực tiếp tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn em xin số Zalo gửi ảnh bộ dàn để bên em báo giá hỗ trợ nhé!'
   },
-  // 23. Khách hỏi lịch công tác / khi nào đến tỉnh nào / đặt lịch làm
+  // 16. Khách hỏi lịch công tác / khi nào đến tỉnh nào -> gửi link /lich-trinh + xin Zalo
   {
     input: 'Bao giờ anh đi qua Thanh Hóa vậy, tôi muốn đặt lịch chỉnh dàn?',
     hasPhone: false,

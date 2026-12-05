@@ -19,7 +19,7 @@ export const handleFacebookComment = async ({
   pageToken,
   graphVersion = 'v19.0',
   apiKey = null,
-  model = 'gemini-3.8-flash'
+  model = 'gemini-2.5-flash-lite'
 }) => {
   try {
     if (!commentId || !message || !pageToken) return { skipped: true, reason: 'missing_params' }
@@ -162,7 +162,8 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
 
 CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
 
-        const candidateModels = [...new Set([model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+        const safeModel = (!model || model === 'gemini-3.8-flash') ? 'gemini-2.5-flash-lite' : model
+        const candidateModels = [...new Set([safeModel, 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
         for (const activeModel of candidateModels) {
           try {
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${apiKey}`
@@ -173,16 +174,17 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
                 contents: [{ role: 'user', parts: [{ text: aiPrompt }] }],
                 generationConfig: {
                   temperature: 0.25,
-                  maxOutputTokens: 2048,
+                  maxOutputTokens: 256,
                   thinkingConfig: { thinkingBudget: 0 }
                 }
               }),
-              signal: AbortSignal.timeout(12000)
+              signal: AbortSignal.timeout(10000)
             })
 
             const aiData = await aiRes.json().catch(() => ({}))
             if (!aiRes.ok) {
               console.warn(`[AI Comment Gen Warning] Model ${activeModel} HTTP ${aiRes.status}:`, aiData?.error?.message || 'Unknown')
+              if ([401, 402, 403].includes(aiRes.status)) break
               continue
             }
             const cand = aiData.candidates?.[0]

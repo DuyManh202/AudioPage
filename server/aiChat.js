@@ -233,30 +233,84 @@ export const checkDeterministicAiResponse = (message) => {
   return null
 }
 
-const getDbGeminiApiKey = async () => {
-  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY
+const WEB_AI_CACHE_TTL_MS = 60 * 1000
+const WEB_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000
+let cachedWebSettings = { data: null, expiresAt: 0 }
+let cachedCatalogContext = { data: null, expiresAt: 0 }
+
+const normalizeGeminiModel = (raw) => {
+  const m = String(raw || '').trim()
+  if (!m || m === 'gemini-3.8-flash') return 'gemini-2.5-flash-lite'
+  return m
+}
+
+const getWebAiSettings = async () => {
+  if (cachedWebSettings.data && cachedWebSettings.expiresAt > Date.now()) {
+    return cachedWebSettings.data
+  }
   try {
-    const res = await query("SELECT value FROM system_settings WHERE key = 'gemini_api_key'")
-    return res.rows[0]?.value || ''
+    const res = await query(
+      "SELECT key, value FROM system_settings WHERE key IN ('web_ai_enabled', 'gemini_api_key', 'gemini_model')"
+    )
+    const map = {}
+    for (const row of res.rows) map[row.key] = row.value
+    const data = {
+      webAiEnabled: map.web_ai_enabled !== false,
+      apiKey: process.env.GEMINI_API_KEY || (typeof map.gemini_api_key === 'string' ? map.gemini_api_key : ''),
+      model: normalizeGeminiModel(process.env.GEMINI_MODEL || map.gemini_model)
+    }
+    cachedWebSettings = { data, expiresAt: Date.now() + WEB_AI_CACHE_TTL_MS }
+    return data
   } catch {
-    return ''
+    return {
+      webAiEnabled: true,
+      apiKey: process.env.GEMINI_API_KEY || '',
+      model: normalizeGeminiModel(process.env.GEMINI_MODEL)
+    }
   }
 }
 
-const getDbGeminiModel = async () => {
-  if (process.env.GEMINI_MODEL) return process.env.GEMINI_MODEL
-  try {
-    const res = await query("SELECT value FROM system_settings WHERE key = 'gemini_model'")
-    return res.rows[0]?.value || 'gemini-3.8-flash'
-  } catch {
-    return 'gemini-3.8-flash'
+const getCachedCatalogContext = async () => {
+  if (cachedCatalogContext.data && cachedCatalogContext.expiresAt > Date.now()) {
+    return cachedCatalogContext.data
   }
+  const [pricedProductsRes, dbacousticRes, combosRes] = await Promise.all([
+    query(`SELECT name, price, room_size, short_desc
+      FROM products WHERE in_stock=TRUE AND price > 0 ORDER BY reviews_count DESC, price ASC LIMIT 12`),
+    query(`SELECT name, category_id, short_desc
+      FROM products WHERE in_stock=TRUE AND badge = 'Chính Hãng DBacoustic' ORDER BY id ASC LIMIT 12`),
+    query(`SELECT name, price, room_size, tagline FROM combos ORDER BY price ASC`)
+  ])
+  const data = {
+    products: [
+      ...pricedProductsRes.rows.map(p => ({
+        name: p.name,
+        price: Number(p.price),
+        room_size: p.room_size,
+        desc: (p.short_desc || '').slice(0, 100)
+      })),
+      ...dbacousticRes.rows.map(p => ({
+        name: p.name,
+        price: 'Liên hệ',
+        category: p.category_id,
+        desc: (p.short_desc || '').slice(0, 90)
+      }))
+    ],
+    combos: combosRes.rows.map(c => ({
+      name: c.name,
+      price: Number(c.price),
+      room_size: c.room_size,
+      tagline: c.tagline || ''
+    }))
+  }
+  cachedCatalogContext = { data, expiresAt: Date.now() + WEB_CATALOG_CACHE_TTL_MS }
+  return data
 }
 
 export const handleAiChatRequest = async (req, res) => {
   try {
-    const settingRes = await query("SELECT value FROM system_settings WHERE key = 'web_ai_enabled'").catch(() => ({ rows: [] }))
-    if (settingRes.rows[0]?.value === false) {
+    const settings = await getWebAiSettings()
+    if (!settings.webAiEnabled) {
       return res.status(503).json({ success: false, message: 'Trợ lý AI trên website hiện đang tạm tắt để nhân viên trực tiếp hỗ trợ.' })
     }
 
@@ -323,39 +377,23 @@ export const handleAiChatRequest = async (req, res) => {
       }
     }
 
-    // Lấy ngữ cảnh kho hàng từ Database (gồm cả sản phẩm AMEK/MMG có giá và dòng DBacoustic chính hãng giá Liên hệ)
-    const [pricedProductsRes, dbacousticRes, combosRes] = await Promise.all([
-      query(`SELECT name, price, original_price, room_size, bass_size, power_rms, short_desc
-        FROM products WHERE in_stock=TRUE AND price > 0 ORDER BY reviews_count DESC, price ASC LIMIT 15`),
-      query(`SELECT name, category_id, bass_size, power_rms, short_desc
-        FROM products WHERE in_stock=TRUE AND badge = 'Chính Hãng DBacoustic' ORDER BY id ASC LIMIT 18`),
-      query(`SELECT name, price, fast_action_price, room_size, tagline FROM combos ORDER BY price ASC`)
-    ])
-
-    const catalogContext = {
-      products: [
-        ...pricedProductsRes.rows.map(p => ({
-          name: p.name,
-          price: Number(p.price),
-          room_size: p.room_size,
-          desc: (p.short_desc || '').slice(0, 140)
-        })),
-        ...dbacousticRes.rows.map(p => ({
-          name: p.name,
-          price: 'Liên hệ',
-          category: p.category_id,
-          desc: (p.short_desc || '').slice(0, 120)
-        }))
-      ],
-      combos: combosRes.rows.map(c => ({
-        name: c.name,
-        price: Number(c.price),
-        room_size: c.room_size,
-        tagline: c.tagline || ''
-      }))
+    // Phản hồi TỨC THÌ (< 100ms) cho các câu hỏi rõ ý định (căn chỉnh tại nhà, lịch đi tỉnh, thu cũ đổi mới, địa chỉ, hotline, đấu nối nâng tiếng...)
+    const fastHit = !inferredPhone ? checkDeterministicAiResponse(trimmedMsg) : null
+    if (fastHit?.reply) {
+      return res.json({
+        success: true,
+        reply: fastHit.reply,
+        leadCaptured: false,
+        isAi: false,
+        model: `fast:${fastHit.type}`
+      })
     }
 
-    const psychologicalContext = await getAiPsychologicalTrainingContext()
+    // Lấy ngữ cảnh kho hàng (đã cache RAM 5 phút) & tâm lý khách hàng song song
+    const [catalogContext, psychologicalContext] = await Promise.all([
+      getCachedCatalogContext(),
+      getAiPsychologicalTrainingContext()
+    ])
 
     const systemInstruction = `BẠN LÀ ANH PHÙNG VĂN TÚ (TÚ AUDIO - Hotline/Zalo: 0984.259.898 tại 220 Nguyễn Danh Phương, Vĩnh Yên, Vĩnh Phúc).
 BẠN ĐANG TRỰC TIẾP TRÒ CHUYỆN, TÂM SỰ VÀ TƯ VẤN CHO KHÁCH HÀNG NHƯ MỘT NGƯỜI BẠN MÊ ÂM THANH TRI KỶ.
@@ -406,9 +444,9 @@ ${JSON.stringify(catalogContext)}`
 
     const recentHistory = Array.isArray(history) ? history.slice(-6).map(h => `${h.role === 'user' ? 'Khách' : 'Tú Audio'}: ${h.content}`).join('\n') : ''
 
-    const apiKey = await getDbGeminiApiKey()
-    const model = await getDbGeminiModel()
-    const candidateModels = [...new Set([model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+    const apiKey = settings.apiKey
+    const model = settings.model
+    const candidateModels = [...new Set([model, 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
 
     const promptText = systemInstruction + '\n\nQUY TẮC ĐỘ DÀI BẮT BUỘC: Trả lời ngắn gọn tối đa 2 câu, dưới 50 từ, kết thúc bằng dấu câu rõ ràng, không tự bịa giá thiết bị.\n\n' + (recentHistory ? 'LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:\n' + recentHistory + '\n\n' : '') + 'TIN NHẮN MỚI CỦA KHÁCH:\n"' + trimmedMsg + '"\n\nHãy phân tích kỹ ý định thực sự của khách và trả lời đúng trọng tâm câu hỏi, chuẩn phong cách chuyên gia âm thanh Tú Audio:'
 
@@ -416,56 +454,59 @@ ${JSON.stringify(catalogContext)}`
     let isAiGenerated = false
     let usedModel = model
 
-    for (const activeModel of candidateModels) {
-      try {
-        const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + activeModel + ':generateContent?key=' + apiKey
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: promptText }]
+    if (apiKey) {
+      for (const activeModel of candidateModels) {
+        try {
+          const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + activeModel + ':generateContent?key=' + apiKey
+          const geminiRes = await fetch(geminiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: promptText }]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.3,
+                maxOutputTokens: 256,
+                thinkingConfig: { thinkingBudget: 0 }
               }
-            ],
-            generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 1024,
-              thinkingConfig: { thinkingBudget: 0 }
-            }
-          }),
-          signal: AbortSignal.timeout(15000)
-        })
-
-        const geminiData = await geminiRes.json().catch(() => ({}))
-        if (!geminiRes.ok) {
-          console.warn(`[Gemini Web Chat Warning] Model ${activeModel} HTTP ${geminiRes.status}:`, geminiData?.error?.message || 'Unknown')
-          continue
-        }
-        const cand = geminiData.candidates?.[0]
-        const rawText = cand?.content?.parts?.[0]?.text?.trim()
-        if (rawText) {
-          const verified = verifyAndCleanOutput({
-            rawReply: rawText,
-            finishReason: cand?.finishReason,
-            hasPhone: Boolean(inferredPhone),
-            isComment: false
+            }),
+            signal: AbortSignal.timeout(10000)
           })
-          if (verified.ok) {
-            reply = verified.cleanedReply
-            isAiGenerated = true
-            usedModel = activeModel
-            break
-          } else if (verified.fallback) {
-            reply = verified.fallback
-            break
-          } else {
-            console.warn(`[Gemini Web Chat Rejected] Model ${activeModel}: ${verified.reason}`)
+
+          const geminiData = await geminiRes.json().catch(() => ({}))
+          if (!geminiRes.ok) {
+            console.warn(`[Gemini Web Chat Warning] Model ${activeModel} HTTP ${geminiRes.status}:`, geminiData?.error?.message || 'Unknown')
+            if ([401, 402, 403].includes(geminiRes.status)) break
+            continue
           }
+          const cand = geminiData.candidates?.[0]
+          const rawText = cand?.content?.parts?.[0]?.text?.trim()
+          if (rawText) {
+            const verified = verifyAndCleanOutput({
+              rawReply: rawText,
+              finishReason: cand?.finishReason,
+              hasPhone: Boolean(inferredPhone),
+              isComment: false
+            })
+            if (verified.ok) {
+              reply = verified.cleanedReply
+              isAiGenerated = true
+              usedModel = activeModel
+              break
+            } else if (verified.fallback) {
+              reply = verified.fallback
+              break
+            } else {
+              console.warn(`[Gemini Web Chat Rejected] Model ${activeModel}: ${verified.reason}`)
+            }
+          }
+        } catch (aiErr) {
+          console.warn(`[Gemini AI Fetch Warning] Model ${activeModel}:`, aiErr.message)
         }
-      } catch (aiErr) {
-        console.warn(`[Gemini AI Fetch Warning] Model ${activeModel}:`, aiErr.message)
       }
     }
 

@@ -358,12 +358,32 @@ const validEmail = (email) => typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^
 const validMoney = (value) => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isSafeInteger(Number(value)) && Number(value) >= 0
 const validOptionalText = (value, maxLength) => value === undefined || value === null || typeof value === 'string' && value.length <= maxLength
 const validRoles = new Set(['SUPER_ADMIN', 'SALES', 'INVENTORY', 'PENDING', 'CUSTOM'])
-const validCategories = new Set(['loa-full', 'loa-sub', 'cuc-day', 'vang-so-micro', 'loa-di-dong'])
+const validCategories = new Set(['loa-full', 'loa-sub', 'cuc-day', 'vang-so-micro', 'loa-di-dong', 'phu-kien-nguon'])
+
+const SYSTEM_SETTINGS_TTL_MS = 60 * 1000
+const systemSettingsCache = new Map()
+
+const normalizeGeminiModelName = (raw) => {
+  const m = String(raw || '').trim()
+  if (!m || m === 'gemini-3.8-flash') return 'gemini-2.5-flash-lite'
+  return m
+}
 
 const getSystemSetting = async (key, defaultValue) => {
+  const isCacheable = !String(key || '').startsWith('__lease_')
+  if (isCacheable) {
+    const cached = systemSettingsCache.get(key)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value !== undefined ? cached.value : defaultValue
+    }
+  }
   try {
     const res = await query('SELECT value FROM system_settings WHERE key = $1', [key])
-    return res.rows[0]?.value !== undefined ? res.rows[0].value : defaultValue
+    const val = res.rows[0]?.value !== undefined ? res.rows[0].value : defaultValue
+    if (isCacheable) {
+      systemSettingsCache.set(key, { value: val, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
+    }
+    return val
   } catch {
     return defaultValue
   }
@@ -375,6 +395,7 @@ const setSystemSetting = async (key, value) => {
     VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP
   `, [key, JSON.stringify(value)])
+  systemSettingsCache.set(key, { value, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
 }
 
 const getGeminiApiKey = async () => {
@@ -383,8 +404,9 @@ const getGeminiApiKey = async () => {
 }
 
 const getGeminiModel = async () => {
-  if (process.env.GEMINI_MODEL) return process.env.GEMINI_MODEL
-  return await getSystemSetting('gemini_model', 'gemini-3.8-flash')
+  if (process.env.GEMINI_MODEL) return normalizeGeminiModelName(process.env.GEMINI_MODEL)
+  const raw = await getSystemSetting('gemini_model', 'gemini-2.5-flash-lite')
+  return normalizeGeminiModelName(raw)
 }
 
 let cachedMetaPageAccessToken = ''
@@ -1175,7 +1197,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       console.log(`[Facebook AI] Khách ${customerId} đang được tiến trình khác xử lý -> Bỏ qua.`)
       return
     }
-    const [customerResult, humanCheckResult, historyResult, productsResult, combosResult] = await Promise.all([
+    const [customerResult, humanCheckResult, historyResult] = await Promise.all([
       query('SELECT customer_name, facebook_id, phone, interest, notes, status, assigned_to, ai_enabled FROM facebook_care_customers WHERE id=$1', [customerId]),
       query(`
         SELECT id, created_by, created_at, body 
@@ -1197,9 +1219,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           AND body NOT ILIKE '%Có chỗ đỗ xe ô tô%'
         ORDER BY created_at DESC, id DESC LIMIT 1
       `, [customerId]),
-      query('SELECT id, direction, body, created_by, created_at, platform_message_id FROM facebook_care_messages WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 25', [customerId]),
-      query('SELECT name, price, original_price, room_size, bass_size, power_rms, short_desc, specs FROM products WHERE in_stock=TRUE ORDER BY price ASC LIMIT 24'),
-      query('SELECT name, price, fast_action_price, room_size, tagline FROM combos ORDER BY price ASC')
+      query('SELECT id, direction, body, created_by, created_at, platform_message_id FROM facebook_care_messages WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20', [customerId])
     ])
     const customer = customerResult.rows[0]
     if (!customer) return
@@ -1422,14 +1442,14 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       const historyFormatted = priorMsgs.map(m => `${m.direction === 'IN' ? 'Khách' : 'Tú Audio'}: ${m.body}`).join('\n')
 
       const apiKey = await getGeminiApiKey()
-      const primaryModel = await getGeminiModel() || 'gemini-3.8-flash'
-      const fallbackModel = 'gemini-flash-latest'
+      const primaryModel = await getGeminiModel() || 'gemini-2.5-flash-lite'
+      const fallbackModel = primaryModel === 'gemini-2.5-flash' ? 'gemini-flash-latest' : 'gemini-2.5-flash'
 
       const callGeminiWithRetry = async (targetModel, maxRetries = 1, systemInstruction, userContent) => {
         let lastErr = null
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
           if (attempt > 0) {
-            await new Promise(r => setTimeout(r, 1000 * attempt))
+            await new Promise(r => setTimeout(r, 600 * attempt))
           }
           try {
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`
@@ -1442,23 +1462,30 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
                   parts: [{ text: systemInstruction + '\n\n' + userContent }]
                 }],
                 generationConfig: {
-                  temperature: 0.5,
-                  maxOutputTokens: 600,
+                  temperature: 0.45,
+                  maxOutputTokens: 256,
                   thinkingConfig: { thinkingBudget: 0 },
                   responseMimeType: 'application/json',
                   responseSchema: GEMINI_REPLY_SCHEMA
                 }
               }),
-              signal: AbortSignal.timeout(12000)
+              signal: AbortSignal.timeout(10000)
             })
 
             if (res.status === 429 || res.status === 503) {
               lastErr = new Error(`Gemini HTTP ${res.status}`)
               continue
             }
-            return await res.json().catch(() => ({}))
+            const json = await res.json().catch(() => ({}))
+            if (!res.ok) {
+              const err = new Error(`Gemini HTTP ${res.status}: ${json?.error?.message || 'Error'}`)
+              err.status = res.status
+              throw err
+            }
+            return json
           } catch (fetchErr) {
             lastErr = fetchErr
+            if (fetchErr?.status && ![429, 503].includes(fetchErr.status)) break
           }
         }
         throw lastErr
@@ -1468,8 +1495,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         try {
           return await callGeminiWithRetry(primaryModel, 1, systemInstruction, userContent)
         } catch (priErr) {
+          if (priErr?.status === 402 || priErr?.status === 401 || priErr?.status === 403) throw priErr
           console.warn(`[Facebook AI] Model ${primaryModel} lỗi (${priErr.message}), fallback sang ${fallbackModel}...`)
-          return await callGeminiWithRetry(fallbackModel, 1, systemInstruction, userContent)
+          return await callGeminiWithRetry(fallbackModel, 0, systemInstruction, userContent)
         }
       }
 
@@ -1708,8 +1736,9 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
         ])
         const syncedCustomer = customer.rows[0]
         if (syncedCustomer?.phone) {
-          await syncOpenOrdersForCustomer({ customerName: syncedCustomer.customer_name, phone: syncedCustomer.phone, address: syncedCustomer.address })
-          await syncFbCustomersToLeads().catch(() => {})
+          // Chạy nền đồng bộ đơn hàng & leads để không chặn phản hồi AI tức thì trên Messenger
+          syncOpenOrdersForCustomer({ customerName: syncedCustomer.customer_name, phone: syncedCustomer.phone, address: syncedCustomer.address }).catch(() => {})
+          syncFbCustomersToLeads().catch(() => {})
         }
         if (!text) continue
         const platformMessageId = event.message?.mid || (event.timestamp ? `postback-${psid}-${event.timestamp}` : `event-${randomUUID()}`)
