@@ -408,52 +408,65 @@ ${JSON.stringify(catalogContext)}`
 
     const apiKey = await getDbGeminiApiKey()
     const model = await getDbGeminiModel()
-    const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + apiKey
+    const candidateModels = [...new Set([model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
 
-    const promptText = systemInstruction + '\n\n' + (recentHistory ? 'LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:\n' + recentHistory + '\n\n' : '') + 'TIN NHẮN MỚI CỦA KHÁCH:\n"' + trimmedMsg + '"\n\nHãy phân tích kỹ ý định thực sự của khách và trả lời đúng trọng tâm câu hỏi, chuẩn phong cách chuyên gia âm thanh Tú Audio:'
+    const promptText = systemInstruction + '\n\nQUY TẮC ĐỘ DÀI BẮT BUỘC: Trả lời ngắn gọn tối đa 2 câu, dưới 50 từ, kết thúc bằng dấu câu rõ ràng, không tự bịa giá thiết bị.\n\n' + (recentHistory ? 'LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:\n' + recentHistory + '\n\n' : '') + 'TIN NHẮN MỚI CỦA KHÁCH:\n"' + trimmedMsg + '"\n\nHãy phân tích kỹ ý định thực sự của khách và trả lời đúng trọng tâm câu hỏi, chuẩn phong cách chuyên gia âm thanh Tú Audio:'
 
     let reply = ''
     let isAiGenerated = false
+    let usedModel = model
 
-    try {
-      const geminiRes = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: promptText }]
+    for (const activeModel of candidateModels) {
+      try {
+        const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + activeModel + ':generateContent?key=' + apiKey
+        const geminiRes = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: promptText }]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 1024,
+              thinkingConfig: { thinkingBudget: 0 }
             }
-          ],
-          generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 2048,
-            thinkingConfig: { thinkingBudget: 0 }
-          }
-        }),
-        signal: AbortSignal.timeout(15000)
-      })
-
-      const geminiData = await geminiRes.json().catch(() => ({}))
-      const cand = geminiData.candidates?.[0]
-      const rawText = cand?.content?.parts?.[0]?.text?.trim()
-      if (rawText) {
-        const verified = verifyAndCleanOutput({
-          rawReply: rawText,
-          finishReason: cand?.finishReason,
-          hasPhone: Boolean(inferredPhone),
-          isComment: false
+          }),
+          signal: AbortSignal.timeout(15000)
         })
-        if (verified.ok) {
-          reply = verified.cleanedReply
-          isAiGenerated = true
-        } else if (verified.fallback) {
-          reply = verified.fallback
+
+        const geminiData = await geminiRes.json().catch(() => ({}))
+        if (!geminiRes.ok) {
+          console.warn(`[Gemini Web Chat Warning] Model ${activeModel} HTTP ${geminiRes.status}:`, geminiData?.error?.message || 'Unknown')
+          continue
         }
+        const cand = geminiData.candidates?.[0]
+        const rawText = cand?.content?.parts?.[0]?.text?.trim()
+        if (rawText) {
+          const verified = verifyAndCleanOutput({
+            rawReply: rawText,
+            finishReason: cand?.finishReason,
+            hasPhone: Boolean(inferredPhone),
+            isComment: false
+          })
+          if (verified.ok) {
+            reply = verified.cleanedReply
+            isAiGenerated = true
+            usedModel = activeModel
+            break
+          } else if (verified.fallback) {
+            reply = verified.fallback
+            break
+          } else {
+            console.warn(`[Gemini Web Chat Rejected] Model ${activeModel}: ${verified.reason}`)
+          }
+        }
+      } catch (aiErr) {
+        console.warn(`[Gemini AI Fetch Warning] Model ${activeModel}:`, aiErr.message)
       }
-    } catch (aiErr) {
-      console.warn('[Gemini AI Fetch Warning]:', aiErr.message)
     }
 
     // Nếu Gemini gặp lỗi mạng hoặc không trả về -> Dự phòng bằng Guardrail chuẩn xác
@@ -474,7 +487,7 @@ ${JSON.stringify(catalogContext)}`
       reply,
       leadCaptured: Boolean(inferredPhone),
       isAi: isAiGenerated,
-      model: isAiGenerated ? model : 'fallback'
+      model: isAiGenerated ? usedModel : 'fallback'
     })
   } catch (err) {
     console.error('[AI Chatbot Error]:', err.message)
