@@ -19,7 +19,7 @@ export const handleFacebookComment = async ({
   pageToken,
   graphVersion = 'v19.0',
   apiKey = null,
-  model = 'gemini-3.6-flash'
+  model = 'gemini-3.1-flash-lite'
 }) => {
   try {
     if (!commentId || !message || !pageToken) return { skipped: true, reason: 'missing_params' }
@@ -162,8 +162,8 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
 
 CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
 
-        const safeModel = (!model || model === 'gemini-3.8-flash' || model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') ? 'gemini-3.6-flash' : model
-        const candidateModels = [...new Set([safeModel, 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+        const safeModel = (!model || model === 'gemini-3.8-flash' || model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') ? 'gemini-3.1-flash-lite' : model
+        const candidateModels = [...new Set([safeModel, 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(Boolean))]
         for (const activeModel of candidateModels) {
           try {
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${apiKey}`

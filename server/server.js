@@ -365,7 +365,7 @@ const systemSettingsCache = new Map()
 
 const normalizeGeminiModelName = (raw) => {
   const m = String(raw || '').trim()
-  if (!m || m === 'gemini-3.8-flash' || m === 'gemini-2.5-flash-lite' || m === 'gemini-2.5-flash') return 'gemini-3.6-flash'
+  if (!m || m === 'gemini-3.8-flash' || m === 'gemini-2.5-flash-lite' || m === 'gemini-2.5-flash') return 'gemini-3.1-flash-lite'
   return m
 }
 
@@ -407,7 +407,7 @@ const getGeminiApiKey = async () => {
 const getGeminiModel = async () => {
   const dbModel = await getSystemSetting('gemini_model', '')
   if (typeof dbModel === 'string' && dbModel.trim()) return normalizeGeminiModelName(dbModel)
-  return normalizeGeminiModelName(process.env.GEMINI_MODEL || 'gemini-3.6-flash')
+  return normalizeGeminiModelName(process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite')
 }
 
 let cachedMetaPageAccessToken = ''
@@ -1437,69 +1437,124 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       /(xin số|cho em xin số|xin sđt|số zalo|số điện thoại|nhắn số)/i.test(m.body || '')
     )
 
-    // 3. Gọi Gemini AI xử lý 100% qua getAiReply (Tự sửa sai tối đa 3 lần, không dùng tin mặc định)
+    // 2.5 FAST-PATH MESSENGER (0 lượt gọi Gemini, phản hồi < 0.2s cho các câu hỏi rõ ý định & bảo vệ quota Free Tier)
+    if (!reply && latestText && !latestText.startsWith('[Khách gửi')) {
+      const normText = latestText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim()
+      const asksPrice = /(gia bao nhieu|bao nhieu tien|nhieu tien|phi bao nhieu|gia sao|bao gia|\bgia\b)/.test(normText) && !/(danh gia|tham gia|gia dinh)/.test(normText)
+      let fastCandidate = ''
+
+      if (
+        normText.includes('nang tieng') &&
+        (normText.includes('thu tu') || normText.includes('ket noi') || normText.includes('dau noi') || normText.includes('cach dau') || normText.includes('cach cam') || (normText.includes('vang') && (normText.includes('day') || normText.includes('mic'))))
+      ) {
+        fastCandidate = 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
+      } else if (
+        normText.includes('thu cu') || normText.includes('thu mua') || normText.includes('doi moi') || normText.includes('doi cac') || normText.includes('len doi') || normText.includes('thanh ly')
+      ) {
+        fastCandidate = hasKnownPhone
+          ? 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký chi tiết tại https://www.amek.io.vn/thu-cu-doi-moi hoặc gửi ảnh bộ dàn vào đây để chuyên gia Tú Audio định giá hỗ trợ nhé!'
+          : 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá trực tiếp tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn em xin số Zalo gửi ảnh bộ dàn để bên em báo giá hỗ trợ nhé!'
+      } else if (
+        normText.includes('lich cong tac') || normText.includes('lich trinh') || normText.includes('dat lich') ||
+        normText.includes('bao gio qua') || normText.includes('khi nao qua') || normText.includes('khi nao den') ||
+        normText.includes('bao gio den') || normText.includes('thu tai nha') || normText.includes('thu dan tai nha') ||
+        normText.includes('mang dan den nha') || normText.includes('hat thu tai nha')
+      ) {
+        fastCandidate = hasKnownPhone
+          ? 'Dạ anh xem lịch anh Tú đi các tỉnh và chọn khung giờ tiện nhất tại https://www.amek.io.vn/lich-trinh ạ, em Tú sẽ liên hệ xác nhận lại với anh ngay nhé!'
+          : 'Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!'
+      } else if (
+        !asksPrice && normText.length <= 120 &&
+        (normText.includes('can chinh') || normText.includes('chinh vang') || normText.includes('chinh dan') || normText.includes('setup') || normText.includes('set up') || normText.includes('chinh giup') || normText.includes('chinh ho')) &&
+        (normText.includes('tai nha') || normText.includes('tan nha') || normText.includes('qua nha') || normText.includes('ve nha') || normText.includes('den nha') || normText.length <= 45)
+      ) {
+        fastCandidate = hasKnownPhone
+          ? 'Dạ bên em có đến tận nhà hỗ trợ ạ. Anh xem lịch tại https://www.amek.io.vn/lich-trinh và chờ chuyên gia Tú Audio liên hệ chốt giờ qua nhà mình nhé!'
+          : 'Dạ bên em có đến tận nhà hỗ trợ ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em lên lịch giúp mình nhé!'
+      } else if (
+        normText.length <= 60 &&
+        (normText.includes('xin sdt') || normText.includes('xin so dien thoai') || normText.includes('xin so dt') || normText.includes('hotline') || normText.includes('sdt cua shop') || normText.includes('so cua shop') || normText.includes('so anh tu') || normText.includes('so zalo')) &&
+        !normText.includes('so cua toi') && !normText.includes('sdt toi')
+      ) {
+        fastCandidate = hasKnownPhone
+          ? 'Dạ số Zalo và hotline trực tiếp của em Tú là 0984.259.898 ạ. Chuyên gia Tú Audio cũng đã có số của anh và sẽ liên hệ ngay nhé!'
+          : 'Dạ số Zalo và hotline trực tiếp của em Tú là 0984.259.898 ạ. Anh nhắn thêm số Zalo của anh tại đây để em kết bạn hỗ trợ nhanh nhé!'
+      } else if (
+        !asksPrice && normText.length <= 55 &&
+        (normText.includes('o dau') || normText.includes('dia chi') || normText.includes('cho nao')) &&
+        !normText.includes('vang') && !normText.includes('loa') && !normText.includes('day') && !normText.includes('mic')
+      ) {
+        fastCandidate = 'Dạ em làm việc toàn miền Bắc và miền Trung, cơ sở ở Vĩnh Phúc anh nhé. Anh đang ở khu vực nào vậy ạ?'
+      }
+
+      if (fastCandidate) {
+        const normFast = fastCandidate.replace(/[^a-z0-9à-ỹ]/gi, '').toLowerCase()
+        const alreadySentFast = recentOutMessages.some(m => (m.body || '').replace(/[^a-z0-9à-ỹ]/gi, '').toLowerCase() === normFast)
+        if (!alreadySentFast) {
+          reply = fastCandidate
+          console.log(`[Facebook AI Fast-Path] Khách ${customerId} (${customer.customer_name}): phản hồi tức thì không tốn lượt Gemini.`)
+        }
+      }
+    }
+
+    // 3. Gọi Gemini AI xử lý qua getAiReply với chuỗi 5 model dự phòng tự động (ưu tiên gemini-3.1-flash-lite)
     if (!reply) {
       const priorMsgs = lastOutIndex >= 0 ? realMsgs.slice(0, lastOutIndex + 1) : []
       const historyFormatted = priorMsgs.map(m => `${m.direction === 'IN' ? 'Khách' : 'Tú Audio'}: ${m.body}`).join('\n')
 
       const apiKey = await getGeminiApiKey()
-      const primaryModel = await getGeminiModel() || 'gemini-3.6-flash'
-      const fallbackModel = primaryModel === 'gemini-3.5-flash' ? 'gemini-flash-latest' : 'gemini-3.5-flash'
+      const primaryModel = await getGeminiModel() || 'gemini-3.1-flash-lite'
+      const candidateModels = [...new Set([
+        primaryModel,
+        'gemini-3.1-flash-lite',
+        'gemini-3.1-flash-lite-preview',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash',
+        'gemini-flash-latest'
+      ].filter(Boolean))]
 
-      const callGeminiWithRetry = async (targetModel, maxRetries = 1, systemInstruction, userContent) => {
-        let lastErr = null
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          if (attempt > 0) {
-            await new Promise(r => setTimeout(r, 600 * attempt))
-          }
-          try {
-            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`
-            const res = await fetch(geminiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{
-                  role: 'user',
-                  parts: [{ text: systemInstruction + '\n\n' + userContent }]
-                }],
-                generationConfig: {
-                  temperature: 0.45,
-                  maxOutputTokens: 256,
-                  thinkingConfig: { thinkingBudget: 0 },
-                  responseMimeType: 'application/json',
-                  responseSchema: GEMINI_REPLY_SCHEMA
-                }
-              }),
-              signal: AbortSignal.timeout(10000)
-            })
+      const callGeminiSingle = async (targetModel, systemInstruction, userContent) => {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`
+        const res = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              role: 'user',
+              parts: [{ text: systemInstruction + '\n\n' + userContent }]
+            }],
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 256,
+              thinkingConfig: { thinkingBudget: 0 },
+              responseMimeType: 'application/json',
+              responseSchema: GEMINI_REPLY_SCHEMA
+            }
+          }),
+          signal: AbortSignal.timeout(10000)
+        })
 
-            if (res.status === 429 || res.status === 503) {
-              lastErr = new Error(`Gemini HTTP ${res.status}`)
-              continue
-            }
-            const json = await res.json().catch(() => ({}))
-            if (!res.ok) {
-              const err = new Error(`Gemini HTTP ${res.status}: ${json?.error?.message || 'Error'}`)
-              err.status = res.status
-              throw err
-            }
-            return json
-          } catch (fetchErr) {
-            lastErr = fetchErr
-            if (fetchErr?.status && ![429, 503].includes(fetchErr.status)) break
-          }
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          const err = new Error(`Gemini ${targetModel} HTTP ${res.status}: ${json?.error?.message || 'Error'}`)
+          err.status = res.status
+          throw err
         }
-        throw lastErr
+        return json
       }
 
       const callGeminiFn = async ({ systemInstruction, userContent }) => {
-        try {
-          return await callGeminiWithRetry(primaryModel, 1, systemInstruction, userContent)
-        } catch (priErr) {
-          if (priErr?.status === 402 || priErr?.status === 401 || priErr?.status === 403) throw priErr
-          console.warn(`[Facebook AI] Model ${primaryModel} lỗi (${priErr.message}), fallback sang ${fallbackModel}...`)
-          return await callGeminiWithRetry(fallbackModel, 0, systemInstruction, userContent)
+        let lastErr = null
+        for (const activeModel of candidateModels) {
+          try {
+            return await callGeminiSingle(activeModel, systemInstruction, userContent)
+          } catch (err) {
+            lastErr = err
+            if (err?.status === 401 || err?.status === 402 || err?.status === 403) throw err
+            console.warn(`[Facebook AI] Model ${activeModel} lỗi (${err.message}), chuyển nhanh sang model kế tiếp...`)
+          }
         }
+        throw lastErr
       }
 
       if (apiKey) {
