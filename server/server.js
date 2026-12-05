@@ -399,14 +399,15 @@ const setSystemSetting = async (key, value) => {
 }
 
 const getGeminiApiKey = async () => {
-  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY
-  return await getSystemSetting('gemini_api_key', '')
+  const dbKey = await getSystemSetting('gemini_api_key', '')
+  if (typeof dbKey === 'string' && dbKey.trim()) return dbKey.trim()
+  return (process.env.GEMINI_API_KEY || '').trim()
 }
 
 const getGeminiModel = async () => {
-  if (process.env.GEMINI_MODEL) return normalizeGeminiModelName(process.env.GEMINI_MODEL)
-  const raw = await getSystemSetting('gemini_model', 'gemini-3.6-flash')
-  return normalizeGeminiModelName(raw)
+  const dbModel = await getSystemSetting('gemini_model', '')
+  if (typeof dbModel === 'string' && dbModel.trim()) return normalizeGeminiModelName(dbModel)
+  return normalizeGeminiModelName(process.env.GEMINI_MODEL || 'gemini-3.6-flash')
 }
 
 let cachedMetaPageAccessToken = ''

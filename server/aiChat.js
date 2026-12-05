@@ -256,8 +256,8 @@ const getWebAiSettings = async () => {
     for (const row of res.rows) map[row.key] = row.value
     const data = {
       webAiEnabled: map.web_ai_enabled !== false,
-      apiKey: process.env.GEMINI_API_KEY || (typeof map.gemini_api_key === 'string' ? map.gemini_api_key : ''),
-      model: normalizeGeminiModel(process.env.GEMINI_MODEL || map.gemini_model)
+      apiKey: (typeof map.gemini_api_key === 'string' && map.gemini_api_key.trim()) ? map.gemini_api_key.trim() : (process.env.GEMINI_API_KEY || '').trim(),
+      model: normalizeGeminiModel((typeof map.gemini_model === 'string' && map.gemini_model.trim()) ? map.gemini_model : process.env.GEMINI_MODEL)
     }
     cachedWebSettings = { data, expiresAt: Date.now() + WEB_AI_CACHE_TTL_MS }
     return data
