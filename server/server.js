@@ -365,7 +365,7 @@ const systemSettingsCache = new Map()
 
 const normalizeGeminiModelName = (raw) => {
   const m = String(raw || '').trim()
-  if (!m || m === 'gemini-3.8-flash') return 'gemini-2.5-flash-lite'
+  if (!m || m === 'gemini-3.8-flash' || m === 'gemini-2.5-flash-lite' || m === 'gemini-2.5-flash') return 'gemini-3.6-flash'
   return m
 }
 
@@ -405,7 +405,7 @@ const getGeminiApiKey = async () => {
 
 const getGeminiModel = async () => {
   if (process.env.GEMINI_MODEL) return normalizeGeminiModelName(process.env.GEMINI_MODEL)
-  const raw = await getSystemSetting('gemini_model', 'gemini-2.5-flash-lite')
+  const raw = await getSystemSetting('gemini_model', 'gemini-3.6-flash')
   return normalizeGeminiModelName(raw)
 }
 
@@ -1442,8 +1442,8 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       const historyFormatted = priorMsgs.map(m => `${m.direction === 'IN' ? 'Khách' : 'Tú Audio'}: ${m.body}`).join('\n')
 
       const apiKey = await getGeminiApiKey()
-      const primaryModel = await getGeminiModel() || 'gemini-2.5-flash-lite'
-      const fallbackModel = primaryModel === 'gemini-2.5-flash' ? 'gemini-flash-latest' : 'gemini-2.5-flash'
+      const primaryModel = await getGeminiModel() || 'gemini-3.6-flash'
+      const fallbackModel = primaryModel === 'gemini-3.5-flash' ? 'gemini-flash-latest' : 'gemini-3.5-flash'
 
       const callGeminiWithRetry = async (targetModel, maxRetries = 1, systemInstruction, userContent) => {
         let lastErr = null

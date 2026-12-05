@@ -240,7 +240,7 @@ let cachedCatalogContext = { data: null, expiresAt: 0 }
 
 const normalizeGeminiModel = (raw) => {
   const m = String(raw || '').trim()
-  if (!m || m === 'gemini-3.8-flash') return 'gemini-2.5-flash-lite'
+  if (!m || m === 'gemini-3.8-flash' || m === 'gemini-2.5-flash-lite' || m === 'gemini-2.5-flash') return 'gemini-3.6-flash'
   return m
 }
 
@@ -446,7 +446,7 @@ ${JSON.stringify(catalogContext)}`
 
     const apiKey = settings.apiKey
     const model = settings.model
-    const candidateModels = [...new Set([model, 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+    const candidateModels = [...new Set([model, 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(Boolean))]
 
     const promptText = systemInstruction + '\n\nQUY TẮC ĐỘ DÀI BẮT BUỘC: Trả lời ngắn gọn tối đa 2 câu, dưới 50 từ, kết thúc bằng dấu câu rõ ràng, không tự bịa giá thiết bị.\n\n' + (recentHistory ? 'LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:\n' + recentHistory + '\n\n' : '') + 'TIN NHẮN MỚI CỦA KHÁCH:\n"' + trimmedMsg + '"\n\nHãy phân tích kỹ ý định thực sự của khách và trả lời đúng trọng tâm câu hỏi, chuẩn phong cách chuyên gia âm thanh Tú Audio:'
 
