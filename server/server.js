@@ -761,22 +761,27 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
           }
         }
         if (extractedCommentId) {
-          const checkReplied = await query('SELECT comment_id FROM facebook_comment_replies WHERE comment_id=$1 AND status=\'SUCCESS\'', [extractedCommentId]).catch(() => ({ rows: [] }))
-          if (checkReplied.rows.length === 0) {
-            const cleanInbounds = normalizedMessages.filter(m =>
-              m.direction === 'IN' &&
-              !m.body.includes('Facebook tạo đoạn chat này vì') &&
-              !m.body.includes('đã trả lời tin nhắn chào mừng tự động')
-            )
-            const commentQuestion = cleanInbounds[cleanInbounds.length - 1]?.body || ''
-            if (commentQuestion) {
-              const cmtAiEnabled = await isFacebookCommentAiEnabled()
-              if (cmtAiEnabled) {
+          const cleanInbounds = normalizedMessages.filter(m =>
+            m.direction === 'IN' &&
+            !m.body.includes('Facebook tạo đoạn chat này vì') &&
+            !m.body.includes('đã trả lời tin nhắn chào mừng tự động')
+          )
+          const commentQuestion = cleanInbounds[cleanInbounds.length - 1]?.body || ''
+          if (commentQuestion) {
+            const cmtAiEnabled = await isFacebookCommentAiEnabled()
+            if (cmtAiEnabled) {
+              const claim = await claimFacebookCommentReply({
+                rawCommentId: extractedCommentId,
+                customerId,
+                userName: resolvedName,
+                commentText: commentQuestion
+              })
+              if (claim.claimed) {
                 const pageToken = await getMetaPageAccessToken()
                 const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
                 const apiKey = await getGeminiApiKey()
                 const model = await getGeminiModel()
-                console.log(`[Facebook Sync Comment] Tự động phản hồi bình luận comment_id=${extractedCommentId} cho khách ${resolvedName}: "${commentQuestion}"`)
+                console.log(`[Facebook Sync Comment] Tự động phản hồi bình luận comment_id=${extractedCommentId} (canonical=${claim.canonicalId}) cho khách ${resolvedName}: "${commentQuestion}"`)
                 handleFacebookComment({
                   commentId: extractedCommentId,
                   postId: null,
@@ -790,19 +795,10 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
                   apiKey,
                   model
                 }).then(async (cmtRes) => {
-                  if (cmtRes?.success) {
-                    await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id)
-                      VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6)
-                      ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id`,
-                      [extractedCommentId, customerId, resolvedName, commentQuestion, cmtRes?.publicReplyText || '', cmtRes?.replyId || null]).catch(() => {})
-                  } else {
-                    await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error)
-                      VALUES ($1, $2, $3, $4, $5, 'FAILED', $6)
-                      ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error`,
-                      [extractedCommentId, customerId, resolvedName, commentQuestion, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
-                  }
-                }).catch(err => {
+                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
+                }).catch(async err => {
                   console.warn('[Facebook Sync Comment Error]:', err.message)
+                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes: { success: false, error: err.message } })
                 })
               }
             }
@@ -855,6 +851,83 @@ const FB_COMMENT_SYNC_INTERVAL_MS = 20000
 const FB_COMMENT_SYNC_STALE_LOCK_MS = 90000
 const FB_COMMENT_MAX_AGE_MS = 72 * 60 * 60 * 1000 // Chỉ tự động trả lời bình luận trong vòng 72 giờ gần nhất
 const FB_COMMENT_FAILED_RETRY_MS = 10 * 60 * 1000 // Chờ 10 phút trước khi thử lại bình luận bị lỗi
+
+// Chuẩn hóa comment_id về đuôi số duy nhất của bình luận Facebook
+// (tránh trùng khi Messenger trả "1938463610660240", Feed trả "1386352129277299_1938463610660240", Video/Webhook trả "4005689949664031_1938463610660240")
+const getCanonicalCommentId = (rawCommentId) => {
+  const s = String(rawCommentId || '').trim()
+  if (!s) return ''
+  const parts = s.split('_').filter(Boolean)
+  return parts[parts.length - 1] || s
+}
+
+// Chiếm quyền trả lời bình luận NGUYÊN TỬ trong DB trước khi gọi Gemini/Meta API (chống 100% trả lời trùng 2 lần)
+const claimFacebookCommentReply = async ({ rawCommentId, customerId, userName, commentText }) => {
+  const canonicalId = getCanonicalCommentId(rawCommentId)
+  if (!canonicalId) return { claimed: false, canonicalId: '' }
+  try {
+    const existing = await query(
+      `SELECT comment_id, status, created_at
+       FROM facebook_comment_replies
+       WHERE comment_id = $1 OR comment_id = $2 OR comment_id LIKE $3
+       ORDER BY CASE status WHEN 'SUCCESS' THEN 0 WHEN 'PROCESSING' THEN 1 ELSE 2 END, created_at DESC
+       LIMIT 1`,
+      [canonicalId, String(rawCommentId).trim(), `%_${canonicalId}`]
+    )
+    if (existing.rows.length > 0) {
+      const row = existing.rows[0]
+      const ageMs = row.created_at ? (Date.now() - Date.parse(row.created_at)) : 0
+      if (row.status === 'SUCCESS') return { claimed: false, canonicalId, reason: 'already_replied' }
+      if (row.status === 'PROCESSING' && ageMs >= 0 && ageMs < 3 * 60 * 1000) return { claimed: false, canonicalId, reason: 'in_progress' }
+      if (row.status === 'FAILED' && ageMs >= 0 && ageMs < FB_COMMENT_FAILED_RETRY_MS) return { claimed: false, canonicalId, reason: 'recent_failed' }
+    }
+
+    const claimRes = await query(
+      `INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
+       VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)
+       ON CONFLICT (comment_id) DO UPDATE
+         SET status = 'PROCESSING',
+             customer_id = EXCLUDED.customer_id,
+             user_name = EXCLUDED.user_name,
+             comment_text = EXCLUDED.comment_text,
+             error = NULL,
+             created_at = CURRENT_TIMESTAMP
+         WHERE (facebook_comment_replies.status = 'FAILED' AND facebook_comment_replies.created_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes')
+            OR (facebook_comment_replies.status = 'PROCESSING' AND facebook_comment_replies.created_at < CURRENT_TIMESTAMP - INTERVAL '3 minutes')
+       RETURNING comment_id`,
+      [canonicalId, customerId || `FB-CMT-${canonicalId}`, userName || 'Khách Facebook', String(commentText || '').slice(0, 2000)]
+    )
+    return { claimed: claimRes.rows.length > 0, canonicalId }
+  } catch (err) {
+    console.warn('[claimFacebookCommentReply Error]:', err.message)
+    return { claimed: false, canonicalId }
+  }
+}
+
+const finalizeFacebookCommentReply = async ({ canonicalId, cmtRes }) => {
+  if (!canonicalId) return
+  try {
+    if (cmtRes?.success) {
+      await query(
+        `UPDATE facebook_comment_replies
+         SET status = 'SUCCESS', public_reply_text = $2, meta_reply_id = $3, error = NULL, created_at = CURRENT_TIMESTAMP
+         WHERE comment_id = $1`,
+        [canonicalId, cmtRes.publicReplyText || '', cmtRes.replyId || null]
+      )
+    } else if (cmtRes?.skipped) {
+      await query(`DELETE FROM facebook_comment_replies WHERE comment_id = $1 AND status = 'PROCESSING'`, [canonicalId])
+    } else {
+      await query(
+        `UPDATE facebook_comment_replies
+         SET status = 'FAILED', public_reply_text = $2, error = $3, created_at = CURRENT_TIMESTAMP
+         WHERE comment_id = $1`,
+        [canonicalId, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']
+      )
+    }
+  } catch (err) {
+    console.warn('[finalizeFacebookCommentReply Error]:', err.message)
+  }
+}
 let fbCommentSyncInFlight = null
 let fbCommentSyncStartedAt = 0
 let fbLastCommentSyncMs = 0
@@ -965,8 +1038,9 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
         const comments = Array.isArray(post.comments?.data) ? post.comments.data : []
         for (const c of comments) {
           if (!c.id || !c.message) continue
-          if (seenCommentIds.has(c.id)) continue
-          seenCommentIds.add(c.id)
+          const canonicalId = getCanonicalCommentId(c.id)
+          if (!canonicalId || seenCommentIds.has(canonicalId)) continue
+          seenCommentIds.add(canonicalId)
 
           if (c.from?.id && String(c.from.id) === String(pageId)) continue // Bỏ qua bình luận của chính Trang
 
@@ -983,19 +1057,19 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
             comments.some(other => other.parent?.id === c.id && String(other.from?.id || '') === String(pageId))
           if (isAlreadyRepliedOnFb) continue
 
-          // 2. Bỏ qua nếu đã ghi nhận trả lời thành công trong database (hoặc vừa lỗi gần đây)
-          const already = await query('SELECT comment_id, status, created_at FROM facebook_comment_replies WHERE comment_id=$1 LIMIT 1', [c.id]).catch(() => ({ rows: [] }))
-          if (already.rows.length > 0) {
-            const row = already.rows[0]
-            if (row.status === 'SUCCESS') continue
-            const lastAttemptMs = row.created_at ? Date.parse(row.created_at) : 0
-            if (row.status === 'FAILED' && lastAttemptMs > 0 && nowMs - lastAttemptMs < FB_COMMENT_FAILED_RETRY_MS) continue
-          }
-
+          // 2. Chiếm quyền trả lời bình luận nguyên tử theo canonicalId (chống trùng tuyệt đối giữa Webhook / Page Sync / Messenger Sync)
           const commentUserId = c.from?.id || null
           const commentUserName = c.from?.name || 'Khách Facebook'
+          const cmtCustomerId = `FB-CMT-${commentUserId || canonicalId}`
+          const claim = await claimFacebookCommentReply({
+            rawCommentId: c.id,
+            customerId: cmtCustomerId,
+            userName: commentUserName,
+            commentText: c.message
+          })
+          if (!claim.claimed) continue
 
-          console.log(`[Page Comment Sync] Đang tự động trả lời bình luận c.id=${c.id} từ ${commentUserName}: "${c.message}"`)
+          console.log(`[Page Comment Sync] Đang tự động trả lời bình luận c.id=${c.id} (canonical=${claim.canonicalId}) từ ${commentUserName}: "${c.message}"`)
           const cmtRes = await handleFacebookComment({
             commentId: c.id,
             postId: post.id,
@@ -1010,19 +1084,8 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
             model
           })
 
-          const cmtCustomerId = `FB-CMT-${commentUserId || c.id}`
-          if (cmtRes?.success) {
-            repliedThisCycle += 1
-            await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id, created_at)
-              VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6, CURRENT_TIMESTAMP)
-              ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id, error=NULL, created_at=CURRENT_TIMESTAMP`,
-              [c.id, cmtCustomerId, commentUserName, c.message, cmtRes.publicReplyText || '', cmtRes.replyId || null]).catch(() => {})
-          } else if (!cmtRes?.skipped) {
-            await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error, created_at)
-              VALUES ($1, $2, $3, $4, $5, 'FAILED', $6, CURRENT_TIMESTAMP)
-              ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error, created_at=CURRENT_TIMESTAMP`,
-              [c.id, cmtCustomerId, commentUserName, c.message, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
-          }
+          if (cmtRes?.success) repliedThisCycle += 1
+          await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
         }
       }
 
@@ -1508,7 +1571,7 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
       for (const change of entry.changes || []) {
         if (change.field === 'feed') {
           const val = change.value || {}
-          if (val.item === 'comment' && (val.verb === 'add' || val.verb === 'edit')) {
+          if (val.item === 'comment' && val.verb === 'add') {
             const commentId = val.comment_id
             const postId = val.post_id
             const parentId = val.parent_id || null
@@ -1517,8 +1580,15 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
 
             isFacebookCommentAiEnabled().then(async enabled => {
               if (!enabled || !commentId) return
-              const alreadyReplied = await query('SELECT comment_id FROM facebook_comment_replies WHERE comment_id=$1 AND status=\'SUCCESS\' LIMIT 1', [commentId]).catch(() => ({ rows: [] }))
-              if (alreadyReplied.rows.length > 0) return
+              const cmtCustomerId = `FB-CMT-${fromUser.id || getCanonicalCommentId(commentId)}`
+              const claim = await claimFacebookCommentReply({
+                rawCommentId: commentId,
+                customerId: cmtCustomerId,
+                userName: fromUser.name || 'Khách Facebook',
+                commentText: text
+              })
+              if (!claim.claimed) return
+
               const apiKey = await getGeminiApiKey()
               const model = await getGeminiModel()
               const pageToken = await getMetaPageAccessToken()
@@ -1536,18 +1606,7 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
                 apiKey,
                 model
               })
-              const cmtCustomerId = `FB-CMT-${fromUser.id || commentId}`
-              if (cmtRes?.success) {
-                await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, meta_reply_id, created_at)
-                  VALUES ($1, $2, $3, $4, $5, 'SUCCESS', $6, CURRENT_TIMESTAMP)
-                  ON CONFLICT (comment_id) DO UPDATE SET status='SUCCESS', public_reply_text=EXCLUDED.public_reply_text, meta_reply_id=EXCLUDED.meta_reply_id, error=NULL, created_at=CURRENT_TIMESTAMP`,
-                  [commentId, cmtCustomerId, fromUser.name || 'Khách Facebook', text, cmtRes.publicReplyText || '', cmtRes.replyId || null]).catch(() => {})
-              } else if (!cmtRes?.skipped) {
-                await query(`INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, error, created_at)
-                  VALUES ($1, $2, $3, $4, $5, 'FAILED', $6, CURRENT_TIMESTAMP)
-                  ON CONFLICT (comment_id) DO UPDATE SET status='FAILED', error=EXCLUDED.error, created_at=CURRENT_TIMESTAMP`,
-                  [commentId, cmtCustomerId, fromUser.name || 'Khách Facebook', text, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']).catch(() => {})
-              }
+              await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
             }).catch(err => {
               console.error('[Comment Webhook Error]:', err.message)
             })
