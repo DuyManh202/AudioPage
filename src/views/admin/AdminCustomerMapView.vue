@@ -408,42 +408,46 @@
               <div
                 v-for="(customer, idx) in visibleCustomers"
                 :key="`${customer.recordType}:${customer.id}`"
-                :class="['xanhsm-customer-card', { active: selected?.id === customer.id, 'is-custom': customer.recordType === 'CUSTOM' }]"
+                :class="['xanhsm-customer-card', { active: selected?.id === customer.id, 'is-custom': customer.recordType === 'CUSTOM', 'is-schedule': customer.recordType === 'SCHEDULE' }]"
                 @click="focusAndSelectCustomer(customer)"
               >
-                <div class="card-left">
-                  <span class="card-num" :class="{ custom: customer.recordType === 'CUSTOM', schedule: customer.recordType === 'SCHEDULE', fb: customer.recordType === 'FACEBOOK' }">
-                    {{ customer.recordType === 'SCHEDULE' ? '📅' : (customer.recordType === 'CUSTOM' ? '📍' : (customer.recordType === 'FACEBOOK' ? '💬' : '📋')) }}
-                  </span>
-                  <div class="card-info">
-                    <div class="card-name-row">
-                      <span class="source-pill" :class="customer.recordType.toLowerCase()">
-                        {{ sourceLabel(customer) }}
-                      </span>
-                      <strong class="card-cust-name">{{ customer.customerName }}</strong>
-                      <span :class="['card-status-badge', { visited: customer.visitedAt }]">
-                        {{ customer.visitedAt ? '✓ Đã đi' : '● Chưa đi' }}
-                      </span>
-                    </div>
-                    <p class="card-address">
-                      📍 {{ customerArea(customer) }}
-                    </p>
-                    <span v-if="customer.interest || customer.notes" class="card-interest">
-                      {{ customer.recordType === 'SCHEDULE' ? customer.interest : (customer.notes || customer.interest) }}
+                <div class="card-top-row">
+                  <div class="card-top-badges">
+                    <span class="source-pill" :class="customer.recordType.toLowerCase()">
+                      {{ sourceLabel(customer) }}
+                    </span>
+                    <span :class="['card-status-badge', { visited: customer.visitedAt }]">
+                      {{ customer.visitedAt ? '✓ Đã đi' : '● Chưa đi' }}
                     </span>
                   </div>
+                  <div class="card-right">
+                    <span class="card-km">~{{ distanceFromStore(customer) }} km</span>
+                    <a
+                      v-if="customer.phone"
+                      :href="`tel:${customer.phone}`"
+                      class="card-call-btn"
+                      title="Gọi ngay"
+                      @click.stop
+                    >
+                      📞
+                    </a>
+                  </div>
                 </div>
-                <div class="card-right">
-                  <span class="card-km">~{{ distanceFromStore(customer) }} km</span>
-                  <a
-                    v-if="customer.phone"
-                    :href="`tel:${customer.phone}`"
-                    class="card-call-btn"
-                    title="Gọi ngay"
-                    @click.stop
-                  >
-                    📞
-                  </a>
+
+                <div class="card-body-full">
+                  <strong class="card-cust-name">{{ customer.customerName }}</strong>
+                  <p class="card-address">
+                    📍 {{ customerArea(customer) }}<template v-if="customer.phone"> · 📞 {{ customer.phone }}</template>
+                  </p>
+                  <div v-if="customer.interest || customer.notes" class="card-interest">
+                    <template v-if="customer.recordType === 'SCHEDULE'">
+                      <div>{{ customer.interest }}</div>
+                      <div v-if="customer.notes" class="card-interest-note">{{ customer.notes }}</div>
+                    </template>
+                    <template v-else>
+                      {{ customer.notes || customer.interest }}
+                    </template>
+                  </div>
                 </div>
               </div>
               <p v-if="!visibleCustomers.length" class="map-empty">
@@ -3409,9 +3413,10 @@ onBeforeUnmount(() => {
   }
   .xanhsm-customer-card {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 11px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 12px 14px;
     border: 1px solid #e2e8f0;
     border-radius: 14px;
     background: #ffffff;
@@ -3419,51 +3424,45 @@ onBeforeUnmount(() => {
     transition: all 0.15s ease;
     -webkit-tap-highlight-color: transparent;
   }
+  .xanhsm-customer-card.is-schedule {
+    border-color: #a7f3d0;
+    background: #f0fdf4;
+  }
   .xanhsm-customer-card:active {
     background: #f8fafc;
     border-color: #00b1a9;
   }
-  .card-left {
+  .card-top-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-top-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     min-width: 0;
-    flex: 1;
   }
-  .card-num {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: #f1f5f9;
-    color: #475569;
-    font-weight: 800;
-    font-size: 0.72rem;
-    flex: none;
-  }
-  .card-info {
+  .card-body-full {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
     min-width: 0;
   }
-  .card-name-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .card-name-row strong {
-    font-size: 0.88rem;
+  .card-cust-name {
+    font-size: 0.96rem;
+    font-weight: 800;
     color: #0f172a;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
   }
   .card-status-badge {
-    font-size: 0.62rem;
+    font-size: 0.66rem;
     font-weight: 700;
-    padding: 1px 6px;
+    padding: 2px 7px;
     border-radius: 999px;
     background: #fee2e2;
     color: #b91c1c;
@@ -3474,47 +3473,59 @@ onBeforeUnmount(() => {
     color: #15803d;
   }
   .card-address {
-    font-size: 0.74rem;
-    color: #64748b;
+    font-size: 0.78rem;
+    color: #475569;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.38;
+    white-space: normal;
+    word-break: break-word;
   }
   .card-interest {
-    font-size: 0.7rem;
-    color: #008080;
+    font-size: 0.8rem;
+    color: #0f766e;
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.45;
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-top: 2px;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .card-interest-note {
+    margin-top: 3px;
+    color: #334155;
+    font-weight: 500;
+    font-size: 0.76rem;
   }
   .card-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex: none;
-    margin-left: 8px;
   }
   .card-km {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 800;
-    color: #00b1a9;
+    color: #008080;
     background: #e6fffa;
     padding: 4px 8px;
     border-radius: 8px;
+    white-space: nowrap;
   }
   .card-call-btn {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     background: #00b1a9;
     color: white;
     text-decoration: none;
     font-size: 0.85rem;
     box-shadow: 0 2px 6px rgba(0, 177, 169, 0.35);
+    flex: none;
   }
 
   /* TRẠNG THÁI 3: DETAIL (CHI TIẾT KHÁCH HÀNG KIỂU CUỐC XE XANH SM) */
@@ -3586,8 +3597,11 @@ onBeforeUnmount(() => {
     color: #64748b;
   }
   .detail-product-info strong {
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     color: #0f172a;
+    line-height: 1.45;
+    white-space: normal;
+    word-break: break-word;
   }
 
   /* HÀNG NÚT BẤM TO CHUẨN XANH SM */
