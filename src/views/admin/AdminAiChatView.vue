@@ -1,656 +1,752 @@
 ﻿<template>
-  <div class="admin-ai-view">
-    <!-- Header -->
-    <header class="view-header">
-      <div>
-        <div class="breadcrumb">
-          <span>Tú Audio CRM</span>
-          <span class="sep">/</span>
-          <span class="current">Trợ Lý AI Chatbot</span>
+  <div class="ai-console-page">
+    <!-- 1. SLIM COMMAND HEADER -->
+    <header class="ai-hero-bar">
+      <div class="ai-hero-left">
+        <div class="ai-hero-title-row">
+          <h1 class="ai-hero-title">Trung Tâm Điều Hành AI</h1>
+          <span
+            class="ai-status-pill"
+            :class="{
+              'is-ready': geminiConfigured && quotaData?.liveStatus !== 'QUOTA_EXCEEDED' && quotaData?.liveStatus !== 'KEY_ERROR',
+              'is-danger': !geminiConfigured || quotaData?.liveStatus === 'QUOTA_EXCEEDED' || quotaData?.liveStatus === 'KEY_ERROR'
+            }"
+          >
+            <span class="status-dot"></span>
+            <template v-if="!geminiConfigured">Chưa cấu hình API Key</template>
+            <template v-else-if="quotaData?.liveStatus === 'QUOTA_EXCEEDED'">Hết hạn mức (429)</template>
+            <template v-else-if="quotaData?.liveStatus === 'KEY_ERROR'">Lỗi API Key</template>
+            <template v-else>Sẵn sàng · {{ activeModel }}</template>
+          </span>
         </div>
-        <h1 class="view-title">Trung Tâm Điều Hành &amp; Thử Nghiệm AI Chatbot</h1>
-        <p class="view-sub">
-          Hệ thống AI chuyên gia âm thanh 24/7 (Google Gemini), theo dõi trực tiếp mức giới hạn token/lượt gọi và tự động đẩy khách có SĐT lên Bản Đồ Khách Hàng.
+        <p class="ai-hero-sub">
+          Điều phối 3 kênh AI tự động, giám sát token Gemini trực tiếp và huấn luyện kịch bản tư vấn chuẩn Tú Audio.
         </p>
       </div>
 
-      <div class="header-actions">
-        <a href="/" target="_blank" class="adm-btn adm-btn-blue">
-          <AdminIcon name="globe" :size="16" />
-          <span>Mở Web Khách Hàng (Xem Widget)</span>
+      <div class="ai-hero-actions">
+        <button
+          type="button"
+          class="ai-btn ai-btn-secondary ai-btn-mono"
+          @click="showTokenModal = true"
+          title="Cấu hình hoặc thay đổi Google Gemini API Key"
+        >
+          <span>🔑</span>
+          <span>{{ hasKey ? (maskedKey || 'Đổi API Key') : 'Nhập API Key' }}</span>
+        </button>
+        <a href="/" target="_blank" rel="noopener" class="ai-btn ai-btn-secondary">
+          <AdminIcon name="globe" :size="15" />
+          <span>Xem Web</span>
         </a>
-        <router-link to="/admin/customer-map" class="adm-btn adm-btn-gold">
-          <AdminIcon name="map" :size="16" />
-          <span>Xem Bản Đồ Khách Hàng</span>
+        <router-link to="/admin/customer-map" class="ai-btn ai-btn-gold">
+          <AdminIcon name="map" :size="15" />
+          <span>Bản Đồ Khách</span>
         </router-link>
       </div>
     </header>
 
-    <!-- Bảng Điều Khiển Bật / Tắt AI Chatbot Trực Tuyến -->
-    <section class="ai-control-panel adm-card">
-      <div class="control-panel-header">
-        <div class="control-header-left">
-          <span class="control-icon">⚡</span>
-          <div>
-            <h2 class="control-title">Trung Tâm Bật / Tắt AI Chatbot</h2>
-            <p class="control-sub">Chủ động Bật hoặc Tắt tính năng AI tự động trên từng kênh của Tú Audio</p>
+    <!-- 2. TOP 2-COLUMN BENTO CONTROL & TELEMETRY -->
+    <section class="ai-bento-grid">
+      <!-- BENTO LEFT: 3-CHANNEL AI SWITCHES -->
+      <article class="bento-card channels-card">
+        <div class="bento-card-head">
+          <div class="bento-head-title">
+            <span class="bento-icon-badge amber">⚡</span>
+            <div>
+              <h2>Kênh Vận Hành AI</h2>
+              <p>Bật / tắt phản hồi tự động độc lập từng kênh</p>
+            </div>
           </div>
-        </div>
-        <div class="control-header-status">
-          <span class="gemini-pill" :class="{ active: geminiConfigured && quotaData?.liveStatus !== 'QUOTA_EXCEEDED', danger: quotaData?.liveStatus === 'QUOTA_EXCEEDED' || quotaData?.liveStatus === 'KEY_ERROR' }">
-            <template v-if="!geminiConfigured">🔴 Gemini AI: Chưa cấu hình Token</template>
-            <template v-else-if="quotaData?.liveStatus === 'QUOTA_EXCEEDED'">🔴 Gemini AI: Hết hạn mức (429)</template>
-            <template v-else-if="quotaData?.liveStatus === 'KEY_ERROR'">🔴 Gemini AI: Lỗi API Key</template>
-            <template v-else>🟢 Gemini AI: Sẵn Sàng ({{ activeModel }})</template>
+          <span class="bento-count-chip" :class="{ 'all-on': activeChannelsCount === 3, 'all-off': activeChannelsCount === 0 }">
+            {{ activeChannelsCount }}/3 đang bật
           </span>
-          <button type="button" class="token-config-btn" @click="showTokenModal = true">
-            🔑 {{ hasKey ? (maskedKey ? maskedKey : 'Đổi Token') : 'Nhập Token AI' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Bảng Theo Dõi Mức Giới Hạn Token & Hạn Mức Quota Thực Tế -->
-      <div v-if="quotaData" class="quota-monitor-box">
-        <div class="quota-monitor-head">
-          <div class="quota-head-info">
-            <strong>📊 Mức Giới Hạn Token &amp; Hạn Mức Ngày ({{ quotaData.limits?.tier || 'Free Tier' }})</strong>
-            <span class="quota-reset-tag">
-              ⏰ Reset hạn mức lúc <b>{{ quotaData.resetWindow?.vnResetTime || '15:00' }}</b> ({{ formatCountdown(quotaData.resetWindow?.msUntilReset) }})
-            </span>
-          </div>
-          <div class="quota-head-actions">
-            <button
-              type="button"
-              class="quota-probe-btn"
-              :disabled="probingQuota"
-              @click="loadAiQuota(true)"
-              title="Gọi kiểm tra trực tiếp từng model Gemini trên API Key hiện tại"
-            >
-              {{ probingQuota ? 'Đang kiểm tra…' : '🔍 Kiểm tra hạn mức thực tế' }}
-            </button>
-          </div>
         </div>
 
-        <div class="quota-meters-grid">
-          <!-- Thanh 1: Lượt gọi hôm nay -->
-          <div class="quota-meter-card">
-            <div class="meter-top">
-              <span class="meter-lbl">Lượt gọi AI hôm nay (RPD)</span>
-              <span class="meter-val" :class="{ danger: quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 }">
-                {{ quotaData.usage.requestsToday.toLocaleString('vi-VN') }} / {{ quotaData.limits.rpd.toLocaleString('vi-VN') }} lượt
-                <small>({{ quotaData.usage.dailyPct }}%)</small>
+        <div class="channels-list">
+          <!-- Channel 1: Website -->
+          <div class="channel-row" :class="{ active: webAiEnabled }">
+            <div class="channel-icon" :class="{ on: webAiEnabled }">🌐</div>
+            <div class="channel-meta">
+              <div class="channel-title-line">
+                <strong>Chatbot Website</strong>
+                <span class="channel-tag">amek.io.vn</span>
+              </div>
+              <p>Nút chat nổi 24/7 tư vấn giá dàn, cấu hình và bắt SĐT lên bản đồ.</p>
+            </div>
+            <div class="channel-switch-col">
+              <button
+                type="button"
+                class="ios-switch"
+                :class="{ checked: webAiEnabled }"
+                :disabled="savingKey === 'web'"
+                :aria-pressed="webAiEnabled"
+                :title="webAiEnabled ? 'Tắt Chatbot Website' : 'Bật Chatbot Website'"
+                @click="toggleWebAi"
+              >
+                <span class="ios-knob"></span>
+              </button>
+              <span class="switch-state" :class="webAiEnabled ? 'on' : 'off'">
+                {{ savingKey === 'web' ? '...' : (webAiEnabled ? 'BẬT' : 'TẮT') }}
               </span>
             </div>
-            <div class="meter-track">
-              <div
-                class="meter-fill"
-                :class="quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 ? 'fill-danger' : (quotaData.usage.dailyPct >= 70 ? 'fill-warn' : 'fill-ok')"
-                :style="{ width: (quotaData.liveStatus === 'QUOTA_EXCEEDED' ? 100 : Math.min(100, quotaData.usage.dailyPct)) + '%' }"
-              ></div>
-            </div>
-            <div class="meter-sub">
-              <span>Thành công: <b>{{ quotaData.usage.okCallsToday }}</b> · Lỗi 429: <b :class="{ 'text-red': quotaData.usage.quota429Today > 0 }">{{ quotaData.usage.quota429Today }}</b></span>
-              <span>Model chính: <b>{{ quotaData.activeModel }}</b></span>
-            </div>
           </div>
 
-          <!-- Thanh 2: Token đã tiêu thụ hôm nay + TPM -->
-          <div class="quota-meter-card">
-            <div class="meter-top">
-              <span class="meter-lbl">Token đã dùng hôm nay &amp; Tốc độ/phút (TPM)</span>
-              <span class="meter-val">
-                {{ quotaData.usage.totalTokensToday.toLocaleString('vi-VN') }} token
+          <!-- Channel 2: Messenger -->
+          <div class="channel-row" :class="{ active: facebookAiEnabled }">
+            <div class="channel-icon" :class="{ on: facebookAiEnabled }">💬</div>
+            <div class="channel-meta">
+              <div class="channel-title-line">
+                <strong>AI Messenger Fanpage</strong>
+                <span class="channel-tag">Inbox</span>
+              </div>
+              <p>Tự động phản hồi tin nhắn khách mới, xin SĐT và nhường khi người thật chat.</p>
+            </div>
+            <div class="channel-switch-col">
+              <button
+                type="button"
+                class="ios-switch"
+                :class="{ checked: facebookAiEnabled }"
+                :disabled="savingKey === 'fb'"
+                :aria-pressed="facebookAiEnabled"
+                :title="facebookAiEnabled ? 'Tắt AI Messenger' : 'Bật AI Messenger'"
+                @click="toggleFacebookAi"
+              >
+                <span class="ios-knob"></span>
+              </button>
+              <span class="switch-state" :class="facebookAiEnabled ? 'on' : 'off'">
+                {{ savingKey === 'fb' ? '...' : (facebookAiEnabled ? 'BẬT' : 'TẮT') }}
               </span>
             </div>
-            <div class="meter-track">
-              <div
-                class="meter-fill fill-blue"
-                :style="{ width: Math.max(quotaData.usage.totalTokensToday > 0 ? 4 : 0, Math.min(100, quotaData.usage.tpmPct)) + '%' }"
-              ></div>
-            </div>
-            <div class="meter-sub">
-              <span>Đầu vào: <b>{{ quotaData.usage.promptTokensToday.toLocaleString('vi-VN') }}</b> · Đầu ra: <b>{{ quotaData.usage.outputTokensToday.toLocaleString('vi-VN') }}</b></span>
-              <span>1 phút qua: <b>{{ quotaData.usage.tpmTokens.toLocaleString('vi-VN') }} / {{ quotaData.limits.tpm.toLocaleString('vi-VN') }} TPM</b> ({{ quotaData.usage.rpmCalls }}/{{ quotaData.limits.rpm }} RPM)</span>
-            </div>
           </div>
-        </div>
 
-        <!-- Kết quả kiểm tra live từng model dự phòng -->
-        <div v-if="quotaData.probe?.results?.length" class="quota-probe-grid">
-          <div
-            v-for="item in quotaData.probe.results"
-            :key="item.model"
-            :class="['probe-model-pill', item.state === 'OK' ? 'is-ok' : 'is-err', { 'is-active': item.model === activeModel }]"
-          >
-            <div class="probe-model-info">
-              <strong>{{ item.model }}</strong>
-              <small>{{ item.state === 'OK' ? '✅ Còn hạn mức (200)' : (item.state === 'QUOTA_EXCEEDED' ? '⛔ Hết hạn mức (429)' : `⚠ Lỗi (${item.httpStatus || 'ERR'})`) }}</small>
+          <!-- Channel 3: Facebook Comments -->
+          <div class="channel-row" :class="{ active: facebookCommentAiEnabled }">
+            <div class="channel-icon" :class="{ on: facebookCommentAiEnabled }">📝</div>
+            <div class="channel-meta">
+              <div class="channel-title-line">
+                <strong>AI Bình Luận Fanpage</strong>
+                <span class="channel-tag">Comment</span>
+              </div>
+              <p>Tự ẩn bình luận chứa SĐT và trả lời kèm 2 link Nhóm Zalo &amp; Lịch trình.</p>
             </div>
-            <button
-              v-if="item.state === 'OK' && item.model !== activeModel"
-              type="button"
-              class="probe-use-btn"
-              :disabled="switchingModel"
-              @click="switchActiveModel(item.model)"
-            >
-              Dùng model này
-            </button>
-            <span v-else-if="item.model === activeModel" class="probe-current-tag">Đang dùng</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="ai-switches-grid">
-        <!-- Switch 1: AI Website -->
-        <div class="ai-switch-card" :class="{ active: webAiEnabled }">
-          <div class="switch-content">
-            <div class="switch-badge-row">
-              <span class="status-indicator-chip" :class="webAiEnabled ? 'chip-on' : 'chip-off'">
-                {{ webAiEnabled ? '● ĐANG BẬT' : '○ ĐÃ TẮT' }}
+            <div class="channel-switch-col">
+              <button
+                type="button"
+                class="ios-switch"
+                :class="{ checked: facebookCommentAiEnabled }"
+                :disabled="savingKey === 'comment'"
+                :aria-pressed="facebookCommentAiEnabled"
+                :title="facebookCommentAiEnabled ? 'Tắt AI Bình Luận' : 'Bật AI Bình Luận'"
+                @click="toggleCommentAi"
+              >
+                <span class="ios-knob"></span>
+              </button>
+              <span class="switch-state" :class="facebookCommentAiEnabled ? 'on' : 'off'">
+                {{ savingKey === 'comment' ? '...' : (facebookCommentAiEnabled ? 'BẬT' : 'TẮT') }}
               </span>
-              <span class="switch-channel-tag">Kênh: Website Amek.io.vn</span>
             </div>
-            <h3 class="switch-name">Chatbot AI Trên Website</h3>
-            <p class="switch-desc">
-              Khi BẬT: Khách truy cập web sẽ thấy nút chat tròn nổi ở góc dưới, có thể hỏi giá dàn, cấu hình và xin tư vấn 24/7.<br>
-              Khi TẮT: Widget chat trên website sẽ tự động ẩn hoàn toàn.
-            </p>
-          </div>
-          <div class="switch-action-wrap">
-            <button
-              type="button"
-              class="modern-toggle-btn"
-              :class="{ checked: webAiEnabled }"
-              :disabled="savingKey === 'web'"
-              @click="toggleWebAi"
-              :title="webAiEnabled ? 'Bấm để Tắt AI Website' : 'Bấm để Bật AI Website'"
-            >
-              <span class="toggle-knob"></span>
-            </button>
-            <span class="toggle-label-text">{{ webAiEnabled ? 'BẬT' : 'TẮT' }}</span>
           </div>
         </div>
+      </article>
 
-        <!-- Switch 2: AI Fanpage Facebook -->
-        <div class="ai-switch-card" :class="{ active: facebookAiEnabled }">
-          <div class="switch-content">
-            <div class="switch-badge-row">
-              <span class="status-indicator-chip" :class="facebookAiEnabled ? 'chip-on' : 'chip-off'">
-                {{ facebookAiEnabled ? '● ĐANG BẬT' : '○ ĐÃ TẮT' }}
-              </span>
-              <span class="switch-channel-tag">Kênh: Fanpage Messenger</span>
-            </div>
-            <h3 class="switch-name">AI Tự Động Trả Lời Fanpage</h3>
-            <p class="switch-desc">
-              Khi BẬT: AI Gemini sẽ tự động phản hồi ngay lập tức khi khách gửi tin nhắn đầu tiên tới Fanpage, hỗ trợ tư vấn và xin SĐT.<br>
-              Khi TẮT: AI sẽ không tự động gửi bất kỳ tin nhắn nào, nhường quyền hoàn toàn cho anh Tú và nhân sự trực tiếp chat.
-            </p>
-          </div>
-          <div class="switch-action-wrap">
-            <button
-              type="button"
-              class="modern-toggle-btn"
-              :class="{ checked: facebookAiEnabled }"
-              :disabled="savingKey === 'fb'"
-              @click="toggleFacebookAi"
-              :title="facebookAiEnabled ? 'Bấm để Tắt AI Fanpage' : 'Bấm để Bật AI Fanpage'"
-            >
-              <span class="toggle-knob"></span>
-            </button>
-            <span class="toggle-label-text">{{ facebookAiEnabled ? 'BẬT' : 'TẮT' }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Modal Nhập / Đổi Gemini API Key -->
-    <div v-if="showTokenModal" class="token-modal-backdrop" @click="showTokenModal = false">
-      <div class="token-modal-card" @click.stop>
-        <div class="modal-head">
-          <div class="head-left">
-            <span class="modal-icon">🔑</span>
+      <!-- BENTO RIGHT: LIVE QUOTA, TOKEN TELEMETRY & MODEL MATRIX -->
+      <article class="bento-card quota-card">
+        <div class="bento-card-head">
+          <div class="bento-head-title">
+            <span class="bento-icon-badge blue">📊</span>
             <div>
-              <h3>Cấu Hình Google Gemini API Key</h3>
-              <p>Token được lưu an toàn trong CSDL PostgreSQL, dùng cho cả Web & Fanpage</p>
-            </div>
-          </div>
-          <button type="button" class="modal-close-btn" @click="showTokenModal = false">✕</button>
-        </div>
-
-        <form class="token-modal-form" @submit.prevent="saveApiKey">
-          <div v-if="hasKey" class="current-token-info">
-            <span class="token-tag">Token hiện tại:</span>
-            <code>{{ maskedKey }}</code>
-          </div>
-          <label class="token-input-label">
-            <span>{{ hasKey ? 'Nhập Token mới (để thay thế):' : 'Dán Google Gemini API Key vào đây:' }}</span>
-            <input 
-              v-model="inputApiKey" 
-              type="text" 
-              placeholder="VD: AIzaSy... hoặc AQ.Ab8RN..." 
-              required
-            />
-          </label>
-          <div class="modal-actions">
-            <button type="button" class="adm-btn adm-btn-light" @click="showTokenModal = false">Hủy bỏ</button>
-            <button type="submit" class="adm-btn adm-btn-blue" :disabled="savingToken">
-              {{ savingToken ? 'Đang lưu…' : 'Lưu Token Ngay' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Thanh Điều Hướng Chức Năng (Tabs) -->
-    <div class="ai-tabs-nav">
-      <button
-        type="button"
-        class="ai-tab-btn"
-        :class="{ active: activeTab === 'training' }"
-        @click="activeTab = 'training'"
-      >
-        <span class="tab-icon">🎯</span>
-        <span class="tab-title">Đào Tạo Tâm Lý Khách Hàng (AI Training Hub)</span>
-        <span class="tab-badge">{{ trainingRules.length }} kịch bản</span>
-      </button>
-
-      <button
-        type="button"
-        class="ai-tab-btn"
-        :class="{ active: activeTab === 'testing' }"
-        @click="activeTab = 'testing'"
-      >
-        <span class="tab-icon">💬</span>
-        <span class="tab-title">Cửa Sổ Thử Nghiệm Chat Trực Tiếp</span>
-      </button>
-    </div>
-
-    <!-- TAB 1: KHU VỰC ĐÀO TẠO TÂM LÝ KHÁCH HÀNG (AI TRAINING HUB) -->
-    <div v-if="activeTab === 'training'" class="training-hub-wrapper">
-      <!-- Toolbar & Thống Kê Nhanh -->
-      <div class="training-toolbar adm-card">
-        <div class="toolbar-info">
-          <div class="toolbar-title-wrap">
-            <span class="toolbar-icon">🧠</span>
-            <div>
-              <h2 class="toolbar-title">Bộ Não Đọc Vị Tâm Lý &amp; Kịch Bản Chốt Sale AI</h2>
-              <p class="toolbar-desc">
-                Huấn luyện AI cách đọc vị nỗi đau tâm lý từng khách hàng (hú rít, mua đi bán lại, cần thợ tại nhà, dò giá...),
-                xuất chiêu đúng tâm lý và khéo léo xin số Zalo/điện thoại theo chuẩn phong cách chuyên gia âm thanh Tú Audio.
+              <div class="quota-title-inline">
+                <h2>Hạn Mức Token &amp; Model</h2>
+                <span class="tier-badge">{{ quotaData?.limits?.tier || 'Free Tier' }}</span>
+              </div>
+              <p v-if="quotaData?.resetWindow">
+                Reset lúc <strong>{{ quotaData.resetWindow.vnResetTime || '15:00' }}</strong>
+                ({{ formatCountdown(quotaData.resetWindow.msUntilReset) }})
               </p>
+              <p v-else>Theo dõi lượt gọi RPD, tốc độ TPM/RPM và model dự phòng</p>
             </div>
           </div>
-          <div class="training-stats">
-            <span class="stat-pill active">
-              🟢 Đang kích hoạt: <strong>{{ activeRulesCount }}/{{ trainingRules.length }}</strong> kịch bản
-            </span>
-            <span class="stat-pill info">
-              ⚡ Tự động nạp: <strong>Gemini 3.8 Flash</strong>
-            </span>
-          </div>
-        </div>
 
-        <div class="toolbar-actions">
           <button
             type="button"
-            class="adm-btn adm-btn-purple"
+            class="ai-btn ai-btn-secondary ai-btn-sm"
+            :disabled="probingQuota"
+            @click="loadAiQuota(true)"
+            title="Kiểm tra kết nối trực tiếp tới từng model Gemini trên API Key hiện tại"
+          >
+            <span>{{ probingQuota ? '⏳' : '🔍' }}</span>
+            <span>{{ probingQuota ? 'Đang đo...' : 'Kiểm tra thực tế' }}</span>
+          </button>
+        </div>
+
+        <div v-if="quotaData" class="telemetry-body">
+          <!-- 2 Metric Blocks -->
+          <div class="metrics-pair">
+            <!-- Metric 1: RPD -->
+            <div class="metric-box">
+              <div class="metric-label-row">
+                <span class="metric-label">Lượt gọi hôm nay (RPD)</span>
+                <span
+                  class="metric-pct-badge"
+                  :class="quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 ? 'danger' : (quotaData.usage.dailyPct >= 70 ? 'warn' : 'ok')"
+                >
+                  {{ quotaData.usage.dailyPct }}%
+                </span>
+              </div>
+              <div class="metric-big-num" :class="{ danger: quotaData.liveStatus === 'QUOTA_EXCEEDED' }">
+                <strong>{{ quotaData.usage.requestsToday.toLocaleString('vi-VN') }}</strong>
+                <span>/ {{ quotaData.limits.rpd.toLocaleString('vi-VN') }} lượt</span>
+              </div>
+              <div class="metric-bar-track">
+                <div
+                  class="metric-bar-fill"
+                  :class="quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 ? 'fill-danger' : (quotaData.usage.dailyPct >= 70 ? 'fill-warn' : 'fill-ok')"
+                  :style="{ width: (quotaData.liveStatus === 'QUOTA_EXCEEDED' ? 100 : Math.max(quotaData.usage.requestsToday > 0 ? 3 : 0, Math.min(100, quotaData.usage.dailyPct))) + '%' }"
+                ></div>
+              </div>
+              <div class="metric-foot">
+                <span>OK: <b>{{ quotaData.usage.okCallsToday }}</b> · 429: <b :class="{ 'text-danger': quotaData.usage.quota429Today > 0 }">{{ quotaData.usage.quota429Today }}</b></span>
+                <span class="mono-dim">{{ quotaData.activeModel }}</span>
+              </div>
+            </div>
+
+            <!-- Metric 2: Tokens & TPM -->
+            <div class="metric-box">
+              <div class="metric-label-row">
+                <span class="metric-label">Token tiêu thụ &amp; Tốc độ</span>
+                <span class="metric-pct-badge neutral">
+                  {{ quotaData.usage.rpmCalls }}/{{ quotaData.limits.rpm }} RPM
+                </span>
+              </div>
+              <div class="metric-big-num">
+                <strong>{{ quotaData.usage.totalTokensToday.toLocaleString('vi-VN') }}</strong>
+                <span>token hôm nay</span>
+              </div>
+              <div class="metric-bar-track">
+                <div
+                  class="metric-bar-fill fill-blue"
+                  :style="{ width: Math.max(quotaData.usage.totalTokensToday > 0 ? 4 : 0, Math.min(100, quotaData.usage.tpmPct)) + '%' }"
+                ></div>
+              </div>
+              <div class="metric-foot">
+                <span>Vào: <b>{{ quotaData.usage.promptTokensToday.toLocaleString('vi-VN') }}</b> · Ra: <b>{{ quotaData.usage.outputTokensToday.toLocaleString('vi-VN') }}</b></span>
+                <span>1p: <b>{{ quotaData.usage.tpmTokens.toLocaleString('vi-VN') }}</b>/{{ (quotaData.limits.tpm / 1000).toFixed(0) }}k</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Model Selector Matrix -->
+          <div class="model-matrix-wrap">
+            <div class="matrix-label-row">
+              <span class="matrix-title">Chuyển đổi Model Gemini (1 chạm)</span>
+              <span v-if="!quotaData.probe?.results?.length" class="matrix-hint">
+                Bấm “Kiểm tra thực tế” để đo trạng thái HTTP 200/429 của 4 model dự phòng
+              </span>
+            </div>
+
+            <div v-if="quotaData.probe?.results?.length" class="model-matrix">
+              <div
+                v-for="item in quotaData.probe.results"
+                :key="item.model"
+                class="model-tile"
+                :class="{
+                  'is-active': item.model === activeModel,
+                  'is-ok': item.state === 'OK',
+                  'is-err': item.state !== 'OK'
+                }"
+              >
+                <div class="model-tile-top">
+                  <span class="model-dot" :class="item.state === 'OK' ? 'ok' : 'err'"></span>
+                  <strong class="model-name" :title="item.model">{{ item.model }}</strong>
+                </div>
+                <div class="model-tile-bottom">
+                  <span class="model-http">
+                    {{ item.state === 'OK' ? '200 OK' : (item.state === 'QUOTA_EXCEEDED' ? '429 Hết' : `Lỗi ${item.httpStatus || ''}`) }}
+                  </span>
+                  <span v-if="item.model === activeModel" class="model-using-tag">Đang dùng</span>
+                  <button
+                    v-else-if="item.state === 'OK'"
+                    type="button"
+                    class="model-select-btn"
+                    :disabled="switchingModel"
+                    @click="switchActiveModel(item.model)"
+                  >
+                    Chọn
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="model-fallback-strip">
+              <span class="fallback-active-chip">
+                <span class="model-dot ok"></span>
+                Model chính hiện tại: <code>{{ activeModel }}</code>
+              </span>
+              <button
+                type="button"
+                class="text-action-link"
+                :disabled="probingQuota"
+                @click="loadAiQuota(true)"
+              >
+                Đo toàn bộ model ngay →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="telemetry-loading">
+          <span>Đang tải dữ liệu hạn mức Gemini từ máy chủ...</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- 3. UNIFIED WORKSPACE SHELL (TRAINING HUB + TEST CONSOLE) -->
+    <section class="ai-workspace-shell">
+      <!-- Unified Topbar: Segmented Tabs Left + Contextual Actions Right -->
+      <div class="workspace-topbar">
+        <div class="segmented-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="seg-tab"
+            :class="{ active: activeTab === 'training' }"
+            @click="activeTab = 'training'"
+          >
+            <span>🎯</span>
+            <span>Huấn Luyện Kịch Bản</span>
+            <span class="seg-count">{{ trainingRules.length }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="seg-tab"
+            :class="{ active: activeTab === 'testing' }"
+            @click="activeTab = 'testing'"
+          >
+            <span>💬</span>
+            <span>Thử Nghiệm Chat AI</span>
+          </button>
+        </div>
+
+        <!-- Contextual Actions -->
+        <div v-if="activeTab === 'training'" class="workspace-actions">
+          <button
+            type="button"
+            class="ai-btn ai-btn-violet"
             :disabled="generatingAiScript"
             @click="openAiGenerateModal"
           >
-            <span v-if="generatingAiScript">⏳ AI Đang Soạn...</span>
-            <span v-else>✨ AI Tự Động Soạn Kịch Bản</span>
+            <span>{{ generatingAiScript ? '⏳' : '✨' }}</span>
+            <span>{{ generatingAiScript ? 'AI Đang Soạn...' : 'AI Tự Soạn Kịch Bản' }}</span>
           </button>
           <button
             type="button"
-            class="adm-btn adm-btn-gold"
+            class="ai-btn ai-btn-gold"
             :disabled="trainingInFlight"
             @click="triggerRetrainAi"
           >
-            <span v-if="trainingInFlight">⏳ Đang nạp kiến thức...</span>
-            <span v-else>⚡ Huấn Luyện AI Tức Thì</span>
+            <span>{{ trainingInFlight ? '⏳' : '⚡' }}</span>
+            <span>{{ trainingInFlight ? 'Đang nạp...' : 'Nạp Kiến Thức Ngay' }}</span>
           </button>
           <button
             type="button"
-            class="adm-btn adm-btn-blue"
+            class="ai-btn ai-btn-primary"
             @click="openCreateRuleModal"
           >
-            + Thêm Kịch Bản Tâm Lý Mới
+            <span>+</span>
+            <span>Thêm Kịch Bản</span>
+          </button>
+        </div>
+
+        <div v-else class="workspace-actions">
+          <button
+            type="button"
+            class="ai-btn ai-btn-secondary"
+            @click="clearTestChat"
+          >
+            <span>↻</span>
+            <span>Làm mới hội thoại</span>
           </button>
         </div>
       </div>
 
-      <!-- Danh Sách Kịch Bản Tâm Lý -->
-      <div v-if="loadingTraining" class="loading-box adm-card">
-        <span>Đang tải các kịch bản tâm lý từ máy chủ...</span>
-      </div>
+      <!-- TAB 1: AI TRAINING HUB -->
+      <div v-if="activeTab === 'training'" class="workspace-body">
+        <!-- Filter & Summary Strip -->
+        <div class="training-filter-bar">
+          <div class="training-kpi-group">
+            <span class="kpi-chip green">
+              <span class="dot"></span>
+              Đang bật: <strong>{{ activeRulesCount }}/{{ trainingRules.length }}</strong>
+            </span>
+            <span class="kpi-chip blue">
+              ⚡ Model nạp: <strong>{{ activeModel }}</strong>
+            </span>
+          </div>
 
-      <div v-else-if="!trainingRules.length" class="empty-box adm-card">
-        <p>Chưa có kịch bản tâm lý nào. Bấm nút <strong>"+ Thêm Kịch Bản Tâm Lý Mới"</strong> để bắt đầu đào tạo!</p>
-      </div>
+          <div class="training-filter-controls">
+            <select v-model="rulePersonaFilter" class="filter-select" aria-label="Lọc theo nhóm tâm lý">
+              <option value="ALL">Tất cả nhóm tâm lý</option>
+              <option v-for="pt in PERSONA_TYPES" :key="pt.value" :value="pt.value">
+                {{ pt.shortLabel }}
+              </option>
+            </select>
 
-      <div v-else class="rules-grid">
-        <div
-          v-for="rule in trainingRules"
-          :key="rule.id"
-          class="training-rule-card adm-card"
-          :class="{ inactive: !rule.is_active }"
-        >
-          <div class="rule-card-header">
-            <div class="rule-header-left">
-              <span class="persona-tag" :class="getPersonaClass(rule.persona_type)">
-                {{ getPersonaLabel(rule.persona_type) }}
-              </span>
-              <h3 class="rule-card-title">{{ rule.title }}</h3>
+            <select v-model="ruleStatusFilter" class="filter-select compact" aria-label="Lọc theo trạng thái">
+              <option value="ALL">Mọi trạng thái</option>
+              <option value="ACTIVE">Đang bật</option>
+              <option value="INACTIVE">Đang tắt</option>
+            </select>
+
+            <div class="filter-search-wrap">
+              <span class="search-ic">🔍</span>
+              <input
+                v-model="ruleSearch"
+                type="text"
+                class="filter-search-input"
+                placeholder="Tìm tiêu đề, từ khóa..."
+              />
+              <button
+                v-if="ruleSearch"
+                type="button"
+                class="clear-search-btn"
+                @click="ruleSearch = ''"
+              >
+                ✕
+              </button>
             </div>
-            <div class="rule-header-right">
+          </div>
+        </div>
+
+        <!-- States -->
+        <div v-if="loadingTraining" class="workspace-empty">
+          Đang tải danh sách kịch bản tâm lý từ máy chủ...
+        </div>
+
+        <div v-else-if="!trainingRules.length" class="workspace-empty">
+          <p>Chưa có kịch bản tâm lý nào. Bấm <strong>"+ Thêm Kịch Bản"</strong> hoặc <strong>"✨ AI Tự Soạn Kịch Bản"</strong> để bắt đầu.</p>
+        </div>
+
+        <div v-else-if="!filteredTrainingRules.length" class="workspace-empty">
+          <p>Không tìm thấy kịch bản phù hợp với bộ lọc hiện tại.</p>
+          <button type="button" class="ai-btn ai-btn-secondary ai-btn-sm" @click="resetRuleFilters">
+            Xóa bộ lọc
+          </button>
+        </div>
+
+        <!-- Rules 2-Column Modern Grid -->
+        <div v-else class="rules-grid">
+          <article
+            v-for="rule in filteredTrainingRules"
+            :key="rule.id"
+            class="rule-card"
+            :class="{ inactive: !rule.is_active }"
+          >
+            <div class="rule-card-top">
+              <div class="rule-card-heading">
+                <span class="persona-pill" :class="getPersonaClass(rule.persona_type)">
+                  {{ getPersonaShortLabel(rule.persona_type) }}
+                </span>
+                <h3 class="rule-title">{{ rule.title }}</h3>
+              </div>
+
               <button
                 type="button"
-                class="rule-toggle-btn"
-                :class="{ active: rule.is_active }"
+                class="rule-status-toggle"
+                :class="{ on: rule.is_active }"
+                :title="rule.is_active ? 'Bấm để tạm dừng kịch bản' : 'Bấm để bật kịch bản'"
                 @click="toggleRuleActive(rule)"
-                :title="rule.is_active ? 'Bấm để tạm dừng kịch bản này' : 'Bấm để kích hoạt kịch bản này'"
               >
-                <span class="toggle-dot"></span>
-                <span class="toggle-text">{{ rule.is_active ? 'ĐANG BẬT' : 'ĐÃ TẮT' }}</span>
+                <span class="rst-dot"></span>
+                <span>{{ rule.is_active ? 'BẬT' : 'TẮT' }}</span>
               </button>
             </div>
-          </div>
 
-          <!-- Nội Dung Đòn Bẩy Tâm Lý -->
-          <div class="rule-section">
-            <span class="section-label">🎯 Nỗi Đau &amp; Đòn Bẩy Tâm Lý Cốt Lõi:</span>
-            <p class="trigger-text">{{ rule.psychological_trigger }}</p>
-          </div>
+            <div class="rule-body">
+              <div class="rule-block">
+                <span class="block-label">🎯 Nỗi đau &amp; đòn bẩy tâm lý</span>
+                <p class="trigger-copy">{{ rule.psychological_trigger }}</p>
+              </div>
 
-          <!-- Từ Khóa Nhận Diện -->
-          <div v-if="rule.customer_keywords" class="rule-section">
-            <span class="section-label">🔍 Dấu Hiệu / Từ Khóa Khách Thường Nhắn:</span>
-            <div class="keywords-wrap">
-              <span v-for="kw in parseKeywords(rule.customer_keywords)" :key="kw" class="kw-tag">
-                {{ kw }}
-              </span>
+              <div v-if="rule.customer_keywords" class="rule-block">
+                <span class="block-label">🔍 Từ khóa nhận diện</span>
+                <div class="kw-list">
+                  <span v-for="kw in parseKeywords(rule.customer_keywords)" :key="kw" class="kw-pill">
+                    {{ kw }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="rule-quote-box">
+                <span class="block-label blue">💬 Câu trả lời mẫu chuẩn Tú Audio</span>
+                <blockquote>“{{ rule.suggested_response }}”</blockquote>
+              </div>
             </div>
-          </div>
 
-          <!-- Câu Trả Lời Mẫu Chuẩn Anh Tú -->
-          <div class="rule-section response-box">
-            <span class="section-label">💬 Câu Trả Lời Mẫu Chuẩn Phong Cách Anh Tú:</span>
-            <blockquote class="suggested-quote">
-              "{{ rule.suggested_response }}"
-            </blockquote>
-          </div>
+            <div class="rule-card-foot">
+              <span class="rule-id-tag">ID: {{ rule.id }}</span>
+              <div class="rule-foot-actions">
+                <button type="button" class="mini-action edit" @click="openEditRuleModal(rule)">
+                  ✏️ Sửa
+                </button>
+                <button type="button" class="mini-action del" @click="deleteRule(rule)">
+                  🗑️ Xóa
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
 
-          <!-- Thao Tác -->
-          <div class="rule-card-footer">
-            <small class="rule-id">Mã: {{ rule.id }}</small>
-            <div class="rule-actions">
+      <!-- TAB 2: TEST AI CONSOLE + GUARDRAILS -->
+      <div v-else class="workspace-body testing-body">
+        <div class="testing-split-grid">
+          <!-- Left: Live Chat Simulator -->
+          <div class="chat-panel">
+            <div class="chat-scenarios-bar">
+              <span class="scenarios-label">Thử nhanh:</span>
+              <div class="scenarios-chips">
+                <button
+                  v-for="sc in scenarios"
+                  :key="sc.label"
+                  type="button"
+                  class="scenario-pill"
+                  :disabled="loading"
+                  @click="runScenario(sc.prompt)"
+                >
+                  {{ sc.label }}
+                </button>
+              </div>
+            </div>
+
+            <div ref="testMessagesContainer" class="chat-viewport">
+              <div
+                v-for="(msg, idx) in testMessages"
+                :key="idx"
+                class="chat-row"
+                :class="msg.role === 'user' ? 'is-user' : 'is-bot'"
+              >
+                <div class="chat-avatar">{{ msg.role === 'user' ? 'Tú' : 'AI' }}</div>
+                <div class="chat-bubble">
+                  <div class="chat-bubble-tags" v-if="msg.role === 'assistant'">
+                    <span v-if="msg.guardrail" class="bubble-tag guardrail">
+                      ✓ Guardrail: {{ msg.guardrail }}
+                    </span>
+                    <span v-else class="bubble-tag model">
+                      ✦ {{ activeModel }}
+                    </span>
+                    <span v-if="msg.leadCaptured" class="bubble-tag lead">
+                      📍 Đã đẩy khách lên Bản Đồ
+                    </span>
+                  </div>
+                  <div class="chat-text" v-html="formatText(msg.content)"></div>
+                  <span class="chat-time">{{ msg.time }}</span>
+                </div>
+              </div>
+
+              <div v-if="loading" class="chat-row is-bot">
+                <div class="chat-avatar">AI</div>
+                <div class="chat-bubble typing-bubble">
+                  <span class="typing-dots"><span></span><span></span><span></span></span>
+                  <span>AI đang phản hồi...</span>
+                </div>
+              </div>
+            </div>
+
+            <form class="chat-composer" @submit.prevent="sendTestMessage">
+              <input
+                v-model="inputTest"
+                type="text"
+                placeholder="Nhập câu hỏi kiểm tra bot (VD: phòng 25m2 dùng loa gì, vang PF K9 giá bao nhiêu)..."
+                :disabled="loading"
+              />
               <button
-                type="button"
-                class="action-btn edit-btn"
-                @click="openEditRuleModal(rule)"
+                type="submit"
+                class="ai-btn ai-btn-primary"
+                :disabled="loading || !inputTest.trim()"
               >
-                ✏️ Chỉnh Sửa
+                {{ loading ? 'Đang gửi...' : 'Gửi Thử' }}
               </button>
-              <button
-                type="button"
-                class="action-btn delete-btn"
-                @click="deleteRule(rule)"
-              >
-                🗑️ Xóa
-              </button>
-            </div>
+            </form>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- TAB 2: KHU VỰC THỬ NGHIỆM TRỰC TIẾP (TESTING CONSOLE) -->
-    <div v-else class="testing-workspace-wrapper">
-    <!-- Stat Cards -->
-    <section class="stat-grid">
-      <div class="adm-card stat-card">
-        <div class="stat-icon-wrapper blue">
-          <AdminIcon name="bot" :size="24" />
-        </div>
-        <div>
-          <span class="stat-label">Model Trí Tuệ Nhân Tạo</span>
-          <strong class="stat-value">{{ activeModel }}</strong>
-          <small class="stat-desc">Tier 1 Standard · Phản hồi &lt; 1 giây</small>
-        </div>
-      </div>
+          <!-- Right: Guardrails & System Specs -->
+          <aside class="guardrails-panel">
+            <div class="specs-strip">
+              <div class="spec-item">
+                <span>Model đang chạy</span>
+                <strong>{{ activeModel }}</strong>
+              </div>
+              <div class="spec-item">
+                <span>Hotline khóa cứng</span>
+                <strong>0984.259.898</strong>
+              </div>
+            </div>
 
-      <div class="adm-card stat-card">
-        <div class="stat-icon-wrapper green">
-          <AdminIcon name="shield" :size="24" />
-        </div>
-        <div>
-          <span class="stat-label">Bộ Lọc Guardrails Cứng</span>
-          <strong class="stat-value">100% Trung Thực</strong>
-          <small class="stat-desc">Khóa cứng địa chỉ, hotline, giá vang số</small>
-        </div>
-      </div>
+            <div class="guardrails-head">
+              <h3>🛡️ Bộ Quy Tắc Guardrails Khóa Cứng</h3>
+              <p>Thông tin bắt buộc chính xác 100%, không cho phép AI suy diễn sai.</p>
+            </div>
 
-      <div class="adm-card stat-card">
-        <div class="stat-icon-wrapper amber">
-          <AdminIcon name="map" :size="24" />
-        </div>
-        <div>
-          <span class="stat-label">Đồng Bộ Bản Đồ &amp; CRM</span>
-          <strong class="stat-value">Tự Động 100%</strong>
-          <small class="stat-desc">Bắt SĐT, tra toạ độ tỉnh thành tức thì</small>
-        </div>
-      </div>
+            <div class="guardrails-list">
+              <div class="guardrail-card">
+                <span class="gr-badge address">📍 Địa chỉ Showroom</span>
+                <p><strong>Phố Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, Vĩnh Phúc</strong> (gần khu Quán Tiên, đỗ ô tô thoải mái). Mở cửa: 8h00 – 21h00.</p>
+                <small>Chặn tuyệt đối việc bịa sai số nhà hoặc sai tỉnh.</small>
+              </div>
 
-      <div class="adm-card stat-card">
-        <div class="stat-icon-wrapper purple">
-          <AdminIcon name="phone" :size="24" />
-        </div>
-        <div>
-          <span class="stat-label">Hotline &amp; Zalo Cố Định</span>
-          <strong class="stat-value">0984.259.898</strong>
-          <small class="stat-desc">Phố Nguyễn Danh Phương, Vĩnh Yên</small>
+              <div class="guardrail-card">
+                <span class="gr-badge hotline">📞 Hotline &amp; Zalo</span>
+                <p><strong>0984.259.898</strong> — Tư vấn kỹ thuật, setup vang số từ xa và gửi clip test dàn thực tế.</p>
+              </div>
+
+              <div class="guardrail-card">
+                <span class="gr-badge gear">🎛️ Giá Vang Số Tiêu Biểu</span>
+                <ul>
+                  <li><strong>CM x16+ chính hãng:</strong> 4.200.000đ (setup 4 chế độ Echo/Reverb, tặng dây Canon).</li>
+                  <li><strong>PF K9 cao cấp:</strong> 6.800.000đ (chip DSP 32-bit, chống rú rít triệt để).</li>
+                </ul>
+              </div>
+
+              <div class="guardrail-card">
+                <span class="gr-badge combo">🎵 Gói Dàn Karaoke Nổi Bật</span>
+                <ul>
+                  <li><strong>Combo Gold Home (19.800.000đ):</strong> Phòng 20–30m², đẩy công suất, vang setup sẵn, mic không dây, loa Full bass 30cm.</li>
+                  <li><strong>Combo Luxury Home (29.900.000đ):</strong> Phòng 30–45m², cấu hình cao cấp chuẩn gia đình.</li>
+                </ul>
+              </div>
+
+              <div class="guardrail-card">
+                <span class="gr-badge crm">🗺️ Tự Động Đồng Bộ CRM &amp; Bản Đồ</span>
+                <p>Khi khách để lại <strong>Số điện thoại</strong> trong khung chat, hệ thống tự bắt tỉnh/thành, gán tọa độ GPS và cắm mốc lên <strong>Bản Đồ Khách Hàng</strong>.</p>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
 
-    <!-- Main Workspace -->
-    <div class="ai-workspace-grid">
-      <!-- Cột Trái: Console Thử Nghiệm Chat Trực Tiếp -->
-      <section class="adm-card chat-tester-card">
-        <div class="card-head">
-          <div class="head-title">
-            <span class="live-dot"></span>
-            <strong>Cửa Sổ Thử Nghiệm Trực Tiếp (Test AI Console)</strong>
+    <!-- MODAL 1: CẤU HÌNH GEMINI API KEY -->
+    <div v-if="showTokenModal" class="ai-modal-backdrop" @click="showTokenModal = false">
+      <div class="ai-modal-card sm" @click.stop>
+        <div class="ai-modal-head">
+          <div class="modal-head-left">
+            <span class="modal-icon-box">🔑</span>
+            <div>
+              <h3>Cấu Hình Google Gemini API Key</h3>
+              <p>Lưu an toàn trong PostgreSQL, áp dụng cho cả Website, Messenger &amp; Bình luận.</p>
+            </div>
           </div>
-          <button
-            type="button"
-            class="adm-btn adm-btn-sm"
-            @click="clearTestChat"
-          >
-            Làm mới hội thoại
-          </button>
+          <button type="button" class="modal-close" @click="showTokenModal = false">✕</button>
         </div>
 
-        <!-- Quick Scenarios Buttons -->
-        <div class="test-scenarios">
-          <span class="scenarios-title">Kịch bản thử nghiệm nhanh:</span>
-          <div class="scenarios-list">
-            <button
-              v-for="sc in scenarios"
-              :key="sc.label"
-              type="button"
-              class="scenario-chip"
-              :disabled="loading"
-              @click="runScenario(sc.prompt)"
-            >
-              {{ sc.label }}
+        <form class="ai-modal-form" @submit.prevent="saveApiKey">
+          <div v-if="hasKey" class="current-key-box">
+            <span>Key hiện tại:</span>
+            <code>{{ maskedKey }}</code>
+          </div>
+
+          <label class="field-group">
+            <span>{{ hasKey ? 'Nhập API Key mới để thay thế' : 'Dán Google Gemini API Key' }}</span>
+            <input
+              v-model="inputApiKey"
+              type="text"
+              placeholder="VD: AIzaSy... hoặc AQ.Ab8RN..."
+              required
+            />
+          </label>
+
+          <div class="ai-modal-actions">
+            <button type="button" class="ai-btn ai-btn-secondary" @click="showTokenModal = false">Hủy bỏ</button>
+            <button type="submit" class="ai-btn ai-btn-primary" :disabled="savingToken">
+              {{ savingToken ? 'Đang lưu...' : 'Lưu API Key' }}
             </button>
           </div>
-        </div>
-
-        <!-- Messages Box -->
-        <div ref="testMessagesContainer" class="test-chat-box">
-          <div
-            v-for="(msg, idx) in testMessages"
-            :key="idx"
-            :class="['test-msg-row', msg.role === 'user' ? 'user' : 'bot']"
-          >
-            <div class="avatar-badge">
-              {{ msg.role === 'user' ? 'Anh Tú' : 'AI' }}
-            </div>
-            <div class="test-msg-bubble">
-              <div v-if="msg.guardrail" class="guardrail-tag">
-                ✓ Khớp Guardrail Cố Định: {{ msg.guardrail }}
-              </div>
-              <div v-else-if="msg.role === 'assistant'" class="dynamic-tag">
-                ✦ Google Gemini 3.8 Flash (AI Chuyên Gia Âm Thanh)
-              </div>
-              <div class="test-msg-text" v-html="formatText(msg.content)"></div>
-              <span class="test-msg-time">{{ msg.time }}</span>
-            </div>
-          </div>
-
-          <div v-if="loading" class="test-msg-row bot">
-            <div class="avatar-badge">AI</div>
-            <div class="test-msg-bubble typing">
-              <span>Đang tính toán câu trả lời...</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Input Box -->
-        <form class="test-input-form" @submit.prevent="sendTestMessage">
-          <input
-            v-model="inputTest"
-            type="text"
-            placeholder="Gõ thử câu hỏi kiểm tra bot (ví dụ: 'phòng 25m2 dùng loa gì', 'vang số k9 giá bao nhiêu')..."
-            :disabled="loading"
-          />
-          <button
-            type="submit"
-            class="adm-btn adm-btn-blue"
-            :disabled="loading || !inputTest.trim()"
-          >
-            {{ loading ? 'Đang gửi...' : 'Gửi Thử' }}
-          </button>
         </form>
-      </section>
-
-      <!-- Cột Phải: Bảng Khóa Cứng Thông Tin & Giám Sát CSDL -->
-      <section class="adm-card rules-card">
-        <div class="card-head">
-          <strong>Bộ Quy Tắc Guardrails Khóa Cứng Tuyệt Đối</strong>
-        </div>
-
-        <div class="rules-list">
-          <div class="rule-item">
-            <span class="rule-badge address">📍 ĐỊA CHỈ SHOWROOM</span>
-            <p><strong>Phố Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, Vĩnh Phúc</strong> (gần khu Quán Tiên, nhà có chỗ đỗ ô tô thoải mái). Giờ mở cửa: 8h00 - 21h00.</p>
-            <small class="rule-note">Khóa chặn 100% không bịa số nhà sai (như số 220 hay tỉnh Phú Thọ).</small>
-          </div>
-
-          <div class="rule-item">
-            <span class="rule-badge hotline">📞 HOTLINE &amp; ZALO</span>
-            <p><strong>0984.259.898</strong> (Tư vấn kỹ thuật, setup vang từ xa, gửi clip test dàn thực tế).</p>
-          </div>
-
-          <div class="rule-item">
-            <span class="rule-badge gear">🎛️ GIÁ VANG SỐ TIÊU BIỂU</span>
-            <ul>
-              <li><strong>Vang số CM x16+ chính hãng:</strong> 4.200.000đ (setup 4 cấu hình Echo/Reverb, tặng dây Canon).</li>
-              <li><strong>Vang số cao cấp PF K9:</strong> 6.800.000đ (chip DSP 32-bit thế hệ mới, chống rú rít tuyệt đối).</li>
-            </ul>
-          </div>
-
-          <div class="rule-item">
-            <span class="rule-badge combo">🎵 CÁC GÓI DÀN KARAOKE HOT</span>
-            <ul>
-              <li><strong>Combo Gold Home (19.800.000đ):</strong> Phòng 20 - 30m2, đẩy công suất, vang setup sẵn, mic không dây, loa Full bass 30cm.</li>
-              <li><strong>Combo Luxury Home (29.900.000đ):</strong> Phòng 30 - 45m2, cấu hình cao cấp chuẩn quán hát gia đình.</li>
-            </ul>
-          </div>
-
-          <div class="rule-item">
-            <span class="rule-badge crm">🗺️ ĐỒNG BỘ CRM &amp; BẢN ĐỒ</span>
-            <p>Bất kỳ khi nào khách hàng nhập <strong>Số điện thoại</strong> trong khung chat, hệ thống tự động nhận diện tỉnh/thành, gán toạ độ GPS và cắm mốc đỏ ngay lập tức trên <strong>Bản Đồ Khách Hàng</strong>.</p>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
-  </div>
 
-    <!-- Modal Thêm / Chỉnh Sửa Kịch Bản Tâm Lý -->
-    <div v-if="showRuleModal" class="adm-modal-backdrop" @click.self="showRuleModal = false">
-      <div class="adm-modal training-modal">
-        <div class="modal-head">
-          <h3>{{ isEditingRule ? 'Chỉnh Sửa Kịch Bản Tâm Lý' : 'Thêm Kịch Bản Tâm Lý Mới' }}</h3>
-          <button type="button" class="close-btn" @click="showRuleModal = false">✕</button>
-        </div>
-        <form @submit.prevent="saveRule">
-          <!-- Hộp AI Tự Động Soạn Kịch Bản -->
-          <div class="ai-generator-banner">
-            <div class="ai-banner-title">
-              <span class="ai-badge-sparkle">✨ AI TỰ ĐỘNG SOẠN KỊCH BẢN</span>
-              <span class="ai-banner-sub">Gemini 3.8 Flash tự động bắt bệnh tâm lý, tìm từ khóa &amp; viết câu trả lời</span>
+    <!-- MODAL 2: THÊM / SỬA KỊCH BẢN TÂM LÝ -->
+    <div v-if="showRuleModal" class="ai-modal-backdrop" @click.self="showRuleModal = false">
+      <div class="ai-modal-card lg">
+        <div class="ai-modal-head">
+          <div class="modal-head-left">
+            <span class="modal-icon-box purple">🧠</span>
+            <div>
+              <h3>{{ isEditingRule ? 'Chỉnh Sửa Kịch Bản Tâm Lý' : 'Thêm Kịch Bản Tâm Lý Mới' }}</h3>
+              <p>Đào tạo cách AI đọc vị nỗi đau và trả lời tự nhiên chuẩn Tú Audio.</p>
             </div>
-            <div class="ai-banner-input-group">
+          </div>
+          <button type="button" class="modal-close" @click="showRuleModal = false">✕</button>
+        </div>
+
+        <form class="ai-modal-form" @submit.prevent="saveRule">
+          <!-- AI Auto-Generate Banner -->
+          <div class="ai-gen-box">
+            <div class="ai-gen-head">
+              <span class="ai-gen-badge">✨ AI Tự Động Soạn Kịch Bản</span>
+              <span class="ai-gen-sub">{{ activeModel }} tự bắt bệnh tâm lý, gợi ý từ khóa &amp; viết câu mẫu</span>
+            </div>
+            <div class="ai-gen-row">
               <input
                 v-model="aiPromptInput"
                 type="text"
-                placeholder="Nhập ý tưởng (VD: Khách sợ ồn hàng xóm, chê đắt, hỏi loa kéo...) hoặc để trống để AI tự sáng tạo"
+                placeholder="Nhập tình huống (VD: Khách ở chung cư sợ ồn, chê giá cao...) hoặc để trống để AI tự đề xuất"
                 :disabled="generatingAiScript"
                 @keydown.enter.prevent="handleAutoGenerateScript"
               />
               <button
                 type="button"
-                class="adm-btn adm-btn-purple ai-gen-btn"
+                class="ai-btn ai-btn-violet"
                 :disabled="generatingAiScript"
                 @click="handleAutoGenerateScript"
               >
-                <span v-if="generatingAiScript">⏳ Đang viết...</span>
-                <span v-else>✨ AI Viết Ngay</span>
+                {{ generatingAiScript ? '⏳ Đang viết...' : '✨ AI Viết Ngay' }}
               </button>
             </div>
-            <div class="ai-quick-suggestions">
-              <span class="quick-title">Gợi ý nhanh:</span>
-              <button type="button" class="quick-chip" @click="applyQuickTopic('Khách ở chung cư sợ làm phiền hàng xóm')">Chung cư sợ ồn</button>
-              <button type="button" class="quick-chip" @click="applyQuickTopic('Khách chê giá cao hơn chỗ khác')">Chê giá cao</button>
-              <button type="button" class="quick-chip" @click="applyQuickTopic('Khách muốn vang số ghép với amply cũ')">Vang ghép Amply cũ</button>
-              <button type="button" class="quick-chip" @click="applyQuickTopic('Khách sợ mua phải hàng nhái bãi Trung Quốc')">Sợ hàng nhái</button>
+            <div class="ai-gen-chips">
+              <span>Gợi ý:</span>
+              <button type="button" class="quick-topic-chip" @click="applyQuickTopic('Khách ở chung cư sợ làm phiền hàng xóm')">Chung cư sợ ồn</button>
+              <button type="button" class="quick-topic-chip" @click="applyQuickTopic('Khách chê giá cao hơn chỗ khác')">Chê giá cao</button>
+              <button type="button" class="quick-topic-chip" @click="applyQuickTopic('Khách muốn vang số ghép với amply cũ')">Vang ghép Amply cũ</button>
+              <button type="button" class="quick-topic-chip" @click="applyQuickTopic('Khách sợ mua phải hàng nhái bãi Trung Quốc')">Sợ hàng nhái</button>
             </div>
           </div>
 
-          <label class="form-field">
-            <span>Tiêu đề kịch bản:</span>
-            <input
-              v-model="ruleForm.title"
-              type="text"
-              placeholder="VD: 1. Khách đau khổ vì hú rít, hát mệt..."
-              required
-            />
-          </label>
+          <div class="form-two-col">
+            <label class="field-group">
+              <span>Tiêu đề kịch bản *</span>
+              <input
+                v-model="ruleForm.title"
+                type="text"
+                placeholder="VD: Khách đau khổ vì hú rít, hát mệt..."
+                required
+              />
+            </label>
 
-          <label class="form-field">
-            <span>Nhóm tâm lý khách hàng (Persona):</span>
-            <select v-model="ruleForm.persona_type" required>
-              <option v-for="pt in PERSONA_TYPES" :key="pt.value" :value="pt.value">
-                {{ pt.label }}
-              </option>
-            </select>
-          </label>
+            <label class="field-group">
+              <span>Nhóm tâm lý khách hàng *</span>
+              <select v-model="ruleForm.persona_type" required>
+                <option v-for="pt in PERSONA_TYPES" :key="pt.value" :value="pt.value">
+                  {{ pt.label }}
+                </option>
+              </select>
+            </label>
+          </div>
 
-          <label class="form-field">
-            <span>Nỗi đau cốt lõi &amp; Đòn bẩy tâm lý:</span>
+          <label class="field-group">
+            <span>Nỗi đau cốt lõi &amp; Đòn bẩy tâm lý *</span>
             <textarea
               v-model="ruleForm.psychological_trigger"
               rows="3"
-              placeholder="Phân tích tâm lý khách hàng và cách AI bẻ gãy sự phòng thủ..."
+              placeholder="Phân tích tâm lý khách hàng và cách AI tháo gỡ sự phòng thủ..."
               required
             ></textarea>
           </label>
 
-          <label class="form-field">
-            <span>Dấu hiệu nhận diện / Từ khóa khách thường nhắn (cách nhau bởi dấu phẩy):</span>
+          <label class="field-group">
+            <span>Dấu hiệu / Từ khóa nhận diện (cách nhau bằng dấu phẩy)</span>
             <input
               v-model="ruleForm.customer_keywords"
               type="text"
@@ -658,27 +754,25 @@
             />
           </label>
 
-          <label class="form-field">
-            <span>Câu trả lời mẫu chuẩn phong cách anh Tú:</span>
+          <label class="field-group">
+            <span>Câu trả lời mẫu chuẩn phong cách anh Tú *</span>
             <textarea
               v-model="ruleForm.suggested_response"
-              rows="4"
-              placeholder="Câu trả lời 1-2 câu ngắn, thấu cảm và khéo léo xin số Zalo/điện thoại..."
+              rows="3"
+              placeholder="1-2 câu ngắn gọn, thấu cảm và khéo léo xin số Zalo/điện thoại..."
               required
             ></textarea>
           </label>
 
-          <div class="form-checkbox-row">
-            <label class="checkbox-label">
-              <input v-model="ruleForm.is_active" type="checkbox" />
-              <span>Kích hoạt kịch bản này ngay cho AI (Website, Messenger, Comment)</span>
-            </label>
-          </div>
+          <label class="checkbox-field">
+            <input v-model="ruleForm.is_active" type="checkbox" />
+            <span>Kích hoạt kịch bản này ngay cho toàn bộ kênh AI (Website, Messenger, Comment)</span>
+          </label>
 
-          <div class="modal-actions">
-            <button type="button" class="adm-btn adm-btn-light" @click="showRuleModal = false">Hủy bỏ</button>
-            <button type="submit" class="adm-btn adm-btn-blue" :disabled="savingRule">
-              {{ savingRule ? 'Đang lưu…' : (isEditingRule ? 'Cập Nhật Kịch Bản' : 'Lưu Kịch Bản Mới') }}
+          <div class="ai-modal-actions">
+            <button type="button" class="ai-btn ai-btn-secondary" @click="showRuleModal = false">Hủy bỏ</button>
+            <button type="submit" class="ai-btn ai-btn-primary" :disabled="savingRule">
+              {{ savingRule ? 'Đang lưu...' : (isEditingRule ? 'Cập Nhật Kịch Bản' : 'Lưu Kịch Bản Mới') }}
             </button>
           </div>
         </form>
@@ -701,12 +795,12 @@ const testMessagesContainer = ref(null)
 const activeTab = ref('training')
 
 const PERSONA_TYPES = [
-  { value: 'HU_RIT_THAT_VONG', label: '1. Đau khổ vì hú rít / mua đi bán lại', class: 'red' },
-  { value: 'NANG_CAP_DO_CU', label: '2. Nâng cấp đồ cũ / Ghép thêm món', class: 'amber' },
-  { value: 'DICH_VU_TAN_NHA', label: '3. Muốn làm tại nhà / Ghép chuyến', class: 'blue' },
-  { value: 'DO_GIA_SO_HO', label: '4. Dò giá / Sợ mua hớ / Sợ hàng nhái', class: 'purple' },
-  { value: 'KHACH_MOI_TRON_BO', label: '5. Khách mới tinh sắm dàn gia đình', class: 'green' },
-  { value: 'CHUYEN_SAU', label: '6. Tình huống kỹ thuật chuyên sâu khác', class: 'slate' }
+  { value: 'HU_RIT_THAT_VONG', label: '1. Đau khổ vì hú rít / mua đi bán lại', shortLabel: 'Hú rít / Thất vọng', class: 'red' },
+  { value: 'NANG_CAP_DO_CU', label: '2. Nâng cấp đồ cũ / Ghép thêm món', shortLabel: 'Nâng cấp đồ cũ', class: 'amber' },
+  { value: 'DICH_VU_TAN_NHA', label: '3. Muốn làm tại nhà / Ghép chuyến', shortLabel: 'Hỗ trợ tại nhà', class: 'blue' },
+  { value: 'DO_GIA_SO_HO', label: '4. Dò giá / Sợ mua hớ / Sợ hàng nhái', shortLabel: 'Dò giá / Sợ hớ', class: 'purple' },
+  { value: 'KHACH_MOI_TRON_BO', label: '5. Khách mới tinh sắm dàn gia đình', shortLabel: 'Sắm dàn mới', class: 'green' },
+  { value: 'CHUYEN_SAU', label: '6. Tình huống kỹ thuật chuyên sâu khác', shortLabel: 'Kỹ thuật chuyên sâu', class: 'slate' }
 ]
 
 const trainingRules = ref([])
@@ -718,6 +812,11 @@ const savingRule = ref(false)
 const generatingAiScript = ref(false)
 const aiPromptInput = ref('')
 
+// Filters for training rules
+const ruleSearch = ref('')
+const rulePersonaFilter = ref('ALL')
+const ruleStatusFilter = ref('ALL')
+
 const ruleForm = ref({
   id: '',
   title: '',
@@ -727,6 +826,33 @@ const ruleForm = ref({
   suggested_response: '',
   is_active: true
 })
+
+const filteredTrainingRules = computed(() => {
+  const q = ruleSearch.value.trim().toLowerCase()
+  return trainingRules.value.filter(rule => {
+    if (rulePersonaFilter.value !== 'ALL' && rule.persona_type !== rulePersonaFilter.value) return false
+    if (ruleStatusFilter.value === 'ACTIVE' && !rule.is_active) return false
+    if (ruleStatusFilter.value === 'INACTIVE' && rule.is_active) return false
+    if (!q) return true
+    const haystack = [
+      rule.title,
+      rule.psychological_trigger,
+      rule.customer_keywords,
+      rule.suggested_response,
+      rule.id
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(q)
+  })
+})
+
+const resetRuleFilters = () => {
+  ruleSearch.value = ''
+  rulePersonaFilter.value = 'ALL'
+  ruleStatusFilter.value = 'ALL'
+}
 
 const handleAutoGenerateScript = async () => {
   generatingAiScript.value = true
@@ -745,7 +871,7 @@ const handleAutoGenerateScript = async () => {
       if (res.data.psychological_trigger) ruleForm.value.psychological_trigger = res.data.psychological_trigger
       if (res.data.customer_keywords) ruleForm.value.customer_keywords = res.data.customer_keywords
       if (res.data.suggested_response) ruleForm.value.suggested_response = res.data.suggested_response
-      adminStore.showNotice('✨ AI đã tự động soạn thảo xong toàn bộ kịch bản tâm lý!', 'success')
+      adminStore.showNotice('AI đã tự động soạn xong toàn bộ kịch bản tâm lý.', 'success')
     } else {
       adminStore.showNotice(res?.message || 'Không thể tạo kịch bản từ AI', 'warning')
     }
@@ -769,9 +895,9 @@ const openAiGenerateModal = () => {
 
 const activeRulesCount = computed(() => trainingRules.value.filter(r => r.is_active).length)
 
-const getPersonaLabel = (type) => {
+const getPersonaShortLabel = (type) => {
   const p = PERSONA_TYPES.find(item => item.value === type)
-  return p ? p.label : type
+  return p ? p.shortLabel : type
 }
 
 const getPersonaClass = (type) => {
@@ -873,7 +999,7 @@ const toggleRuleActive = async (rule) => {
       body: JSON.stringify({ isActive: next })
     })
     rule.is_active = next
-    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} kịch bản "${rule.title}"!`, 'success')
+    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} kịch bản "${rule.title}".`, 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Không thể thay đổi trạng thái', 'error')
   }
@@ -885,7 +1011,7 @@ const deleteRule = async (rule) => {
     await apiRequest(`/admin/ai-training/${encodeURIComponent(rule.id)}`, {
       method: 'DELETE'
     })
-    adminStore.showNotice('Đã xóa kịch bản thành công!', 'success')
+    adminStore.showNotice('Đã xóa kịch bản thành công.', 'success')
     await loadTrainingRules()
   } catch (err) {
     adminStore.showNotice(err.message || 'Không thể xóa kịch bản', 'error')
@@ -898,7 +1024,7 @@ const triggerRetrainAi = async () => {
     const res = await apiRequest('/admin/ai-training/train', {
       method: 'POST'
     })
-    adminStore.showNotice(res.message || 'Đã nạp kiến thức tâm lý thành công vào toàn bộ hệ thống AI!', 'success')
+    adminStore.showNotice(res.message || 'Đã nạp kiến thức tâm lý vào toàn bộ hệ thống AI.', 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Lỗi nạp kiến thức', 'error')
   } finally {
@@ -908,14 +1034,19 @@ const triggerRetrainAi = async () => {
 
 const webAiEnabled = ref(true)
 const facebookAiEnabled = ref(true)
+const facebookCommentAiEnabled = ref(true)
 const geminiConfigured = ref(false)
 const hasKey = ref(false)
 const maskedKey = ref('')
-const activeModel = ref('gemini-3.8-flash')
+const activeModel = ref('gemini-3.1-flash-lite')
 const showTokenModal = ref(false)
 const inputApiKey = ref('')
 const savingToken = ref(false)
 const savingKey = ref('')
+
+const activeChannelsCount = computed(() =>
+  [webAiEnabled.value, facebookAiEnabled.value, facebookCommentAiEnabled.value].filter(Boolean).length
+)
 
 const quotaData = ref(null)
 const probingQuota = ref(false)
@@ -926,7 +1057,7 @@ const formatCountdown = (ms) => {
   const h = Math.floor(totalMin / 60)
   const m = totalMin % 60
   if (h <= 0) return `còn ${m} phút`
-  return `còn ${h} giờ ${m} phút`
+  return `còn ${h}g ${m}p`
 }
 
 const loadAiQuota = async (probe = false) => {
@@ -953,7 +1084,7 @@ const switchActiveModel = async (modelName) => {
     })
     activeModel.value = modelName
     await loadAiQuota(false)
-    adminStore.showNotice(`Đã chuyển model chính sang ${modelName}!`, 'success')
+    adminStore.showNotice(`Đã chuyển model chính sang ${modelName}.`, 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Không đổi được model AI', 'error')
   } finally {
@@ -967,10 +1098,12 @@ const loadAiSettings = async () => {
     if (res?.data) {
       webAiEnabled.value = Boolean(res.data.webAiEnabled)
       facebookAiEnabled.value = Boolean(res.data.facebookAiEnabled)
+      facebookCommentAiEnabled.value =
+        res.data.facebookCommentAiEnabled === undefined ? true : Boolean(res.data.facebookCommentAiEnabled)
       geminiConfigured.value = Boolean(res.data.geminiConfigured)
       hasKey.value = Boolean(res.data.hasKey)
       maskedKey.value = res.data.maskedKey || ''
-      activeModel.value = res.data.model || 'gemini-3.8-flash'
+      activeModel.value = res.data.model || 'gemini-3.1-flash-lite'
     }
   } catch (err) {
     adminStore.showNotice(err.message || 'Chưa tải được cài đặt AI', 'error')
@@ -989,9 +1122,9 @@ const saveApiKey = async () => {
     showTokenModal.value = false
     await loadAiSettings()
     await loadAiQuota(true)
-    adminStore.showNotice('Đã lưu Google Gemini API Key vào CSDL thành công!', 'success')
+    adminStore.showNotice('Đã lưu Google Gemini API Key vào CSDL thành công.', 'success')
   } catch (err) {
-    adminStore.showNotice(err.message || 'Không thể lưu Token', 'error')
+    adminStore.showNotice(err.message || 'Không thể lưu API Key', 'error')
   } finally {
     savingToken.value = false
   }
@@ -1006,7 +1139,7 @@ const toggleWebAi = async () => {
       body: JSON.stringify({ webAiEnabled: next })
     })
     webAiEnabled.value = next
-    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} Chatbot AI trên Website!`, 'success')
+    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} Chatbot AI trên Website.`, 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Không thể cập nhật cấu hình', 'error')
   } finally {
@@ -1023,7 +1156,24 @@ const toggleFacebookAi = async () => {
       body: JSON.stringify({ facebookAiEnabled: next })
     })
     facebookAiEnabled.value = next
-    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} AI tự động trả lời trên Fanpage Facebook!`, 'success')
+    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} AI Messenger trên Fanpage.`, 'success')
+  } catch (err) {
+    adminStore.showNotice(err.message || 'Không thể cập nhật cấu hình', 'error')
+  } finally {
+    savingKey.value = ''
+  }
+}
+
+const toggleCommentAi = async () => {
+  const next = !facebookCommentAiEnabled.value
+  savingKey.value = 'comment'
+  try {
+    await apiRequest('/admin/ai-settings', {
+      method: 'POST',
+      body: JSON.stringify({ facebookCommentAiEnabled: next })
+    })
+    facebookCommentAiEnabled.value = next
+    adminStore.showNotice(`Đã ${next ? 'BẬT' : 'TẮT'} AI tự động trả lời Bình luận Fanpage.`, 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Không thể cập nhật cấu hình', 'error')
   } finally {
@@ -1038,22 +1188,22 @@ onMounted(() => {
 })
 
 const scenarios = [
-  { label: '📍 Hỏi địa chỉ cửa hàng', prompt: 'Cửa hàng Tú Audio mình ở đâu vậy shop?' },
-  { label: '📞 Hỏi số Hotline / Zalo', prompt: 'Cho tôi xin số điện thoại Zalo của anh Tú?' },
-  { label: '⭐ Hỏi giá Vang số CM x16+ & PF K9', prompt: 'Vang số CM x16+ và PF K9 giá bao nhiêu?' },
-  { label: '🎵 Hỏi giá Dàn Karaoke gia đình', prompt: 'Tú Audio có những gói combo dàn karaoke nào hot nhất?' },
-  { label: '🛠️ Hỏi link tải phần mềm vang', prompt: 'Cho tôi xin link tải phần mềm căn chỉnh vang số?' },
-  { label: '🏠 Hỏi tư vấn phòng 25m2', prompt: 'Phòng khách nhà tôi rộng 25m2, có cầu thang hở thì nên chọn loa gì hát hay?' },
-  { label: '📝 Thử để lại số điện thoại (Auto Lead)', prompt: 'Tôi ở Bắc Ninh muốn mua vang số PF K9, sđt tôi 0987654321 gọi lại cho tôi nhé' }
+  { label: '📍 Địa chỉ cửa hàng', prompt: 'Cửa hàng Tú Audio mình ở đâu vậy shop?' },
+  { label: '📞 Hotline / Zalo', prompt: 'Cho tôi xin số điện thoại Zalo của anh Tú?' },
+  { label: '⭐ Giá Vang CM x16+ & PF K9', prompt: 'Vang số CM x16+ và PF K9 giá bao nhiêu?' },
+  { label: '🎵 Combo Dàn Karaoke', prompt: 'Tú Audio có những gói combo dàn karaoke nào hot nhất?' },
+  { label: '🛠️ Link phần mềm vang', prompt: 'Cho tôi xin link tải phần mềm căn chỉnh vang số?' },
+  { label: '🏠 Phòng 25m²', prompt: 'Phòng khách nhà tôi rộng 25m2, có cầu thang hở thì nên chọn loa gì hát hay?' },
+  { label: '📝 Test bắt SĐT (Auto Lead)', prompt: 'Tôi ở Bắc Ninh muốn mua vang số PF K9, sđt tôi 0987654321 gọi lại cho tôi nhé' }
 ]
 
-const initialTestMessage = {
+const createInitialTestMessage = () => ({
   role: 'assistant',
-  content: 'Chào anh Tú! Em là Trợ lý AI Chuyên Gia Tú Audio (sử dụng Gemini 3.8 Flash). Anh có thể gõ bất kỳ câu hỏi nào bên dưới hoặc bấm vào các nút kịch bản nhanh để kiểm tra câu trả lời thực tế của em ạ!',
+  content: `Chào anh Tú! Em là Trợ lý AI Chuyên Gia Tú Audio (đang chạy model ${activeModel.value}). Anh có thể gõ câu hỏi bên dưới hoặc chọn nhanh kịch bản phía trên để kiểm tra phản hồi thực tế ạ.`,
   time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-}
+})
 
-const testMessages = ref([initialTestMessage])
+const testMessages = ref([createInitialTestMessage()])
 
 const scrollToBottom = async () => {
   await nextTick()
@@ -1063,7 +1213,7 @@ const scrollToBottom = async () => {
 }
 
 const clearTestChat = () => {
-  testMessages.value = [initialTestMessage]
+  testMessages.value = [createInitialTestMessage()]
 }
 
 const formatText = (text) => {
@@ -1117,6 +1267,7 @@ const sendTestMessage = async () => {
       leadCaptured: Boolean(res.leadCaptured),
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     })
+    loadAiQuota(false)
   } catch (err) {
     testMessages.value.push({
       role: 'assistant',
@@ -1131,1386 +1282,1734 @@ const sendTestMessage = async () => {
 </script>
 
 <style scoped>
-.admin-ai-view {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-/* Header */
-.view-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  color: #64748b;
-  margin-bottom: 4px;
-}
-
-.breadcrumb .sep {
-  color: #cbd5e1;
-}
-
-.breadcrumb .current {
-  color: #0f172a;
-  font-weight: 600;
-}
-
-.view-title {
-  margin: 0;
-  font-size: 1.45rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.02em;
-}
-
-.view-sub {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  color: #64748b;
-  max-width: 760px;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Control Panel */
-.ai-control-panel {
-  padding: 20px;
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.05);
-}
-
-.control-panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.control-header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.control-icon {
-  font-size: 1.8rem;
-  background: #fef3c7;
-  border-radius: 12px;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.control-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
-
-.control-sub {
-  font-size: 0.8rem;
-  color: #64748b;
-  margin: 2px 0 0;
-}
-
-.control-header-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.token-config-btn {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.token-config-btn:hover {
-  background: #e2e8f0;
-}
-
-.token-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.token-modal-card {
-  background: #ffffff;
-  border-radius: 20px;
-  max-width: 500px;
+.ai-console-page {
   width: 100%;
-  padding: 24px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-}
-
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 18px;
-}
-
-.head-left {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.modal-icon {
-  font-size: 1.8rem;
-  background: #e0f2fe;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-head h3 {
-  margin: 0;
-  font-size: 1.1rem;
-  color: #0f172a;
-}
-
-.modal-head p {
-  margin: 3px 0 0;
-  font-size: 0.78rem;
-  color: #64748b;
-}
-
-.modal-close-btn {
-  background: transparent;
-  border: none;
-  font-size: 1.2rem;
-  cursor: pointer;
-  color: #94a3b8;
-}
-
-.current-token-info {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.token-tag {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #64748b;
-}
-
-.current-token-info code {
-  font-size: 0.82rem;
-  color: #0f172a;
-  font-family: monospace;
-  font-weight: 700;
-}
-
-.token-input-label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #334155;
-  margin-bottom: 20px;
-}
-
-.token-input-label input {
-  padding: 10px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  font-size: 0.88rem;
-  outline: none;
-  font-family: monospace;
-}
-
-.token-input-label input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.gemini-pill {
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-}
-
-.gemini-pill.active {
-  background: #dcfce7;
-  color: #166534;
-  border-color: #bbf7d0;
-}
-
-.ai-switches-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 16px;
+  color: #0f172a;
 }
 
-.ai-switch-card {
-  padding: 16px;
-  border-radius: 14px;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
+/* ===== BUTTON SYSTEM ===== */
+.ai-btn {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.ai-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-btn-sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+
+.ai-btn-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.77rem;
+}
+
+.ai-btn-primary {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+}
+
+.ai-btn-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.ai-btn-secondary {
+  background: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.ai-btn-secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.ai-btn-gold {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  border-color: #b45309;
+  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.28);
+}
+
+.ai-btn-gold:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.ai-btn-violet {
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  color: #ffffff;
+  border-color: #6d28d9;
+  box-shadow: 0 1px 2px rgba(109, 40, 217, 0.28);
+}
+
+.ai-btn-violet:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+/* ===== 1. HERO BAR ===== */
+.ai-hero-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  transition: all 0.2s ease;
+  flex-wrap: wrap;
 }
 
-.ai-switch-card.active {
-  background: #f0fdf4;
-  border-color: #86efac;
+.ai-hero-left {
+  min-width: 0;
 }
 
-.switch-content {
-  flex: 1;
+.ai-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.switch-badge-row {
+.ai-hero-title {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.ai-hero-sub {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.ai-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.ai-status-pill .status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.ai-status-pill.is-ready {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.ai-status-pill.is-ready .status-dot {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.ai-status-pill.is-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.ai-status-pill.is-danger .status-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+
+.ai-hero-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  flex-wrap: wrap;
 }
 
-.status-indicator-chip {
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 6px;
+/* ===== 2. TOP 2-COLUMN BENTO GRID ===== */
+.ai-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 1fr) minmax(480px, 1.45fr);
+  gap: 16px;
+  align-items: stretch;
 }
 
-.status-indicator-chip.chip-on {
-  background: #22c55e;
-  color: #ffffff;
-}
-
-.status-indicator-chip.chip-off {
-  background: #94a3b8;
-  color: #ffffff;
-}
-
-.switch-channel-tag {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.switch-name {
-  font-size: 0.96rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 4px;
-}
-
-.switch-desc {
-  font-size: 0.78rem;
-  color: #64748b;
-  margin: 0;
-  line-height: 1.45;
-}
-
-.switch-action-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.modern-toggle-btn {
-  width: 52px;
-  height: 30px;
-  background: #cbd5e1;
-  border-radius: 999px;
-  border: none;
-  cursor: pointer;
-  position: relative;
-  transition: background 0.25s ease;
-  padding: 3px;
-}
-
-.modern-toggle-btn.checked {
-  background: #22c55e;
-}
-
-.modern-toggle-btn .toggle-knob {
-  display: block;
-  width: 24px;
-  height: 24px;
+.bento-card {
   background: #ffffff;
-  border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  transition: transform 0.25s ease;
-}
-
-.modern-toggle-btn.checked .toggle-knob {
-  transform: translateX(22px);
-}
-
-.toggle-label-text {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #64748b;
-}
-
-.modern-toggle-btn.checked + .toggle-label-text {
-  color: #166534;
-}
-
-/* Bảng theo dõi mức giới hạn Token & Quota */
-.gemini-pill.danger {
-  background: #fef2f2 !important;
-  border-color: #fecaca !important;
-  color: #dc2626 !important;
-}
-.quota-monitor-box {
-  margin-bottom: 16px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: #f8fafc;
   border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.quota-monitor-head {
+
+.bento-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
-.quota-head-info {
+
+.bento-head-title {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
 }
-.quota-head-info strong {
-  font-size: 0.9rem;
+
+.bento-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.bento-icon-badge.amber {
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+}
+
+.bento-icon-badge.blue {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
+.bento-head-title h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
   color: #0f172a;
 }
-.quota-reset-tag {
+
+.bento-head-title p {
+  margin: 2px 0 0;
   font-size: 0.76rem;
-  color: #475569;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  padding: 3px 10px;
-  border-radius: 999px;
+  color: #64748b;
 }
-.quota-probe-btn {
-  padding: 7px 14px;
-  border-radius: 9px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 0.78rem;
+
+.bento-count-chip {
+  font-size: 0.74rem;
   font-weight: 700;
-  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.bento-count-chip.all-on {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.bento-count-chip.all-off {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+/* Channels List */
+.channels-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.channel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   transition: all 0.16s ease;
 }
-.quota-probe-btn:hover:not(:disabled) {
-  background: #dbeafe;
+
+.channel-row.active {
+  background: #ffffff;
+  border-color: #bbf7d0;
+  box-shadow: inset 3px 0 0 #10b981;
 }
-.quota-probe-btn:disabled {
+
+.channel-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.channel-icon.on {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.channel-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.channel-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.channel-title-line strong {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.channel-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.channel-meta p {
+  margin: 3px 0 0;
+  font-size: 0.75rem;
+  color: #64748b;
+  line-height: 1.38;
+}
+
+.channel-switch-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ios-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #cbd5e1;
+  padding: 2px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.ios-switch.checked {
+  background: #10b981;
+}
+
+.ios-switch:disabled {
   opacity: 0.6;
   cursor: wait;
 }
-.quota-meters-grid {
+
+.ios-knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transform: translateX(0);
+  transition: transform 0.18s ease;
+}
+
+.ios-switch.checked .ios-knob {
+  transform: translateX(20px);
+}
+
+.switch-state {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.switch-state.on {
+  color: #059669;
+}
+
+.switch-state.off {
+  color: #94a3b8;
+}
+
+/* Telemetry Right Bento Card */
+.quota-title-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tier-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.telemetry-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.metrics-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.quota-meter-card {
-  background: #ffffff;
+
+.metric-box {
+  background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
-.meter-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.meter-lbl {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #475569;
-}
-.meter-val {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #0f172a;
-}
-.meter-val.danger {
-  color: #dc2626;
-}
-.meter-val small {
-  font-weight: 700;
-  color: #64748b;
-}
-.meter-track {
-  width: 100%;
-  height: 8px;
-  background: #e2e8f0;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.meter-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.35s ease;
-}
-.meter-fill.fill-ok { background: linear-gradient(90deg, #10b981, #059669); }
-.meter-fill.fill-warn { background: linear-gradient(90deg, #f59e0b, #d97706); }
-.meter-fill.fill-danger { background: linear-gradient(90deg, #ef4444, #dc2626); }
-.meter-fill.fill-blue { background: linear-gradient(90deg, #3b82f6, #2563eb); }
-.meter-sub {
+
+.metric-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.73rem;
-  color: #64748b;
-}
-.meter-sub .text-red {
-  color: #dc2626;
-}
-.quota-probe-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
-}
-.probe-model-pill {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-}
-.probe-model-pill.is-ok {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
-}
-.probe-model-pill.is-err {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-.probe-model-pill.is-active {
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
-}
-.probe-model-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.probe-model-info strong {
-  font-size: 0.78rem;
-  color: #0f172a;
-}
-.probe-model-info small {
-  font-size: 0.7rem;
-  color: #475569;
-}
-.probe-use-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid #16a34a;
-  background: #16a34a;
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.probe-use-btn:hover:not(:disabled) {
-  background: #15803d;
-}
-.probe-current-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #1d4ed8;
-  background: #dbeafe;
-  padding: 3px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-@media (max-width: 900px) {
-  .quota-meters-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
-/* Stat Cards */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-}
-
-.stat-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stat-icon-wrapper.blue { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
-.stat-icon-wrapper.green { background: rgba(34, 197, 94, 0.12); color: #16a34a; }
-.stat-icon-wrapper.amber { background: rgba(245, 158, 11, 0.12); color: #d97706; }
-.stat-icon-wrapper.purple { background: rgba(147, 51, 234, 0.12); color: #9333ea; }
-
-.stat-label {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.stat-value {
-  display: block;
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 1px 0 2px;
-}
-
-.stat-desc {
-  display: block;
-  font-size: 0.73rem;
-  color: #94a3b8;
-}
-
-/* Workspace 2 columns */
-.ai-workspace-grid {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 20px;
-}
-
-.chat-tester-card,
-.rules-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.card-head {
-  padding: 14px 18px;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.head-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #0f172a;
-}
-
-.live-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
-}
-
-/* Scenarios */
-.test-scenarios {
-  padding: 12px 18px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.scenarios-title {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  margin-bottom: 8px;
-}
-
-.scenarios-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.scenario-chip {
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  color: #1e293b;
-  font-size: 0.74rem;
+.metric-label {
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  color: #475569;
 }
 
-.scenario-chip:hover:not(:disabled) {
-  border-color: #2563eb;
-  color: #2563eb;
-  background: #eff6ff;
-  transform: translateY(-1px);
-}
-
-.scenario-chip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Chat Messages Box */
-.test-chat-box {
-  flex: 1;
-  min-height: 380px;
-  max-height: 480px;
-  overflow-y: auto;
-  padding: 16px;
-  background: #f8fafc;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.test-msg-row {
-  display: flex;
-  gap: 10px;
-  max-width: 88%;
-}
-
-.test-msg-row.user {
-  align-self: flex-end;
-  flex-direction: row-reverse;
-}
-
-.test-msg-row.bot {
-  align-self: flex-start;
-}
-
-.avatar-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.metric-pct-badge {
   font-size: 0.7rem;
-  font-weight: 800;
-  flex-shrink: 0;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
-.user .avatar-badge {
-  background: #2563eb;
-  color: #fff;
-}
-
-.bot .avatar-badge {
-  background: #0f172a;
-  color: #38bdf8;
-  border: 1px solid #38bdf8;
-}
-
-.test-msg-bubble {
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 0.84rem;
-  line-height: 1.45;
-}
-
-.user .test-msg-bubble {
-  background: #2563eb;
-  color: #fff;
-  border-top-right-radius: 2px;
-}
-
-.bot .test-msg-bubble {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  color: #0f172a;
-  border-top-left-radius: 2px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.guardrail-tag {
-  display: inline-block;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #15803d;
+.metric-pct-badge.ok {
   background: #dcfce7;
-  padding: 2px 8px;
-  border-radius: 6px;
-  margin-bottom: 6px;
+  color: #166534;
 }
 
-.dynamic-tag {
-  display: inline-block;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #1d4ed8;
-  background: #dbeafe;
-  padding: 2px 8px;
-  border-radius: 6px;
-  margin-bottom: 6px;
+.metric-pct-badge.warn {
+  background: #fef3c7;
+  color: #92400e;
 }
 
-.test-msg-time {
-  display: block;
-  font-size: 0.65rem;
-  color: #94a3b8;
-  margin-top: 4px;
+.metric-pct-badge.danger {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
-.user .test-msg-time {
-  color: #bfdbfe;
-  text-align: right;
-}
-
-/* Input Form */
-.test-input-form {
-  padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  gap: 10px;
-}
-
-.test-input-form input {
-  flex: 1;
-  padding: 10px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  outline: none;
-}
-
-.test-input-form input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
-
-/* Rules Section */
-.rules-list {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  overflow-y: auto;
-  max-height: 570px;
-}
-
-.rule-item {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-
-.rule-badge {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 6px;
-  margin-bottom: 8px;
-}
-
-.rule-badge.address { background: #fee2e2; color: #b91c1c; }
-.rule-badge.hotline { background: #fef3c7; color: #92400e; }
-.rule-badge.gear { background: #e0e7ff; color: #4338ca; }
-.rule-badge.combo { background: #fce7f3; color: #be185d; }
-.rule-badge.crm { background: #dcfce7; color: #166534; }
-
-.rule-item p {
-  margin: 0 0 4px;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  color: #1e293b;
-}
-
-.rule-item ul {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 0.82rem;
-  line-height: 1.45;
+.metric-pct-badge.neutral {
+  background: #e2e8f0;
   color: #334155;
 }
 
-.rule-note {
-  display: block;
-  font-size: 0.72rem;
-  color: #64748b;
-  margin-top: 4px;
-  font-style: italic;
-}
-
-@media (max-width: 900px) {
-  .ai-workspace-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* =========================================================
-   TABS CHUYỂN ĐỔI CHỨC NĂNG
-========================================================= */
-.ai-tabs-nav {
+.metric-big-num {
   display: flex;
-  gap: 12px;
-  margin-bottom: 24px;
-  border-bottom: 2px solid #e2e8f0;
-  padding-bottom: 8px;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
-.ai-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.92rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.ai-tab-btn:hover {
-  background: #f1f5f9;
+.metric-big-num strong {
+  font-size: 1.32rem;
+  font-weight: 800;
   color: #0f172a;
+  line-height: 1.1;
 }
 
-.ai-tab-btn.active {
-  background: #0284c7;
-  color: #ffffff;
-  border-color: #0284c7;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+.metric-big-num.danger strong {
+  color: #dc2626;
 }
 
-.tab-badge {
-  font-size: 0.72rem;
-  background: rgba(0, 0, 0, 0.12);
-  padding: 2px 7px;
-  border-radius: 12px;
+.metric-big-num span {
+  font-size: 0.78rem;
+  color: #64748b;
 }
 
-.ai-tab-btn.active .tab-badge {
-  background: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
+.metric-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
 }
 
-/* =========================================================
-   TRAINING HUB TOOLBAR & CARDS
-========================================================= */
-.training-hub-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.metric-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
 }
 
-.training-toolbar {
+.metric-bar-fill.fill-ok {
+  background: linear-gradient(90deg, #10b981, #059669);
+}
+
+.metric-bar-fill.fill-warn {
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+.metric-bar-fill.fill-danger {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
+.metric-bar-fill.fill-blue {
+  background: linear-gradient(90deg, #3b82f6, #2563eb);
+}
+
+.metric-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: #64748b;
   flex-wrap: wrap;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
 }
 
-.toolbar-title-wrap {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.toolbar-icon {
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.toolbar-title {
-  margin: 0 0 6px;
-  font-size: 1.25rem;
-  font-weight: 800;
+.metric-foot b {
   color: #0f172a;
 }
 
-.toolbar-desc {
-  margin: 0;
-  font-size: 0.88rem;
-  color: #475569;
-  line-height: 1.5;
-  max-width: 720px;
+.metric-foot .text-danger {
+  color: #dc2626;
 }
 
-.training-stats {
+.mono-dim {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  color: #475569;
+}
+
+/* Model Selector Matrix */
+.model-matrix-wrap {
   display: flex;
-  gap: 12px;
-  margin-top: 10px;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.matrix-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.stat-pill {
-  font-size: 0.8rem;
-  padding: 4px 12px;
-  border-radius: 20px;
+.matrix-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.matrix-hint {
+  font-size: 0.73rem;
+  color: #64748b;
+}
+
+.model-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.model-tile {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.model-tile.is-active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.model-tile.is-err:not(.is-active) {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.model-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.model-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.model-dot.ok {
+  background: #10b981;
+}
+
+.model-dot.err {
+  background: #ef4444;
+}
+
+.model-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-tile-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.model-http {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.model-using-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.model-select-btn {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid #10b981;
+  background: #10b981;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.model-select-btn:hover:not(:disabled) {
+  background: #059669;
+}
+
+.model-fallback-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.fallback-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.fallback-active-chip code {
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.text-action-link {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.text-action-link:hover {
+  text-decoration: underline;
+}
+
+.telemetry-loading {
+  padding: 28px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #64748b;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+/* ===== 3. UNIFIED WORKSPACE SHELL ===== */
+.ai-workspace-shell {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.workspace-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  flex-wrap: wrap;
+}
+
+.segmented-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #e2e8f0;
+}
+
+.seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.seg-tab:hover {
+  color: #0f172a;
+}
+
+.seg-tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.seg-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.seg-tab.active .seg-count {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.workspace-body {
+  padding: 16px 18px 20px;
+}
+
+/* Training Filter Bar */
+.training-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.training-kpi-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kpi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.77rem;
   font-weight: 600;
 }
 
-.stat-pill.active {
+.kpi-chip.green {
   background: #ecfdf5;
   color: #065f46;
   border: 1px solid #a7f3d0;
 }
 
-.stat-pill.info {
+.kpi-chip.green .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+}
+
+.kpi-chip.blue {
   background: #eff6ff;
   color: #1e40af;
   border: 1px solid #bfdbfe;
 }
 
-.toolbar-actions {
+.training-filter-controls {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.filter-select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.79rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.filter-select:focus {
+  border-color: #2563eb;
+}
+
+.filter-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-ic {
+  position: absolute;
+  left: 10px;
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+.filter-search-input {
+  height: 34px;
+  width: 230px;
+  padding: 0 28px 0 30px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.8rem;
+  color: #0f172a;
+  outline: none;
+}
+
+.filter-search-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.clear-search-btn {
+  position: absolute;
+  right: 7px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.workspace-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.88rem;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 /* Rules Grid */
 .rules-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
-  gap: 20px;
+  gap: 14px;
 }
 
-.training-rule-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 20px;
-  background: #ffffff;
+.rule-card {
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.training-rule-card:hover {
+.rule-card:hover {
   border-color: #cbd5e1;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.12);
 }
 
-.training-rule-card.inactive {
-  opacity: 0.6;
+.rule-card.inactive {
   background: #f8fafc;
+  opacity: 0.78;
 }
 
-.rule-card-header {
+.rule-card-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-.rule-header-left {
+.rule-card-heading {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
-.persona-tag {
-  display: inline-block;
+.persona-pill {
   align-self: flex-start;
-  font-size: 0.74rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  padding: 3px 10px;
-  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
 }
 
-.persona-tag.red { background: #fee2e2; color: #991b1b; }
-.persona-tag.amber { background: #fef3c7; color: #92400e; }
-.persona-tag.blue { background: #e0f2fe; color: #0369a1; }
-.persona-tag.purple { background: #f3e8ff; color: #6b21a8; }
-.persona-tag.green { background: #dcfce7; color: #166534; }
-.persona-tag.slate { background: #f1f5f9; color: #334155; }
+.persona-pill.red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.persona-pill.amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.persona-pill.blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.persona-pill.purple { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.persona-pill.green { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.persona-pill.slate { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
 
-.rule-card-title {
+.rule-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.94rem;
   font-weight: 800;
   color: #0f172a;
+  line-height: 1.35;
 }
 
-.rule-toggle-btn {
+.rule-status-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
+  padding: 5px 10px;
+  border-radius: 999px;
   border: 1px solid #cbd5e1;
   background: #f1f5f9;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
   color: #64748b;
-  transition: all 0.2s ease;
+  font-size: 0.71rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.rule-toggle-btn .toggle-dot {
-  width: 8px;
-  height: 8px;
+.rule-status-toggle .rst-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #94a3b8;
 }
 
-.rule-toggle-btn.active {
+.rule-status-toggle.on {
   background: #ecfdf5;
-  border-color: #6ee7b7;
-  color: #065f46;
+  border-color: #86efac;
+  color: #047857;
 }
 
-.rule-toggle-btn.active .toggle-dot {
+.rule-status-toggle.on .rst-dot {
   background: #10b981;
 }
 
-.rule-section {
+.rule-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+  flex: 1;
 }
 
-.section-label {
-  font-size: 0.76rem;
-  font-weight: 800;
+.rule-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.block-label {
+  font-size: 0.72rem;
+  font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.03em;
 }
 
-.trigger-text {
+.block-label.blue {
+  color: #1d4ed8;
+}
+
+.trigger-copy {
   margin: 0;
-  font-size: 0.86rem;
-  color: #1e293b;
+  font-size: 0.82rem;
+  color: #334155;
   line-height: 1.5;
-  background: #f8fafc;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border-left: 3px solid #0284c7;
 }
 
-.keywords-wrap {
+.kw-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
-.kw-tag {
-  font-size: 0.74rem;
+.kw-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
   background: #f1f5f9;
-  color: #475569;
-  border: 1px dashed #cbd5e1;
+  color: #334155;
+  border: 1px solid #e2e8f0;
 }
 
-.response-box {
-  background: #faf5ff;
-  padding: 12px 14px;
+.rule-quote-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #2563eb;
   border-radius: 10px;
-  border-left: 3px solid #9333ea;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.suggested-quote {
-  margin: 4px 0 0;
-  font-size: 0.88rem;
-  color: #581c87;
-  font-style: italic;
-  line-height: 1.55;
-  font-weight: 500;
+.rule-quote-box blockquote {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #0f172a;
+  line-height: 1.52;
 }
 
-.rule-card-footer {
+.rule-card-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-top: 10px;
   border-top: 1px solid #f1f5f9;
 }
 
-.rule-id {
-  font-family: monospace;
-  font-size: 0.74rem;
+.rule-id-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.71rem;
   color: #94a3b8;
 }
 
-.rule-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.action-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.action-btn.edit-btn {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-
-.action-btn.edit-btn:hover {
-  background: #e2e8f0;
-}
-
-.action-btn.delete-btn {
-  background: #fff1f2;
-  color: #be123c;
-  border-color: #fecdd3;
-}
-
-.action-btn.delete-btn:hover {
-  background: #ffe4e6;
-}
-
-/* Training Modal */
-.training-modal {
-  max-width: 680px;
-  width: 95%;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.form-checkbox-row {
-  margin: 10px 0;
-}
-
-.checkbox-label {
+.rule-foot-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  font-size: 0.88rem;
-  color: #1e293b;
-  font-weight: 600;
+  gap: 6px;
 }
 
-.loading-box, .empty-box {
-  padding: 40px;
-  text-align: center;
+.mini-action {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.mini-action.edit:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.mini-action.del:hover {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* ===== TAB 2: TEST AI CONSOLE ===== */
+.testing-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.chat-panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.chat-scenarios-bar {
+  padding: 12px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scenarios-label {
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: #64748b;
-  font-size: 0.95rem;
 }
 
-/* AI Generator Banner */
-.ai-generator-banner {
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(79, 70, 229, 0.06) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.35);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
+.scenarios-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.ai-banner-title {
+.scenario-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.scenario-pill:hover:not(:disabled) {
+  border-color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.chat-viewport {
+  height: 460px;
+  overflow-y: auto;
+  padding: 16px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 88%;
+}
+
+.chat-row.is-user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.chat-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.chat-row.is-user .chat-avatar {
+  background: #0f172a;
+}
+
+.chat-bubble {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.chat-row.is-user .chat-bubble {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.chat-bubble-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bubble-tag {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.bubble-tag.guardrail {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.bubble-tag.model {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.bubble-tag.lead {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.chat-text {
+  font-size: 0.85rem;
+  line-height: 1.52;
+  word-break: break-word;
+}
+
+.chat-time {
+  font-size: 0.68rem;
+  opacity: 0.68;
+  align-self: flex-end;
+}
+
+.typing-bubble {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.typing-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2563eb;
+  animation: pulseDot 1.1s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes pulseDot {
+  0%, 80%, 100% { opacity: 0.3; transform: scale(0.85); }
+  40% { opacity: 1; transform: scale(1.1); }
+}
+
+.chat-composer {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.chat-composer input {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.chat-composer input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* Guardrails Panel */
+.guardrails-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.specs-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 10px;
+}
+
+.spec-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.spec-item span {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.spec-item strong {
+  font-size: 0.86rem;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.guardrails-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.guardrails-head p {
+  margin: 3px 0 0;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.guardrails-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.guardrail-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.guardrail-card p,
+.guardrail-card ul {
+  margin: 0;
+  font-size: 0.79rem;
+  color: #334155;
+  line-height: 1.48;
+}
+
+.guardrail-card ul {
+  padding-left: 16px;
+}
+
+.guardrail-card small {
+  font-size: 0.73rem;
+  color: #64748b;
+}
+
+.gr-badge {
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.gr-badge.address { background: #fee2e2; color: #991b1b; }
+.gr-badge.hotline { background: #dcfce7; color: #166534; }
+.gr-badge.gear { background: #dbeafe; color: #1e40af; }
+.gr-badge.combo { background: #fef3c7; color: #92400e; }
+.gr-badge.crm { background: #f3e8ff; color: #6b21a8; }
+
+/* ===== MODALS ===== */
+.ai-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ai-modal-card {
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+}
+
+.ai-modal-card.sm {
+  max-width: 480px;
+}
+
+.ai-modal-card.lg {
+  max-width: 720px;
+}
+
+.ai-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.modal-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.modal-icon-box.purple {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.ai-modal-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ai-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.77rem;
+  color: #64748b;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.ai-modal-form {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.current-key-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.current-key-box code {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ai-gen-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+  border: 1px solid #ddd6fe;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-gen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.ai-badge-sparkle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.3);
+.ai-gen-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #6d28d9;
 }
 
-.ai-banner-sub {
-  font-size: 0.82rem;
-  color: #64748b;
-  font-weight: 500;
+.ai-gen-sub {
+  font-size: 0.74rem;
+  color: #475569;
 }
 
-.ai-banner-input-group {
+.ai-gen-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
 }
 
-.ai-banner-input-group input {
+.ai-gen-row input {
   flex: 1;
-  padding: 9px 12px;
-  border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  font-size: 0.88rem;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #c4b5fd;
   background: #ffffff;
-  transition: all 0.2s ease;
-}
-
-.ai-banner-input-group input:focus {
+  font-size: 0.82rem;
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
 }
 
-.ai-gen-btn {
-  white-space: nowrap;
-  font-weight: 600;
-  padding: 9px 18px;
-  font-size: 0.85rem;
-}
-
-.ai-quick-suggestions {
+.ai-gen-chips {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-
-.quick-title {
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   color: #64748b;
-  font-weight: 600;
 }
 
-.quick-chip {
-  padding: 3px 10px;
-  font-size: 0.76rem;
+.quick-topic-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #c4b5fd;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  color: #475569;
+  color: #5b21b6;
+  font-size: 0.73rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
-  font-weight: 500;
 }
 
-.quick-chip:hover {
-  background: #f5f3ff;
-  border-color: #8b5cf6;
-  color: #7c3aed;
-  transform: translateY(-1px);
+.quick-topic-chip:hover {
+  background: #ede9fe;
 }
 
-.adm-btn-purple {
-  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
-  color: #fff;
-  border: none;
-  box-shadow: 0 2px 6px rgba(109, 40, 217, 0.25);
+.form-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.adm-btn-purple:hover:not(:disabled) {
-  opacity: 0.95;
-  transform: translateY(-1px);
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-@media (max-width: 768px) {
+.field-group span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.field-group input,
+.field-group select,
+.field-group textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.84rem;
+  color: #0f172a;
+  font-family: inherit;
+  outline: none;
+}
+
+.field-group input:focus,
+.field-group select:focus,
+.field-group textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.ai-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1260px) {
+  .ai-bento-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .model-matrix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .testing-split-grid {
+    grid-template-columns: 1fr;
+  }
+
   .rules-grid {
     grid-template-columns: 1fr;
   }
-  .training-toolbar {
+}
+
+@media (max-width: 640px) {
+  .metrics-pair,
+  .model-matrix,
+  .form-two-col,
+  .specs-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-search-input {
+    width: 100%;
+  }
+
+  .ai-gen-row {
     flex-direction: column;
-    align-items: stretch;
+  }
+
+  .workspace-topbar {
+    padding: 12px 14px;
+  }
+
+  .workspace-body {
+    padding: 14px;
   }
 }
 </style>

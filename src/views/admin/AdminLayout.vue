@@ -797,6 +797,8 @@ watch(() => route.path, () => {
 })
 
 const currentRouteTitle = computed(() => {
+  if (route.path.includes('ai-chat')) return 'Trợ Lý AI Chatbot'
+  if (route.path.includes('festive-effects')) return 'Hiệu Ứng Lễ Hội'
   if (route.path.includes('work-schedule')) return 'Lịch Hỗ Trợ & Duyệt Hẹn'
   if (route.path.includes('facebook-care')) return 'Chăm Sóc Facebook Page'
   if (route.path.includes('customer-map')) return 'Bản Đồ Khách Hàng'
