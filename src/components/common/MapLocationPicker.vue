@@ -260,11 +260,11 @@ import 'leaflet/dist/leaflet.css'
 
 const SHOWROOM_COORDS = { lat: 21.3095, lng: 105.5966 } // Vĩnh Yên, Phú Thọ
 
-// Esri street tiles with OpenStreetMap fallback; no Google Maps key is required.
-const ESRI_STREET_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-const OSM_DE_FALLBACK = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png'
-const ESRI_SATELLITE_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const ESRI_HYBRID_LABELS = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+// Đồng bộ 100% lớp bản đồ Google Maps y như màn Bản Đồ Khách Hàng (AdminCustomerMapView)
+const GOOGLE_STREET_TILES = 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'
+const GOOGLE_HYBRID_TILES = 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'
+const OSM_FALLBACK_TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+const ESRI_SATELLITE_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 
 const props = defineProps({
   modelValue: {
@@ -489,26 +489,45 @@ const applyLeafletStyle = (style) => {
     leafletLabelLayer = null
   }
 
+  let tileLoadCount = 0
+  let tileErrorCount = 0
+  let switchedFallback = false
+
   if (style === 'satellite') {
-    leafletBaseLayer = L.tileLayer(ESRI_SATELLITE_TILES, {
-      maxZoom: 19,
-      attribution: '&copy; Esri &middot; OpenStreetMap'
-    }).addTo(leafletMap)
-    leafletLabelLayer = L.tileLayer(ESRI_HYBRID_LABELS, {
-      maxZoom: 19,
-      pane: 'overlayPane'
-    }).addTo(leafletMap)
-  } else {
-    let switchedFallback = false
-    leafletBaseLayer = L.tileLayer(ESRI_STREET_TILES, {
-      maxZoom: 19,
-      attribution: '&copy; Esri &middot; OpenStreetMap'
+    leafletBaseLayer = L.tileLayer(GOOGLE_HYBRID_TILES, {
+      maxZoom: 20,
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps'
     })
+    leafletBaseLayer.on('tileload', () => { tileLoadCount += 1 })
     leafletBaseLayer.on('tileerror', () => {
-      if (switchedFallback || !leafletMap || mapStyle.value !== 'street') return
+      tileErrorCount += 1
+      if (switchedFallback || tileErrorCount < 3 || tileLoadCount > 0 || !leafletMap || mapStyle.value !== 'satellite') return
       switchedFallback = true
       if (leafletBaseLayer) leafletMap.removeLayer(leafletBaseLayer)
-      leafletBaseLayer = L.tileLayer(OSM_DE_FALLBACK, { maxZoom: 19 }).addTo(leafletMap)
+      leafletBaseLayer = L.tileLayer(ESRI_SATELLITE_FALLBACK, {
+        maxZoom: 19,
+        attribution: '&copy; Esri'
+      }).addTo(leafletMap)
+    })
+    leafletBaseLayer.addTo(leafletMap)
+  } else {
+    leafletBaseLayer = L.tileLayer(GOOGLE_STREET_TILES, {
+      maxZoom: 20,
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps'
+    })
+    leafletBaseLayer.on('tileload', () => { tileLoadCount += 1 })
+    leafletBaseLayer.on('tileerror', () => {
+      tileErrorCount += 1
+      if (switchedFallback || tileErrorCount < 3 || tileLoadCount > 0 || !leafletMap || mapStyle.value !== 'street') return
+      switchedFallback = true
+      if (leafletBaseLayer) leafletMap.removeLayer(leafletBaseLayer)
+      leafletBaseLayer = L.tileLayer(OSM_FALLBACK_TILES, {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap',
+        subdomains: 'abc'
+      }).addTo(leafletMap)
     })
     leafletBaseLayer.addTo(leafletMap)
   }
