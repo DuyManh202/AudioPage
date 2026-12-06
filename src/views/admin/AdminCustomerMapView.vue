@@ -1425,7 +1425,7 @@ let mapResizeObserver = null
 function toggleDesktopSidebar() {
   desktopSidebarCollapsed.value = !desktopSidebarCollapsed.value
   setTimeout(() => {
-    map?.invalidateSize({ animate: false })
+    map?.invalidateSize({ animate: false, pan: false })
   }, 260)
 }
 
@@ -1960,7 +1960,7 @@ function initMap() {
     if (mapResizeObserver) mapResizeObserver.disconnect()
     mapResizeObserver = new ResizeObserver(() => {
       if (map) {
-        requestAnimationFrame(() => map?.invalidateSize({ animate: false }))
+        requestAnimationFrame(() => map?.invalidateSize({ animate: false, pan: false }))
       }
     })
     mapResizeObserver.observe(targetEl)
@@ -2248,7 +2248,7 @@ async function loadData() {
     }
 
     renderMarkers()
-    if (map) setTimeout(() => map.invalidateSize(), 150)
+    if (map) setTimeout(() => map.invalidateSize({ animate: false, pan: false }), 150)
 
     if (qId) {
       const target = customers.value.find(c => c.id === qId)
@@ -2716,13 +2716,18 @@ onBeforeUnmount(() => {
   position: relative;
 }
 .customer-map-page:not(.mobile-app-mode) {
-  width: 100%;
-  height: 100%;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  height: calc(100vh - 70px) !important;
+  max-height: calc(100vh - 70px) !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
   background: #f8fafc;
 }
 
@@ -2859,6 +2864,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   height: 34px;
+  min-height: 34px;
   padding: 0 14px;
   border-radius: 9px;
   border: 1px solid #6d28d9;
@@ -3007,8 +3013,9 @@ onBeforeUnmount(() => {
 
 /* Map Workspace Full-Bleed 2 Cột Desktop */
 .map-workspace {
-  flex: 1;
+  flex: 1 1 0%;
   min-height: 0;
+  max-height: 100%;
   width: 100%;
   display: flex;
   position: relative;

@@ -1,5 +1,5 @@
 <template>
-  <div :class="['admin-shell', { 'sidebar-collapsed': sidebarCollapsed }]">
+  <div :class="['admin-shell', { 'sidebar-collapsed': sidebarCollapsed, 'is-full-bleed-shell': isFullBleedPage }]">
     <!-- Backdrop trên Mobile khi mở Drawer -->
     <Transition name="modal-fade">
       <div
@@ -1434,12 +1434,25 @@ const handleLogout = async () => {
 .bc-current { color: #172033; }
 .admin-viewport { padding: 28px; }
 @media (min-width: 861px) {
+  .admin-shell.is-full-bleed-shell {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+  .admin-shell.is-full-bleed-shell .admin-main {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
   .admin-viewport.is-full-bleed {
     padding: 0 !important;
-    height: calc(100vh - 70px);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
+    flex: 1 1 0% !important;
+    height: calc(100vh - 70px) !important;
+    max-height: calc(100vh - 70px) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 }
 .topbar-store-btn { border-color: #dce2eb; }
