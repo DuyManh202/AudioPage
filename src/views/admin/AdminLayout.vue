@@ -12,7 +12,7 @@
     <!-- Sidebar Điều Hướng Trái -->
     <aside :class="['admin-sidebar', { 'is-open': mobileNavOpen }]">
       <div class="sidebar-brand">
-        <BrandLogo theme="dark" :height="36" tagline="Enterprise Admin v2.0" />
+        <BrandLogo theme="dark" :height="36" :icon-only="sidebarCollapsed" tagline="Enterprise Admin v2.0" />
         <button
           type="button"
           class="mobile-close-nav"
@@ -1582,9 +1582,10 @@ const handleLogout = async () => {
 .mobile-tab-item.router-link-active::after { background: #c3943a; box-shadow: 0 0 6px rgba(195,148,58,.45); }
 .desktop-sidebar-toggle { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: 1px solid #e2e7ef; border-radius: 10px; color: #536176; background: #fff; cursor: pointer; transition: .18s ease; }
 .desktop-sidebar-toggle:hover { border-color: #d8bd83; color: #9b6b16; background: #fdfaf3; }
-.admin-shell.sidebar-collapsed .admin-sidebar { width: 78px; }
+.admin-shell.sidebar-collapsed .admin-sidebar { width: 78px; overflow: hidden; }
 .admin-shell.sidebar-collapsed .admin-main { margin-left: 78px; width: calc(100% - 78px); }
-.admin-shell.sidebar-collapsed .sidebar-brand { padding-inline: 20px; }
+.admin-shell.sidebar-collapsed .sidebar-brand { justify-content: center; padding-inline: 0; overflow: hidden; }
+.admin-shell.sidebar-collapsed .sidebar-brand :deep(.logo-typography),
 .admin-shell.sidebar-collapsed .sidebar-brand .brand-meta,
 .admin-shell.sidebar-collapsed .sidebar-nav .nav-section-label,
 .admin-shell.sidebar-collapsed .sidebar-nav .nav-text,
