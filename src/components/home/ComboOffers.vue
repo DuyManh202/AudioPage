@@ -1,8 +1,8 @@
 <template>
   <section class="combos-section" id="dan-karaoke">
     <div class="container">
-      <!-- Tiêu đề phân khu -->
-      <div class="section-head text-center" v-reveal>
+      <!-- Tiêu đề phân khu (hiển thị ngay lập tức không trễ LCP trên Desktop) -->
+      <div class="section-head text-center">
         <span class="badge-gold">ĐẦY ĐỦ THIẾT BỊ — KHÔNG PHÁT SINH</span>
         <h2 class="section-title">
           {{ combos.length > 0 ? `${combos.length} Gói Dàn Karaoke Trọn Bộ Át Chủ Bài` : 'Các Gói Dàn Karaoke Trọn Bộ Át Chủ Bài' }}

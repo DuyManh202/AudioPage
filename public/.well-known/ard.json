@@ -1,42 +1,30 @@
 {
-  "version": "1.0",
-  "name": "Tú Audio",
-  "description": "Chuyên dàn karaoke gia đình chuẩn âm phòng hát, vang số chống hú rít, lắp đặt và căn chỉnh âm học tận nhà bán kính 300km.",
-  "url": "https://www.amek.io.vn",
-  "contact": {
-    "telephone": "+84984259898",
-    "address": "Phố Nguyễn Danh Phương, Phường Hội Hợp, TP. Vĩnh Yên, Vĩnh Phúc, Việt Nam"
+  "specVersion": "0.91",
+  "host": {
+    "displayName": "Tú Audio",
+    "identifier": "amek.io.vn"
   },
-  "resources": [
+  "entries": [
     {
-      "name": "Trang chủ",
-      "url": "https://www.amek.io.vn/",
-      "description": "Tổng quan các gói dàn karaoke gia đình, thiết bị bán chạy và công cụ tính loa theo diện tích phòng."
-    },
-    {
-      "name": "Gói Dàn Karaoke Trọn Bộ",
-      "url": "https://www.amek.io.vn/dan-karaoke",
-      "description": "Danh sách chi tiết các gói dàn karaoke gia đình từ 14.5 triệu đến 39.5 triệu."
-    },
-    {
-      "name": "Kho Loa & Thiết Bị",
-      "url": "https://www.amek.io.vn/san-pham",
-      "description": "Danh mục loa full, loa sub, vang số chống hú, cục đẩy công suất và micro không dây."
-    },
-    {
-      "name": "Lịch Hỗ Trợ Tại Nhà",
-      "url": "https://www.amek.io.vn/lich-trinh",
-      "description": "Lịch trình di chuyển các tỉnh và đặt lịch căn chỉnh âm thanh tận nhà."
-    },
-    {
-      "name": "Thu Cũ Đổi Mới",
-      "url": "https://www.amek.io.vn/thu-cu-doi-moi",
-      "description": "Định giá và nâng cấp loa, amply, vang cũ lên dàn karaoke mới."
-    },
-    {
-      "name": "LLMs Guide",
+      "identifier": "urn:air:amek.io.vn:doc:llms",
+      "displayName": "Tú Audio LLMs Guide",
+      "type": "text/markdown",
       "url": "https://www.amek.io.vn/llms.txt",
-      "description": "Tóm tắt cấu trúc nội dung website chuẩn Markdown cho các tác nhân AI."
+      "representativeQueries": [
+        "giá dàn karaoke gia đình Tú Audio",
+        "địa chỉ showroom và hotline Tú Audio Vĩnh Phúc",
+        "đặt lịch căn chỉnh dàn karaoke tại nhà"
+      ]
+    },
+    {
+      "identifier": "urn:air:amek.io.vn:api:combos",
+      "displayName": "Tú Audio Karaoke Combos Catalog",
+      "type": "application/json",
+      "url": "https://api.amek.io.vn/api/v1/combos",
+      "representativeQueries": [
+        "danh sách gói dàn karaoke trọn bộ Tú Audio",
+        "cấu hình dàn karaoke 19 triệu và 29 triệu"
+      ]
     }
   ]
 }
