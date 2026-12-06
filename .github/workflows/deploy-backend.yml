@@ -1,0 +1,80 @@
+name: Auto-Deploy Backend to cPanel Tenten
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'server/**/*.js'
+      - 'server/**/*.mjs'
+      - 'server/package.json'
+  workflow_dispatch:
+
+jobs:
+  deploy-cpanel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Validate server JavaScript syntax
+        run: |
+          node --check server/server.js
+          node --check server/aiChat.js
+          node --check server/facebookCommentHandler.js
+          node --check server/aiConsultantV2.js
+
+      - name: Upload changed backend files & restart Passenger via cPanel UAPI
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST || 'ng-shost103.tenten.vn' }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER || 't8yze5f4qrvx' }}
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+          APP_ROOT: /home/t8yze5f4qrvx/server
+        run: |
+          if [ -z "$CPANEL_API_TOKEN" ]; then
+            echo "Skipping deploy: CPANEL_API_TOKEN secret is not configured in GitHub repository Settings -> Secrets -> Actions."
+            exit 0
+          fi
+
+          # Determine which files in server/ changed (or upload all core files on manual dispatch)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FILES=$(find server -maxdepth 2 -type f \( -name "*.js" -o -name "*.mjs" -o -name "package.json" \) ! -path "server/node_modules/*")
+          else
+            FILES=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- 'server/*.js' 'server/*.mjs' 'server/data/*.js' 'server/package.json' || true)
+          fi
+
+          if [ -z "$FILES" ]; then
+            echo "No backend files changed."
+            exit 0
+          fi
+
+          for FILE in $FILES; do
+            REL_PATH="${FILE#server/}"
+            REL_DIR="$(dirname "$REL_PATH")"
+            TARGET_DIR="$APP_ROOT"
+            if [ "$REL_DIR" != "." ]; then
+              TARGET_DIR="$APP_ROOT/$REL_DIR"
+            fi
+            echo "Uploading $FILE -> $TARGET_DIR"
+            RESP=$(curl -sS -X POST "https://${CPANEL_HOST}:2083/execute/Fileman/upload_files" \
+              -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}" \
+              -F "dir=${TARGET_DIR}" \
+              -F "overwrite=1" \
+              -F "file-1=@${FILE}")
+            echo "$RESP" | grep -q '"status":1' || { echo "Upload failed for $FILE: $RESP"; exit 1; }
+          done
+
+          echo "Triggering Passenger restart via tmp/restart.txt..."
+          curl -sS -X POST "https://${CPANEL_HOST}:2083/execute/Fileman/save_file_content" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}" \
+            --data-urlencode "dir=${APP_ROOT}/tmp" \
+            --data-urlencode "file=restart.txt" \
+            --data-urlencode "content=restart $(date -u +%Y-%m-%dT%H:%M:%SZ) ${GITHUB_SHA}" \
+            --data-urlencode "fallback=1" | grep -q '"status":1' || { echo "Restart trigger failed"; exit 1; }
+
+          echo "Waiting 4s and verifying https://api.amek.io.vn/api/v1/health..."
+          sleep 4
+          curl -fsS "https://api.amek.io.vn/api/v1/health" | head -c 300
+          echo ""
