@@ -271,7 +271,7 @@
         <div ref="mapElementMobile" class="xanhsm-map-canvas" aria-label="Bản đồ định vị Xanh SM"></div>
 
         <!-- Khối tìm kiếm nổi trên đỉnh bản đồ (Xanh SM Header Bar) -->
-        <header class="xanhsm-top-bar">
+        <header class="xanhsm-top-bar" :class="{ 'has-dropdown': mobileSearchDropdownOpen && keyword.trim() }">
           <div class="xanhsm-search-pill">
             <span class="search-icon">🔍</span>
             <input
@@ -279,8 +279,71 @@
               type="search"
               class="xanhsm-input"
               placeholder="Tìm khách hàng, số điện thoại, khu vực…"
+              @focus="onMobileSearchFocus"
             >
-            <button v-if="keyword" type="button" class="search-clear" @click="keyword = ''">✕</button>
+            <button v-if="keyword" type="button" class="search-clear" @click="clearMobileSearch" aria-label="Xóa tìm kiếm">✕</button>
+          </div>
+
+          <!-- Kết quả tìm kiếm hiển thị trực tiếp ngay dưới thanh tìm kiếm -->
+          <div v-if="mobileSearchDropdownOpen && keyword.trim()" class="xanhsm-search-dropdown">
+            <div class="search-dropdown-head">
+              <span>Tìm thấy <strong>{{ visibleCustomers.length }}</strong> khách hàng</span>
+              <button type="button" class="search-dropdown-close" @click="mobileSearchDropdownOpen = false">
+                🗺 Xem bản đồ
+              </button>
+            </div>
+
+            <div v-if="visibleCustomers.length > 0" class="search-dropdown-list">
+              <div
+                v-for="customer in visibleCustomers.slice(0, 40)"
+                :key="`sdrop-${customer.recordType}:${customer.id}`"
+                class="search-dropdown-item"
+                @click="pickMobileSearchResult(customer)"
+              >
+                <div class="sdrop-top">
+                  <div class="sdrop-badges">
+                    <span class="source-pill" :class="customer.recordType.toLowerCase()">
+                      {{ sourceLabel(customer) }}
+                    </span>
+                    <span :class="['card-status-badge', { visited: customer.visitedAt }]">
+                      {{ customer.visitedAt ? '✓ Đã đi' : '● Chưa đi' }}
+                    </span>
+                  </div>
+                  <div class="sdrop-right">
+                    <span class="card-km">~{{ distanceFromStore(customer) }} km</span>
+                    <a
+                      v-if="customer.phone"
+                      :href="`tel:${customer.phone}`"
+                      class="card-call-btn sdrop-call"
+                      title="Gọi ngay"
+                      @click.stop
+                    >
+                      📞
+                    </a>
+                  </div>
+                </div>
+                <strong class="sdrop-name">{{ customer.customerName }}</strong>
+                <p class="sdrop-meta">
+                  📍 {{ customerArea(customer) }}<template v-if="customer.phone"> · 📞 {{ customer.phone }}</template>
+                </p>
+                <div v-if="customer.interest || customer.notes" class="sdrop-req">
+                  {{ customer.recordType === 'SCHEDULE' ? customer.interest : (customer.notes || customer.interest) }}
+                </div>
+              </div>
+
+              <button
+                v-if="visibleCustomers.length > 40"
+                type="button"
+                class="search-dropdown-more"
+                @click="openExpandedFromSearch"
+              >
+                Xem toàn bộ {{ visibleCustomers.length }} kết quả trong danh sách →
+              </button>
+            </div>
+
+            <div v-else class="search-dropdown-empty">
+              Không tìm thấy khách hàng phù hợp với "{{ keyword }}".
+            </div>
           </div>
 
           <!-- Bộ lọc 1 hàng duy nhất: Nguồn & Trạng thái cực kỳ trực quan -->
@@ -1249,6 +1312,7 @@ const deliveryOrders = ref([])
 const deliveryLocation = ref(null)
 const selected = ref(null)
 const keyword = ref('')
+const mobileSearchDropdownOpen = ref(false)
 const visitFilter = ref('ALL')
 const sourceFilter = ref('ALL') // 'ALL' | 'CUSTOM' | 'FACEBOOK' | 'LEAD'
 const busy = ref(false)
@@ -1365,6 +1429,32 @@ const nearestOrders = computed(() => deliveryLocation.value ? deliveryOrders.val
 
 watch(visibleCustomers, renderMarkers)
 watch([deliveryOrders, deliveryLocation], renderMarkers)
+watch(keyword, (val) => {
+  if (isMobile.value) {
+    mobileSearchDropdownOpen.value = Boolean(String(val || '').trim())
+  }
+})
+
+function onMobileSearchFocus() {
+  if (String(keyword.value || '').trim()) {
+    mobileSearchDropdownOpen.value = true
+  }
+}
+
+function clearMobileSearch() {
+  keyword.value = ''
+  mobileSearchDropdownOpen.value = false
+}
+
+function pickMobileSearchResult(customer) {
+  mobileSearchDropdownOpen.value = false
+  focusAndSelectCustomer(customer)
+}
+
+function openExpandedFromSearch() {
+  mobileSearchDropdownOpen.value = false
+  sheetState.value = 'expanded'
+}
 
 function pointTypeLabel(type) {
   switch (type) {
@@ -3095,6 +3185,9 @@ onBeforeUnmount(() => {
     gap: 8px;
     pointer-events: none; /* Chỉ các phần tử con nhận touch */
   }
+  .xanhsm-top-bar.has-dropdown {
+    z-index: 650;
+  }
 
   .xanhsm-search-pill {
     pointer-events: auto;
@@ -3114,12 +3207,17 @@ onBeforeUnmount(() => {
   }
   .xanhsm-input {
     flex: 1;
+    min-width: 0;
     border: 0;
     outline: 0;
     font-size: 16px !important;
     font-family: inherit;
     color: #0f172a;
     background: transparent;
+  }
+  .xanhsm-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
   }
   .xanhsm-input::placeholder {
     color: #94a3b8;
@@ -3128,11 +3226,130 @@ onBeforeUnmount(() => {
     border: 0;
     background: #f1f5f9;
     color: #64748b;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     cursor: pointer;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+
+  /* Dropdown kết quả tìm kiếm ngay dưới thanh tìm kiếm Mobile */
+  .xanhsm-search-dropdown {
+    pointer-events: auto;
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 58vh;
+  }
+  .search-dropdown-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    color: #334155;
+    flex: none;
+  }
+  .search-dropdown-head strong {
+    color: #0f766e;
+  }
+  .search-dropdown-close {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .search-dropdown-list {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+  }
+  .search-dropdown-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .search-dropdown-item:active {
+    background: #f0fdfa;
+  }
+  .sdrop-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .sdrop-badges,
+  .sdrop-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sdrop-call {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.78rem !important;
+  }
+  .sdrop-name {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .sdrop-meta {
+    margin: 0;
+    font-size: 0.76rem;
+    color: #475569;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .sdrop-req {
+    font-size: 0.78rem;
+    color: #0f766e;
+    font-weight: 600;
+    line-height: 1.4;
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    border-radius: 7px;
+    padding: 5px 8px;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .search-dropdown-more {
+    border: 0;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 11px 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .search-dropdown-empty {
+    padding: 16px 14px;
+    text-align: center;
+    font-size: 0.82rem;
+    color: #64748b;
   }
 
   /* Chips lọc nổi phong cách Xanh SM */
