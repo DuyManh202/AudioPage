@@ -34,8 +34,8 @@ jobs:
           APP_ROOT: /home/t8yze5f4qrvx/server
         run: |
           if [ -z "$CPANEL_API_TOKEN" ]; then
-            echo "Skipping deploy: CPANEL_API_TOKEN secret is not configured in GitHub repository Settings -> Secrets -> Actions."
-            exit 0
+            echo "ERROR: CPANEL_API_TOKEN secret is missing! Add it at Settings -> Secrets and variables -> Actions -> Repository secrets."
+            exit 1
           fi
 
           # Determine which files in server/ changed (or upload all core files on manual dispatch)
@@ -66,15 +66,21 @@ jobs:
             echo "$RESP" | grep -q '"status":1' || { echo "Upload failed for $FILE: $RESP"; exit 1; }
           done
 
-          echo "Triggering Passenger restart via tmp/restart.txt..."
-          curl -sS -X POST "https://${CPANEL_HOST}:2083/execute/Fileman/save_file_content" \
+          echo "Ensuring tmp/ directory exists and triggering Passenger restart..."
+          curl -sS -X POST "https://${CPANEL_HOST}:2083/execute/Fileman/mkdir" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}" \
+            --data-urlencode "path=${APP_ROOT}" \
+            --data-urlencode "name=tmp" >/dev/null || true
+
+          RESTART_RESP=$(curl -sS -X POST "https://${CPANEL_HOST}:2083/execute/Fileman/save_file_content" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}" \
             --data-urlencode "dir=${APP_ROOT}/tmp" \
             --data-urlencode "file=restart.txt" \
             --data-urlencode "content=restart $(date -u +%Y-%m-%dT%H:%M:%SZ) ${GITHUB_SHA}" \
-            --data-urlencode "fallback=1" | grep -q '"status":1' || { echo "Restart trigger failed"; exit 1; }
+            --data-urlencode "fallback=1")
+          echo "$RESTART_RESP" | grep -q '"status":1' || { echo "Restart trigger failed: $RESTART_RESP"; exit 1; }
 
-          echo "Waiting 4s and verifying https://api.amek.io.vn/api/v1/health..."
-          sleep 4
+          echo "Waiting 5s and verifying https://api.amek.io.vn/api/v1/health..."
+          sleep 5
           curl -fsS "https://api.amek.io.vn/api/v1/health" | head -c 300
           echo ""
