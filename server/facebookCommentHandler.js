@@ -110,10 +110,34 @@ export const handleFacebookComment = async ({
       return { success: true, action: 'PHONE_CAPTURED_AND_HIDDEN', phone: detectedPhone, hasExistingChat }
     }
 
-    // 4. Nếu KHÔNG có SĐT: Áp dụng Kịch bản 2.0 (Chế độ A - Trả lời công khai 1-2 câu, dưới 40 từ)
-    let publicReplyText = null
+    // 4. Nếu KHÔNG có SĐT: Áp dụng Kịch bản 2.0 + tích hợp 2 link nhóm Zalo & Lịch trình
+    const COMMENT_SUPPORT_FULL = `Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
 
-    // Nhận diện nhanh các ý định phổ biến trên bình luận (Địa chỉ, Giá, Tận nhà, Khen)
+🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn
+🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
+
+Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
+
+    const COMMENT_SUPPORT_CTA_BLOCK = `Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
+
+🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn
+🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
+
+Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
+
+    const appendCommentSupportLinks = (text) => {
+      const clean = String(text || '').trim()
+      if (!clean) return COMMENT_SUPPORT_FULL
+      if (clean.includes('zalo.me/g/nkldaegobemzqfzapesn') && clean.includes('amek.io.vn/lich-trinh')) {
+        return clean
+      }
+      return `${clean}\n\n${COMMENT_SUPPORT_CTA_BLOCK}`
+    }
+
+    let publicReplyText = null
+    let skipAppendLinks = false
+
+    // Nhận diện nhanh các ý định phổ biến trên bình luận (Lịch trình, Thu cũ, Địa chỉ, Giá, Tận nhà, Khen)
     // SỬ DỤNG RANH GIỚI TỪ \b ĐỂ TRÁNH BẮT NHẦM "gia đình", "tham gia", "đánh giá"...
     const lower = cleanMsg.toLowerCase()
     const isScheduleQuery = /(lịch công tác|lịch trình|đặt lịch|bao giờ qua|khi nào qua|khi nào về|bao giờ về|có về\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|có qua\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|lịch đi tỉnh|lich cong tac|dat lich)/i.test(lower)
@@ -123,18 +147,17 @@ export const handleFacebookComment = async ({
     const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong)([\s,.\-?!]|$)/i.test(lower)
     const isCompliment = /^(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi)$/i.test(lower.trim())
 
-    if (isScheduleQuery) {
-      publicReplyText = 'Dạ anh xem ngày anh Tú về tỉnh và đặt lịch tại https://www.amek.io.vn/lich-trinh hoặc nhắn Messenger / Zalo 0984.259.898 để em sắp xếp lịch qua nhà hỗ trợ ạ!'
+    if (isScheduleQuery || isHomeServiceQuery) {
+      publicReplyText = COMMENT_SUPPORT_FULL
     } else if (isTradeInQuery) {
-      publicReplyText = 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn Messenger / Zalo 0984.259.898 gửi ảnh bộ dàn để em báo giá hỗ trợ nhé!'
+      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc chọn 1 trong 2 link dưới đây để được anh Tú Audio hỗ trợ nhanh nhất nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
     } else if (isAddressQuery) {
       publicReplyText = TEMPLATES.C01_DIA_CHI
     } else if (isPriceQuery) {
       publicReplyText = TEMPLATES.C02_HOI_GIA
-    } else if (isHomeServiceQuery) {
-      publicReplyText = TEMPLATES.C03_TAN_NHA
     } else if (isCompliment) {
       publicReplyText = TEMPLATES.C04_KHEN_CAM_ON
+      skipAppendLinks = true
     }
 
     // Nếu có Gemini API Key và chưa khớp mẫu nhanh, dùng Gemini sinh câu trả lời đúng chuẩn Bản 2.0
@@ -157,7 +180,7 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
    - Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới: Khẳng định bên em CÓ nhận thu mua dàn cũ và thu cũ đổi mới, gửi link đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi kèm mời khách gửi ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem định giá hỗ trợ (tuyệt đối cấm từ chối và KHÔNG xin khách để lại SĐT công khai dưới bình luận).
    - Khách hỏi căn chỉnh tận nhà, thử dàn tại nhà, hoặc hỏi lịch công tác / khi nào qua tỉnh nào / có về tỉnh nào không / muốn đặt lịch: Gửi link xem lịch & đặt lịch trực tiếp tại https://www.amek.io.vn/lich-trinh kèm mời nhắn Messenger hoặc Zalo 0984.259.898 để em sắp xếp lịch (KHÔNG xin khách để lại SĐT công khai dưới bình luận).
    - Khách hỏi mua thiết bị (vang cơ lai số, vang số, loa, đẩy, micro...): Bên em sẵn hàng chính hãng AMEK, Acoustic MMG và đầy đủ hệ sinh thái DBacoustic (vang cơ lai số KM320PLUS / KM350PRO V2, vang số S700 PRO / UK-3000 Pro, đẩy, micro, loa/sub DBacoustic — giá Liên hệ, tuyệt đối không tự bịa giá), mời nhắn Messenger hoặc Zalo 0984.259.898 để báo giá tốt nhất (KHÔNG gửi link /lich-trinh khi khách chỉ hỏi mua lẻ).
-4. ĐỘ DÀI: 1 đến 2 câu ngắn gọn (dưới 40 từ), súc tích, tình cảm, kết câu lôi kéo tự nhiên (nhắn tin qua Messenger hoặc Zalo 0984.259.898).
+4. ĐỘ DÀI & CẤU TRÚC: CHỈ trả lời đúng trọng tâm câu hỏi của khách trong 1 câu ngắn gọn (dưới 30 từ), tình cảm, KHÔNG cần nhắc lại link nhóm Zalo hay link lịch trình (hệ thống sẽ tự động gắn 2 link hỗ trợ ngay bên dưới câu trả lời của bạn).
 5. TUYỆT ĐỐI CẤM: Không bịa giá thiết bị, không tự hẹn giờ qua nhà, không hứa hẹn dứt điểm, không dùng từ "Khách Facebook".
 
 CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
@@ -204,10 +227,10 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
             const cleaned = cleanReply(rawAiText)
             const verified = verifyAndCleanOutput({ rawReply: cleaned, finishReason: cand?.finishReason, isComment: true })
             if (verified.ok) {
-              publicReplyText = verified.cleanedReply
+              publicReplyText = appendCommentSupportLinks(verified.cleanedReply)
               break
             } else if (verified.fallback) {
-              publicReplyText = verified.fallback
+              publicReplyText = appendCommentSupportLinks(verified.fallback)
               break
             }
           } catch (modelErr) {
@@ -219,13 +242,11 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
       }
     }
 
-    // Nếu lỗi mạng hoặc chưa có câu trả lời, dùng mẫu dự phòng chuẩn Kịch bản 2.0 (C-03 hoặc C-01)
+    // Nếu lỗi mạng, hết quota hoặc chưa có câu trả lời -> dùng nguyên văn mẫu 2 link hỗ trợ của anh Tú
     if (!publicReplyText) {
-      if (lower.includes('chỉnh') || lower.includes('setup') || lower.includes('vang') || lower.includes('phú thọ') || lower.includes('sông lô')) {
-        publicReplyText = TEMPLATES.C03_TAN_NHA
-      } else {
-        publicReplyText = TEMPLATES.C01_DIA_CHI
-      }
+      publicReplyText = COMMENT_SUPPORT_FULL
+    } else if (!skipAppendLinks) {
+      publicReplyText = appendCommentSupportLinks(publicReplyText)
     }
 
     // 5. TRẢ LỜI CÔNG KHAI DƯỚI BÌNH LUẬN (TUYỆT ĐỐI KHÔNG BẮN TIN NHẮN RIÊNG VÀO MESSENGER)
