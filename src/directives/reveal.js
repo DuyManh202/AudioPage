@@ -1,8 +1,37 @@
 /**
  * Scroll-triggered reveal directive (`v-reveal`).
- * Usage: v-reveal or v-reveal="120" (delay in ms).
- * Elements reveal cleanly on intersection and stay visible under reduced-motion.
+ * Uses a single shared IntersectionObserver with ZERO synchronous layout reads
+ * (no getBoundingClientRect) to eliminate forced reflows during initial mount.
  */
+let sharedObserver = null
+
+function getObserver() {
+  if (sharedObserver || typeof IntersectionObserver === 'undefined') {
+    return sharedObserver
+  }
+  sharedObserver = new IntersectionObserver(
+    (entries) => {
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed')
+          sharedObserver.unobserve(entry.target)
+        }
+      }
+    },
+    {
+      threshold: 0.02,
+      rootMargin: '120px 0px'
+    }
+  )
+  return sharedObserver
+}
+
+const prefersReducedMotion =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export const vReveal = {
   mounted(el, binding) {
     const delay = Number(binding.value) || 0
@@ -11,45 +40,21 @@ export const vReveal = {
     }
     el.classList.add('reveal-item')
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
       el.classList.add('is-revealed')
       return
     }
 
-    const rect = el.getBoundingClientRect()
-    if (rect.top < window.innerHeight * 0.96) {
-      requestAnimationFrame(() => {
-        el.classList.add('is-revealed')
-      })
-      return
+    const observer = getObserver()
+    if (observer) {
+      observer.observe(el)
+    } else {
+      el.classList.add('is-revealed')
     }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            el.classList.add('is-revealed')
-            observer.unobserve(el)
-          }
-        })
-      },
-      {
-        threshold: 0.04,
-        rootMargin: '80px 0px'
-      }
-    )
-
-    el.__revealObserver = observer
-    observer.observe(el)
   },
   unmounted(el) {
-    if (el.__revealObserver) {
-      el.__revealObserver.disconnect()
-      delete el.__revealObserver
+    if (sharedObserver) {
+      sharedObserver.unobserve(el)
     }
   }
 }

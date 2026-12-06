@@ -202,20 +202,33 @@ const isMobileOpen = ref(false)
   transform: translateX(0);
 }
 
-/* Hotline (Amber-Gold Pulse) */
+/* Hotline (Amber-Gold Pulse - GPU composited transform/opacity) */
 .phone {
   background: linear-gradient(135deg, rgba(249, 115, 22, 0.94), rgba(245, 158, 11, 0.94));
   border-color: rgba(255, 224, 138, 0.6);
   color: #080a10;
-  animation: hotlineHalo 2.6s ease-in-out infinite;
+  box-shadow: 0 10px 26px rgba(249, 115, 22, 0.42);
 }
 
-@keyframes hotlineHalo {
-  0%, 100% {
-    box-shadow: 0 10px 26px rgba(249, 115, 22, 0.42), 0 0 0 0 rgba(252, 183, 40, 0.45);
+.phone::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid rgba(252, 183, 40, 0.7);
+  pointer-events: none;
+  animation: hotlineHaloRing 2.6s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes hotlineHaloRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
   }
-  50% {
-    box-shadow: 0 12px 30px rgba(249, 115, 22, 0.58), 0 0 0 8px rgba(252, 183, 40, 0);
+  70%, 100% {
+    transform: scale(1.36);
+    opacity: 0;
   }
 }
 

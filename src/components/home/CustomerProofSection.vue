@@ -13,14 +13,39 @@
         <div class="proof-player-card">
           <div class="video-frame">
             <iframe
+              v-if="isVideoPlaying"
               :src="activeEmbedUrl"
               :title="activeCase.title"
-              loading="lazy"
               frameborder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerpolicy="strict-origin-when-cross-origin"
               allowfullscreen
             ></iframe>
+            <button
+              v-else
+              type="button"
+              class="yt-facade-btn"
+              :aria-label="`Phát video: ${activeCase.title}`"
+              @click="isVideoPlaying = true"
+            >
+              <img
+                :src="activeThumbnailUrl"
+                :alt="activeCase.title"
+                loading="lazy"
+                decoding="async"
+                width="640"
+                height="360"
+                class="yt-facade-thumb"
+              />
+              <span class="yt-facade-scrim" aria-hidden="true"></span>
+              <span class="yt-facade-play" aria-hidden="true">
+                <svg viewBox="0 0 68 48" width="68" height="48">
+                  <path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" fill="#ff0000"/>
+                  <path d="M45 24L27 14v20" fill="#ffffff"/>
+                </svg>
+              </span>
+              <span class="yt-facade-badge">▶ Bấm để phát video quay mộc thực tế</span>
+            </button>
           </div>
           <div class="active-case-info">
             <div class="case-meta-row">
@@ -39,7 +64,7 @@
             :key="item.videoId"
             type="button"
             :class="['case-item-btn', { active: activeIndex === idx }]"
-            @click="activeIndex = idx"
+            @click="selectCase(idx)"
           >
             <span class="case-num">0{{ idx + 1 }}</span>
             <div class="case-copy">
@@ -78,6 +103,7 @@ import { CONTACT_INFO } from '../../config/contact'
 
 const cartStore = useCartStore()
 const activeIndex = ref(0)
+const isVideoPlaying = ref(false)
 
 const cases = [
   {
@@ -115,7 +141,13 @@ const cases = [
 ]
 
 const activeCase = computed(() => cases[activeIndex.value] || cases[0])
-const activeEmbedUrl = computed(() => `https://www.youtube-nocookie.com/embed/${activeCase.value.videoId}?rel=0&enablejsapi=1&playsinline=1`)
+const activeThumbnailUrl = computed(() => `https://i.ytimg.com/vi/${activeCase.value.videoId}/hqdefault.jpg`)
+const activeEmbedUrl = computed(() => `https://www.youtube-nocookie.com/embed/${activeCase.value.videoId}?rel=0&autoplay=1&playsinline=1`)
+
+const selectCase = (idx) => {
+  activeIndex.value = idx
+  isVideoPlaying.value = true
+}
 
 const openQuickConsult = () => {
   cartStore.openQuickOrder({
@@ -184,6 +216,62 @@ const openQuickConsult = () => {
 .video-frame iframe {
   width: 100%;
   height: 100%;
+}
+
+.yt-facade-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: #0f172a;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.yt-facade-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.yt-facade-btn:hover .yt-facade-thumb {
+  transform: scale(1.03);
+}
+
+.yt-facade-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.58) 100%);
+}
+
+.yt-facade-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+  transition: transform 0.2s ease;
+}
+
+.yt-facade-btn:hover .yt-facade-play {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.yt-facade-badge {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .active-case-info {

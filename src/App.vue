@@ -6,8 +6,8 @@
     <!-- Thông báo hệ thống có CSS đẹp mắt (System Toast) -->
     <SystemToast />
 
-    <!-- Hiệu ứng sự kiện theo mùa / dịp lễ hội -->
-    <FestiveEffects v-if="!isAdminRoute" />
+    <!-- Hiệu ứng sự kiện theo mùa / dịp lễ hội (Tải bất đồng bộ) -->
+    <FestiveEffects v-if="!isAdminRoute && festiveStore.isFestiveActive" />
 
     <AppHeader v-if="!isAdminRoute" />
     <main :class="['main-content', { 'admin-mode': isAdminRoute }]">
@@ -21,30 +21,34 @@
     <FloatingContact v-if="!isAdminRoute" />
     <AiChatWidget v-if="!isAdminRoute" />
     <MobileActionBar v-if="!isAdminRoute" />
-    <QuickOrderModal v-if="!isAdminRoute" />
-    <CartDrawer v-if="!isAdminRoute" />
+    <QuickOrderModal v-if="!isAdminRoute && cartStore.isQuickOrderOpen" />
+    <CartDrawer v-if="!isAdminRoute && cartStore.isCartOpen" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useProductStore } from './stores/productStore'
 import { useFestiveStore } from './stores/festiveStore'
+import { useCartStore } from './stores/cartStore'
 import AppHeader from './components/common/AppHeader.vue'
-import AppFooter from './components/common/AppFooter.vue'
-import MobileActionBar from './components/common/MobileActionBar.vue'
-import FloatingContact from './components/common/FloatingContact.vue'
-import AiChatWidget from './components/common/AiChatWidget.vue'
-import QuickOrderModal from './components/cart/QuickOrderModal.vue'
-import CartDrawer from './components/cart/CartDrawer.vue'
 import SystemProgressBar from './components/common/SystemProgressBar.vue'
-import FestiveEffects from './components/common/FestiveEffects.vue'
 import SystemToast from './components/common/SystemToast.vue'
+
+// Tách chunk tải bất đồng bộ cho các phần tử ngoài màn hình đầu / popup tương tác
+const AppFooter = defineAsyncComponent(() => import('./components/common/AppFooter.vue'))
+const MobileActionBar = defineAsyncComponent(() => import('./components/common/MobileActionBar.vue'))
+const FloatingContact = defineAsyncComponent(() => import('./components/common/FloatingContact.vue'))
+const AiChatWidget = defineAsyncComponent(() => import('./components/common/AiChatWidget.vue'))
+const QuickOrderModal = defineAsyncComponent(() => import('./components/cart/QuickOrderModal.vue'))
+const CartDrawer = defineAsyncComponent(() => import('./components/cart/CartDrawer.vue'))
+const FestiveEffects = defineAsyncComponent(() => import('./components/common/FestiveEffects.vue'))
 
 const route = useRoute()
 const productStore = useProductStore()
 const festiveStore = useFestiveStore()
+const cartStore = useCartStore()
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 
 onMounted(() => {

@@ -414,9 +414,12 @@ onUnmounted(() => {
   gap: 10px;
 }
 
-/* Bong bóng chào hỏi */
+/* Bong bóng chào hỏi (định vị tuyệt đối để không gây dịch chuyển bố cục CLS) */
 .ai-greeting-bubble {
-  position: relative;
+  position: absolute;
+  left: 0;
+  bottom: 62px;
+  width: 258px;
   background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -425,7 +428,6 @@ onUnmounted(() => {
   padding: 10px 30px 10px 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-  max-width: 260px;
   color: #fff;
   transition: transform 0.25s ease, border-color 0.25s;
 }
@@ -476,20 +478,32 @@ onUnmounted(() => {
   border-radius: 999px;
   background: linear-gradient(135deg, #1e3a8a, #2563eb);
   border: 1px solid rgba(147, 197, 253, 0.45);
-  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.4), 0 0 0 0 rgba(37, 99, 235, 0.5);
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.4);
   color: #fff;
   cursor: pointer;
   position: relative;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
-  animation: triggerPulse 3s infinite;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@keyframes triggerPulse {
-  0%, 100% {
-    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.4), 0 0 0 0 rgba(59, 130, 246, 0.4);
+.ai-chat-trigger::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 2px solid rgba(59, 130, 246, 0.55);
+  pointer-events: none;
+  animation: triggerPulseRing 3s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes triggerPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
   }
-  50% {
-    box-shadow: 0 14px 34px rgba(37, 99, 235, 0.6), 0 0 0 8px rgba(59, 130, 246, 0);
+  70%, 100% {
+    transform: scale(1.12, 1.32);
+    opacity: 0;
   }
 }
 

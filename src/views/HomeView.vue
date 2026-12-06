@@ -114,22 +114,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useProductStore } from '../stores/productStore'
 import HomeHero from '../components/home/HomeHero.vue'
 import ComboOffers from '../components/home/ComboOffers.vue'
-import CustomerProofSection from '../components/home/CustomerProofSection.vue'
-import RoomCalculator from '../components/home/RoomCalculator.vue'
-import EbookLeadMagnet from '../components/home/EbookLeadMagnet.vue'
 import ProductCard from '../components/product/ProductCard.vue'
+
+const CustomerProofSection = defineAsyncComponent(() => import('../components/home/CustomerProofSection.vue'))
+const RoomCalculator = defineAsyncComponent(() => import('../components/home/RoomCalculator.vue'))
+const EbookLeadMagnet = defineAsyncComponent(() => import('../components/home/EbookLeadMagnet.vue'))
 
 const productStore = useProductStore()
 
 const featuredProducts = computed(() => productStore.products.slice(0, 6))
-
-onMounted(() => {
-  productStore.fetchProducts()
-})
 </script>
 
 <style scoped>

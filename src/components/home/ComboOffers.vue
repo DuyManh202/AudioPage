@@ -86,6 +86,9 @@
               :src="getComboImage(combo)"
               :alt="combo.name"
               loading="lazy"
+              decoding="async"
+              width="400"
+              height="400"
               class="tgdd-product-img"
               @error="handleImgFallback"
             />
@@ -328,25 +331,30 @@ const combos = computed(() => productStore.combos)
 const activeFilter = ref('all')
 const activeModalCombo = ref(null)
 
-// Ánh xạ ảnh bộ dàn chuẩn đẹp
+// Ánh xạ ảnh bộ dàn chuẩn đẹp (ưu tiên WebP dung lượng nhẹ ~45KB)
 const comboImageMap = {
-  'CB-29TR': '/images/combos/combo-29tr.png',
-  'CB-19TR': '/images/combos/combo-19tr.png',
-  'CB-24TR': '/images/combos/combo-24tr.png',
-  'CB-39TR': '/images/combos/combo-vip.jpg',
-  'CB-14TR': '/images/combos/combo-14tr.jpg'
+  'CB-29TR': '/images/combos/combo-29tr.webp',
+  'CB-19TR': '/images/combos/combo-19tr.webp',
+  'CB-24TR': '/images/combos/combo-24tr.webp',
+  'CB-39TR': '/images/combos/combo-vip.webp',
+  'CB-14TR': '/images/combos/combo-14tr.webp'
+}
+
+const toOptimizedComboImage = (url) => {
+  if (!url || typeof url !== 'string') return ''
+  return url.replace(/^(\/images\/combos\/combo-(?:14tr|19tr|24tr|29tr|vip))\.(png|jpe?g)$/i, '$1.webp')
 }
 
 const getComboImage = (combo) => {
-  if (combo.image) return combo.image
+  if (combo.image) return toOptimizedComboImage(combo.image)
   if (comboImageMap[combo.id]) return comboImageMap[combo.id]
   const yt = getYoutubeThumbnail(combo.videoUrl)
   if (yt) return yt
-  return '/images/combos/combo-29tr.png'
+  return '/images/combos/combo-29tr.webp'
 }
 
 const handleImgFallback = (e) => {
-  e.target.src = '/images/combos/combo-29tr.png'
+  e.target.src = '/images/combos/combo-29tr.webp'
 }
 
 // Bộ lọc sản phẩm

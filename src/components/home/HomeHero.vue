@@ -67,7 +67,7 @@
             </span>
           </div>
 
-          <h3>{{ shortComboTitle }}</h3>
+          <h2 class="featured-combo-heading">{{ shortComboTitle }}</h2>
           <p class="box-tagline">
             {{ comboSummaryLine }}
           </p>
@@ -382,7 +382,7 @@ const handleOrder29 = () => {
   color: #15803D;
 }
 
-.featured-offer-box h3 {
+.featured-offer-box h2 {
   font-size: 1.55rem;
   font-weight: 900;
   color: #0F172A;

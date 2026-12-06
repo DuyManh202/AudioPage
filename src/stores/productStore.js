@@ -5,6 +5,10 @@ import categoriesData from '../data/categories.json'
 import { apiRequest } from '../utils/api'
 
 const LEGACY_VIDEO_RE = /ScMzIvxBSi4|kJQP7kiw5Fk/
+let productsInFlight = null
+let combosInFlight = null
+let lastProductsFetchedAt = 0
+let lastCombosFetchedAt = 0
 
 const getStoredProducts = () => {
   try {
@@ -109,45 +113,62 @@ export const useProductStore = defineStore('product', {
       this.searchQuery = query
     },
 
-    async fetchProducts() {
+    async fetchProducts(force = false) {
+      if (productsInFlight) return productsInFlight
+      if (!force && lastProductsFetchedAt && Date.now() - lastProductsFetchedAt < 30000 && this.isLiveConnected) {
+        return
+      }
       this.isLoading = true
-      try {
-        const res = await apiRequest('/products')
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          this.products = res.data
-          localStorage.setItem('audioshop_products', JSON.stringify(res.data))
-          this.isLiveConnected = true
-        } else {
-          // Backend chưa có sản phẩm hoặc trả mảng rỗng -> Dùng ngay dữ liệu sản phẩm đầy đủ chuẩn
+      productsInFlight = (async () => {
+        try {
+          const res = await apiRequest('/products')
+          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+            this.products = res.data
+            localStorage.setItem('audioshop_products', JSON.stringify(res.data))
+            this.isLiveConnected = true
+            lastProductsFetchedAt = Date.now()
+          } else {
+            this.products = getStoredProducts()
+          }
+        } catch (err) {
           this.products = getStoredProducts()
+          console.warn('[API Fallback]: Đang dùng dữ liệu local cho products')
+        } finally {
+          this.isLoading = false
+          productsInFlight = null
         }
-      } catch (err) {
-        // Giữ dữ liệu cache/local nếu backend chưa bật
-        this.products = getStoredProducts()
-        console.warn('[API Fallback]: Đang dùng dữ liệu local cho products')
-      } finally {
-        this.isLoading = false
-      }
+      })()
+      return productsInFlight
     },
 
-    async fetchCombos() {
-      try {
-        const res = await apiRequest('/combos')
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          this.combos = res.data
-          localStorage.setItem('audioshop_combos', JSON.stringify(res.data))
-          this.isLiveConnected = true
-        } else {
+    async fetchCombos(force = false) {
+      if (combosInFlight) return combosInFlight
+      if (!force && lastCombosFetchedAt && Date.now() - lastCombosFetchedAt < 30000 && this.isLiveConnected) {
+        return
+      }
+      combosInFlight = (async () => {
+        try {
+          const res = await apiRequest('/combos')
+          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+            this.combos = res.data
+            localStorage.setItem('audioshop_combos', JSON.stringify(res.data))
+            this.isLiveConnected = true
+            lastCombosFetchedAt = Date.now()
+          } else {
+            this.combos = getStoredCombos()
+          }
+        } catch (err) {
           this.combos = getStoredCombos()
+          console.warn('[API Fallback]: Đang dùng dữ liệu local cho combos')
+        } finally {
+          combosInFlight = null
         }
-      } catch (err) {
-        this.combos = getStoredCombos()
-        console.warn('[API Fallback]: Đang dùng dữ liệu local cho combos')
-      }
+      })()
+      return combosInFlight
     },
 
-    async refreshProducts() {
-      await Promise.all([this.fetchProducts(), this.fetchCombos()])
+    async refreshProducts(force = false) {
+      await Promise.all([this.fetchProducts(force), this.fetchCombos(force)])
     }
   }
 })

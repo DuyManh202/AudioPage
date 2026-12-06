@@ -16,7 +16,7 @@
     <!-- Ảnh sản phẩm vuông vức, bấm mở chi tiết -->
     <router-link :to="`/san-pham/${product.id}`" class="card-thumb" :class="{ 'is-contain-thumb': isContainThumb }" :aria-label="product.name">
       <div class="thumb-stage-glow" aria-hidden="true"></div>
-      <img :src="product.image" :alt="product.name" loading="lazy" />
+      <img :src="product.image" :alt="product.name" loading="lazy" decoding="async" width="380" height="380" />
       <span v-if="product.videoUrl" class="video-indicator-badge">
         <span class="play-pulse" aria-hidden="true">▶</span> Video
       </span>
