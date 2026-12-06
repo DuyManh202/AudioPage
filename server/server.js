@@ -17,6 +17,7 @@ import { extractCustomerInterest } from './interestExtractor.js'
 import { dispatchOtpEmail, maskEmail } from './emailService.js'
 import { catalogProducts } from './catalogProducts.js'
 import { registerScheduleRoutes, ensureWorkScheduleSchema } from './scheduleRoutes.js'
+import { recordAiTokenUsage, getAiQuotaSummary } from './aiUsageTracker.js'
 import {
   securityHeadersMiddleware,
   createWafMiddleware,
@@ -1541,10 +1542,22 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
 
         const json = await res.json().catch(() => ({}))
         if (!res.ok) {
+          recordAiTokenUsage({
+            channel: 'facebook_messenger',
+            model: targetModel,
+            statusCode: res.status,
+            errorMessage: json?.error?.message || `HTTP ${res.status}`
+          })
           const err = new Error(`Gemini ${targetModel} HTTP ${res.status}: ${json?.error?.message || 'Error'}`)
           err.status = res.status
           throw err
         }
+        recordAiTokenUsage({
+          channel: 'facebook_messenger',
+          model: targetModel,
+          usageMetadata: json?.usageMetadata,
+          statusCode: 200
+        })
         return json
       }
 
@@ -5731,6 +5744,22 @@ app.get('/api/v1/ai-chat/status', async (req, res) => {
     res.json({ success: true, enabled })
   } catch (err) {
     res.json({ success: true, enabled: true })
+  }
+})
+
+app.get('/api/v1/admin/ai-quota', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate')
+  try {
+    const [apiKey, activeModel] = await Promise.all([getGeminiApiKey(), getGeminiModel()])
+    const runProbe = req.query.probe === '1' || req.query.probe === 'true'
+    const summary = await getAiQuotaSummary({
+      apiKey,
+      activeModel: activeModel || 'gemini-3-flash-preview',
+      runProbe
+    })
+    res.json({ success: true, data: summary })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
   }
 })
 

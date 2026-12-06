@@ -1167,8 +1167,8 @@ onUnmounted(() => {
 <style scoped>
 .adm-sched-page {
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   box-sizing: border-box;
   overflow-x: clip;
   display: flex;

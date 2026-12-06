@@ -527,12 +527,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .festive-admin-view {
-  padding: 24px 28px 60px;
+  width: 100%;
+  padding: 4px 0 40px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  gap: 20px;
+  max-width: none;
+  margin: 0;
 }
 
 /* HEADER */

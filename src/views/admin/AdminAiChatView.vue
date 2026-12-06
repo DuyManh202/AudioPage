@@ -10,7 +10,7 @@
         </div>
         <h1 class="view-title">Trung Tâm Điều Hành &amp; Thử Nghiệm AI Chatbot</h1>
         <p class="view-sub">
-          Hệ thống AI chuyên gia âm thanh 24/7 (Google Gemini 2.5 Flash), tích hợp Guardrails cứng và tự động đẩy khách có SĐT lên Bản Đồ Khách Hàng.
+          Hệ thống AI chuyên gia âm thanh 24/7 (Google Gemini), theo dõi trực tiếp mức giới hạn token/lượt gọi và tự động đẩy khách có SĐT lên Bản Đồ Khách Hàng.
         </p>
       </div>
 
@@ -37,12 +37,106 @@
           </div>
         </div>
         <div class="control-header-status">
-          <span class="gemini-pill" :class="{ active: geminiConfigured }">
-            {{ geminiConfigured ? `🟢 Gemini AI: Sẵn Sàng (${activeModel})` : '🔴 Gemini AI: Chưa cấu hình Token' }}
+          <span class="gemini-pill" :class="{ active: geminiConfigured && quotaData?.liveStatus !== 'QUOTA_EXCEEDED', danger: quotaData?.liveStatus === 'QUOTA_EXCEEDED' || quotaData?.liveStatus === 'KEY_ERROR' }">
+            <template v-if="!geminiConfigured">🔴 Gemini AI: Chưa cấu hình Token</template>
+            <template v-else-if="quotaData?.liveStatus === 'QUOTA_EXCEEDED'">🔴 Gemini AI: Hết hạn mức (429)</template>
+            <template v-else-if="quotaData?.liveStatus === 'KEY_ERROR'">🔴 Gemini AI: Lỗi API Key</template>
+            <template v-else>🟢 Gemini AI: Sẵn Sàng ({{ activeModel }})</template>
           </span>
           <button type="button" class="token-config-btn" @click="showTokenModal = true">
             🔑 {{ hasKey ? (maskedKey ? maskedKey : 'Đổi Token') : 'Nhập Token AI' }}
           </button>
+        </div>
+      </div>
+
+      <!-- Bảng Theo Dõi Mức Giới Hạn Token & Hạn Mức Quota Thực Tế -->
+      <div v-if="quotaData" class="quota-monitor-box">
+        <div class="quota-monitor-head">
+          <div class="quota-head-info">
+            <strong>📊 Mức Giới Hạn Token &amp; Hạn Mức Ngày ({{ quotaData.limits?.tier || 'Free Tier' }})</strong>
+            <span class="quota-reset-tag">
+              ⏰ Reset hạn mức lúc <b>{{ quotaData.resetWindow?.vnResetTime || '15:00' }}</b> ({{ formatCountdown(quotaData.resetWindow?.msUntilReset) }})
+            </span>
+          </div>
+          <div class="quota-head-actions">
+            <button
+              type="button"
+              class="quota-probe-btn"
+              :disabled="probingQuota"
+              @click="loadAiQuota(true)"
+              title="Gọi kiểm tra trực tiếp từng model Gemini trên API Key hiện tại"
+            >
+              {{ probingQuota ? 'Đang kiểm tra…' : '🔍 Kiểm tra hạn mức thực tế' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="quota-meters-grid">
+          <!-- Thanh 1: Lượt gọi hôm nay -->
+          <div class="quota-meter-card">
+            <div class="meter-top">
+              <span class="meter-lbl">Lượt gọi AI hôm nay (RPD)</span>
+              <span class="meter-val" :class="{ danger: quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 }">
+                {{ quotaData.usage.requestsToday.toLocaleString('vi-VN') }} / {{ quotaData.limits.rpd.toLocaleString('vi-VN') }} lượt
+                <small>({{ quotaData.usage.dailyPct }}%)</small>
+              </span>
+            </div>
+            <div class="meter-track">
+              <div
+                class="meter-fill"
+                :class="quotaData.liveStatus === 'QUOTA_EXCEEDED' || quotaData.usage.dailyPct >= 90 ? 'fill-danger' : (quotaData.usage.dailyPct >= 70 ? 'fill-warn' : 'fill-ok')"
+                :style="{ width: (quotaData.liveStatus === 'QUOTA_EXCEEDED' ? 100 : Math.min(100, quotaData.usage.dailyPct)) + '%' }"
+              ></div>
+            </div>
+            <div class="meter-sub">
+              <span>Thành công: <b>{{ quotaData.usage.okCallsToday }}</b> · Lỗi 429: <b :class="{ 'text-red': quotaData.usage.quota429Today > 0 }">{{ quotaData.usage.quota429Today }}</b></span>
+              <span>Model chính: <b>{{ quotaData.activeModel }}</b></span>
+            </div>
+          </div>
+
+          <!-- Thanh 2: Token đã tiêu thụ hôm nay + TPM -->
+          <div class="quota-meter-card">
+            <div class="meter-top">
+              <span class="meter-lbl">Token đã dùng hôm nay &amp; Tốc độ/phút (TPM)</span>
+              <span class="meter-val">
+                {{ quotaData.usage.totalTokensToday.toLocaleString('vi-VN') }} token
+              </span>
+            </div>
+            <div class="meter-track">
+              <div
+                class="meter-fill fill-blue"
+                :style="{ width: Math.max(quotaData.usage.totalTokensToday > 0 ? 4 : 0, Math.min(100, quotaData.usage.tpmPct)) + '%' }"
+              ></div>
+            </div>
+            <div class="meter-sub">
+              <span>Đầu vào: <b>{{ quotaData.usage.promptTokensToday.toLocaleString('vi-VN') }}</b> · Đầu ra: <b>{{ quotaData.usage.outputTokensToday.toLocaleString('vi-VN') }}</b></span>
+              <span>1 phút qua: <b>{{ quotaData.usage.tpmTokens.toLocaleString('vi-VN') }} / {{ quotaData.limits.tpm.toLocaleString('vi-VN') }} TPM</b> ({{ quotaData.usage.rpmCalls }}/{{ quotaData.limits.rpm }} RPM)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kết quả kiểm tra live từng model dự phòng -->
+        <div v-if="quotaData.probe?.results?.length" class="quota-probe-grid">
+          <div
+            v-for="item in quotaData.probe.results"
+            :key="item.model"
+            :class="['probe-model-pill', item.state === 'OK' ? 'is-ok' : 'is-err', { 'is-active': item.model === activeModel }]"
+          >
+            <div class="probe-model-info">
+              <strong>{{ item.model }}</strong>
+              <small>{{ item.state === 'OK' ? '✅ Còn hạn mức (200)' : (item.state === 'QUOTA_EXCEEDED' ? '⛔ Hết hạn mức (429)' : `⚠ Lỗi (${item.httpStatus || 'ERR'})`) }}</small>
+            </div>
+            <button
+              v-if="item.state === 'OK' && item.model !== activeModel"
+              type="button"
+              class="probe-use-btn"
+              :disabled="switchingModel"
+              @click="switchActiveModel(item.model)"
+            >
+              Dùng model này
+            </button>
+            <span v-else-if="item.model === activeModel" class="probe-current-tag">Đang dùng</span>
+          </div>
         </div>
       </div>
 
@@ -823,6 +917,50 @@ const inputApiKey = ref('')
 const savingToken = ref(false)
 const savingKey = ref('')
 
+const quotaData = ref(null)
+const probingQuota = ref(false)
+const switchingModel = ref(false)
+
+const formatCountdown = (ms) => {
+  const totalMin = Math.max(0, Math.round(Number(ms || 0) / 60000))
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  if (h <= 0) return `còn ${m} phút`
+  return `còn ${h} giờ ${m} phút`
+}
+
+const loadAiQuota = async (probe = false) => {
+  if (probe) probingQuota.value = true
+  try {
+    const res = await apiRequest(`/admin/ai-quota${probe ? '?probe=1' : ''}`, { silent: !probe })
+    if (res?.success && res.data) {
+      quotaData.value = res.data
+    }
+  } catch (err) {
+    if (probe) adminStore.showNotice(err.message || 'Không kiểm tra được hạn mức AI', 'error')
+  } finally {
+    if (probe) probingQuota.value = false
+  }
+}
+
+const switchActiveModel = async (modelName) => {
+  if (!modelName || switchingModel.value) return
+  switchingModel.value = true
+  try {
+    await apiRequest('/admin/ai-settings', {
+      method: 'POST',
+      body: JSON.stringify({ model: modelName })
+    })
+    activeModel.value = modelName
+    await loadAiQuota(false)
+    adminStore.showNotice(`Đã chuyển model chính sang ${modelName}!`, 'success')
+  } catch (err) {
+    adminStore.showNotice(err.message || 'Không đổi được model AI', 'error')
+  } finally {
+    switchingModel.value = false
+  }
+}
+
 const loadAiSettings = async () => {
   try {
     const res = await apiRequest('/admin/ai-settings')
@@ -850,6 +988,7 @@ const saveApiKey = async () => {
     inputApiKey.value = ''
     showTokenModal.value = false
     await loadAiSettings()
+    await loadAiQuota(true)
     adminStore.showNotice('Đã lưu Google Gemini API Key vào CSDL thành công!', 'success')
   } catch (err) {
     adminStore.showNotice(err.message || 'Không thể lưu Token', 'error')
@@ -894,6 +1033,7 @@ const toggleFacebookAi = async () => {
 
 onMounted(() => {
   loadAiSettings()
+  loadAiQuota(false)
   loadTrainingRules()
 })
 
@@ -1370,6 +1510,200 @@ const sendTestMessage = async () => {
 
 .modern-toggle-btn.checked + .toggle-label-text {
   color: #166534;
+}
+
+/* Bảng theo dõi mức giới hạn Token & Quota */
+.gemini-pill.danger {
+  background: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #dc2626 !important;
+}
+.quota-monitor-box {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.quota-monitor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.quota-head-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.quota-head-info strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+.quota-reset-tag {
+  font-size: 0.76rem;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.quota-probe-btn {
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.quota-probe-btn:hover:not(:disabled) {
+  background: #dbeafe;
+}
+.quota-probe-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.quota-meters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.quota-meter-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meter-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meter-lbl {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+.meter-val {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.meter-val.danger {
+  color: #dc2626;
+}
+.meter-val small {
+  font-weight: 700;
+  color: #64748b;
+}
+.meter-track {
+  width: 100%;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.meter-fill.fill-ok { background: linear-gradient(90deg, #10b981, #059669); }
+.meter-fill.fill-warn { background: linear-gradient(90deg, #f59e0b, #d97706); }
+.meter-fill.fill-danger { background: linear-gradient(90deg, #ef4444, #dc2626); }
+.meter-fill.fill-blue { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+.meter-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.73rem;
+  color: #64748b;
+}
+.meter-sub .text-red {
+  color: #dc2626;
+}
+.quota-probe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.probe-model-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.probe-model-pill.is-ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.probe-model-pill.is-err {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.probe-model-pill.is-active {
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+.probe-model-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.probe-model-info strong {
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+.probe-model-info small {
+  font-size: 0.7rem;
+  color: #475569;
+}
+.probe-use-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.probe-use-btn:hover:not(:disabled) {
+  background: #15803d;
+}
+.probe-current-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .quota-meters-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Stat Cards */

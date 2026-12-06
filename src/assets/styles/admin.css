@@ -1197,9 +1197,9 @@ textarea:focus-visible {
 input, select, textarea { border-color: #d8e0ea; border-radius: 9px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: #c89a42 !important; box-shadow: 0 0 0 3px rgba(200, 154, 66, .16) !important; }
 
-/* Responsive workspace rhythm and touch ergonomics */
-.admin-viewport { padding: clamp(16px, 2.4vw, 34px); }
-.adm-page { max-width: 1680px; margin-inline: auto; gap: clamp(16px, 1.8vw, 24px); }
+/* Responsive workspace rhythm and touch ergonomics (Full-width modern layout) */
+.admin-viewport { padding: clamp(14px, 1.5vw, 20px); }
+.adm-page { width: 100%; max-width: none; margin-inline: 0; gap: clamp(14px, 1.4vw, 18px); }
 .adm-page-head { align-items: center; }
 .adm-head-actions { justify-content: flex-end; }
 .adm-btn { min-height: 40px; border-radius: 10px; font-weight: 700; }

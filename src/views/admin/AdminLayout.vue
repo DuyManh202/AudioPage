@@ -262,6 +262,16 @@
             <span v-if="adminStore.lastSyncedAt" class="db-time">• {{ adminStore.lastSyncedAt }}</span>
           </div>
 
+          <router-link
+            v-if="can('ai-chat') && aiQuota"
+            to="/admin/ai-chat"
+            :class="['topbar-quota-pill', aiQuotaPillClass]"
+            :title="aiQuotaTooltip"
+          >
+            <span class="quota-dot"></span>
+            <span class="quota-text">{{ aiQuotaShortText }}</span>
+          </router-link>
+
           <!-- Nút định vị GPS chính xác cao -->
           <button
             type="button"
@@ -511,9 +521,55 @@ const roleLabel = computed(() => {
 
 let heartbeatTimer = null
 let autoSyncTimer = null
+let quotaTimer = null
 let cachedAdminGeo = null
 const isLocatingGps = ref(false)
 const currentGeoLabel = ref('Đang xác định...')
+const aiQuota = ref(null)
+
+const formatCompactTokens = (n) => {
+  const num = Number(n || 0)
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}K`
+  return String(num)
+}
+
+const fetchAiQuota = async () => {
+  if (!authStore.isAuthenticated || !can('ai-chat')) return
+  try {
+    const res = await apiRequest('/admin/ai-quota', { silent: true })
+    if (res?.success && res.data) aiQuota.value = res.data
+  } catch {
+    // Im lặng nếu backend chưa cập nhật hoặc tạm gián đoạn
+  }
+}
+
+const aiQuotaPillClass = computed(() => {
+  const st = aiQuota.value?.liveStatus
+  if (st === 'QUOTA_EXCEEDED' || st === 'KEY_ERROR') return 'is-danger'
+  if (st === 'NO_KEY') return 'is-warn'
+  const pct = Number(aiQuota.value?.usage?.dailyPct || 0)
+  if (pct >= 85) return 'is-warn'
+  return 'is-ok'
+})
+
+const aiQuotaShortText = computed(() => {
+  const q = aiQuota.value
+  if (!q) return ''
+  if (q.liveStatus === 'NO_KEY') return 'AI: Chưa có Key'
+  if (q.liveStatus === 'QUOTA_EXCEEDED') return `AI Hết hạn mức (429) · Reset ${q.resetWindow?.vnResetTime?.split(' ')[0] || '15:00'}`
+  if (q.liveStatus === 'KEY_ERROR') return 'AI: Lỗi API Key'
+  const reqs = q.usage?.requestsToday ?? 0
+  const lim = q.limits?.rpd ?? 500
+  const toks = formatCompactTokens(q.usage?.totalTokensToday || 0)
+  return `Token AI: ${reqs}/${lim} lượt · ${toks} tok`
+})
+
+const aiQuotaTooltip = computed(() => {
+  const q = aiQuota.value
+  if (!q) return ''
+  return `Model: ${q.activeModel} | Hôm nay: ${q.usage?.requestsToday || 0}/${q.limits?.rpd || 0} lượt, ${(q.usage?.totalTokensToday || 0).toLocaleString('vi-VN')} token | Reset lúc: ${q.resetWindow?.vnResetTime || ''} (Bấm xem chi tiết)`
+})
 
 const updateGeoLabel = () => {
   if (cachedAdminGeo?.city) {
@@ -701,6 +757,11 @@ onMounted(async () => {
   await getAdminGeo()
   sendHeartbeat()
   heartbeatTimer = setInterval(sendHeartbeat, 30000)
+  fetchAiQuota()
+  if (quotaTimer) clearInterval(quotaTimer)
+  quotaTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') fetchAiQuota()
+  }, 60000)
 
   // Tự động đồng bộ Realtime ngầm mỗi 8 giây (không cần bấm nút đồng bộ)
   if (autoSyncTimer) clearInterval(autoSyncTimer)
@@ -726,6 +787,7 @@ onMounted(async () => {
 onUnmounted(() => {
   if (heartbeatTimer) clearInterval(heartbeatTimer)
   if (autoSyncTimer) clearInterval(autoSyncTimer)
+  if (quotaTimer) clearInterval(quotaTimer)
   document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
   window.removeEventListener('focus', handleVisibilityOrFocus)
 })
@@ -1151,6 +1213,63 @@ const handleLogout = async () => {
   font-weight: 600;
 }
 
+.topbar-quota-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  transition: all 0.16s ease;
+}
+.topbar-quota-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.topbar-quota-pill .quota-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.topbar-quota-pill.is-ok {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.topbar-quota-pill.is-ok .quota-dot {
+  background: #2563eb;
+}
+.topbar-quota-pill.is-warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+.topbar-quota-pill.is-warn .quota-dot {
+  background: #d97706;
+}
+.topbar-quota-pill.is-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.topbar-quota-pill.is-danger .quota-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+}
+@media (max-width: 1360px) {
+  .topbar-quota-pill {
+    display: none;
+  }
+}
+
 .topbar-geo-pill {
   display: inline-flex;
   align-items: center;
@@ -1429,10 +1548,10 @@ const handleLogout = async () => {
 .profile-role { color: #98a5b8; }
 .sidebar-footer { border-top-color: #263145; }
 .profile-avatar { background: linear-gradient(145deg, #d6a43e, #a87319); }
-.admin-topbar { height: 70px; background: rgba(255,255,255,.95); border-bottom-color: #e3e8f0; padding-inline: 28px; }
+.admin-topbar { height: 70px; background: rgba(255,255,255,.95); border-bottom-color: #e3e8f0; padding-inline: 20px; }
 .bc-root { color: #8390a3; }
 .bc-current { color: #172033; }
-.admin-viewport { padding: 28px; }
+.admin-viewport { padding: 16px 20px; }
 @media (min-width: 861px) {
   .admin-shell.is-full-bleed-shell {
     height: 100vh;

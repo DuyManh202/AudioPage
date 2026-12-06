@@ -4,6 +4,7 @@ import { phoneFromMessage, addressFromMessage } from './aiChat.js'
 import { findProvince } from './vietnamProvinces.js'
 import { getAiPsychologicalTrainingContext } from './aiPsychologicalTraining.js'
 import { verifyAndCleanOutput, TEMPLATES } from './aiConsultantV2.js'
+import { recordAiTokenUsage } from './aiUsageTracker.js'
 
 /**
  * Xử lý bình luận từ Facebook Webhook (Tự động kéo khách vào Messenger, trả lời cmt và ẩn SĐT)
@@ -217,10 +218,22 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
 
             const aiData = await aiRes.json().catch(() => ({}))
             if (!aiRes.ok) {
+              recordAiTokenUsage({
+                channel: 'facebook_comment',
+                model: activeModel,
+                statusCode: aiRes.status,
+                errorMessage: aiData?.error?.message || `HTTP ${aiRes.status}`
+              })
               console.warn(`[AI Comment Gen Warning] Model ${activeModel} HTTP ${aiRes.status}:`, aiData?.error?.message || 'Unknown')
               if ([401, 402, 403].includes(aiRes.status)) break
               continue
             }
+            recordAiTokenUsage({
+              channel: 'facebook_comment',
+              model: activeModel,
+              usageMetadata: aiData?.usageMetadata,
+              statusCode: 200
+            })
             const cand = aiData.candidates?.[0]
             const rawAiText = cand?.content?.parts?.[0]?.text?.trim()
             const cleanReply = (txt) => (txt || '').replace(/^\[(PUBLIC|PRIVATE)_REPLY\]\s*:?\s*/gi, '').replace(/^[:\-\s]+/, '').trim()

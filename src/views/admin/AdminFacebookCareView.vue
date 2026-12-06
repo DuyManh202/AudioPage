@@ -587,6 +587,24 @@
           >
             {{ clearingMenu ? 'Đang gỡ…' : '🗑 Gỡ Menu AhaChat' }}
           </button>
+
+          <router-link
+            v-if="aiQuota"
+            to="/admin/ai-chat"
+            :class="['fb-quota-chip', fbQuotaClass]"
+            :title="`Model: ${aiQuota.activeModel} · Hôm nay: ${aiQuota.usage?.requestsToday || 0}/${aiQuota.limits?.rpd || 0} lượt · ${(aiQuota.usage?.totalTokensToday || 0).toLocaleString('vi-VN')} token · Reset: ${aiQuota.resetWindow?.vnResetTime || ''}`"
+          >
+            <span class="fb-quota-dot"></span>
+            <span v-if="aiQuota.liveStatus === 'QUOTA_EXCEEDED'">
+              Hết hạn mức AI (429) · Reset {{ aiQuota.resetWindow?.vnResetTime?.split(' ')[0] || '15:00' }}
+            </span>
+            <span v-else-if="aiQuota.liveStatus === 'NO_KEY'">
+              Chưa cấu hình Token AI
+            </span>
+            <span v-else>
+              Giới hạn AI: <strong>{{ aiQuota.usage?.requestsToday || 0 }}/{{ aiQuota.limits?.rpd || 500 }}</strong> lượt · <strong>{{ formatCompactTok(aiQuota.usage?.totalTokensToday || 0) }}</strong> tok
+            </span>
+          </router-link>
         </div>
       </div>
 
@@ -2367,13 +2385,38 @@ async function addMessage() {
     busy.value = false
   }
 }
+const aiQuota = ref(null)
+let quotaTimer = null
+
+const formatCompactTok = (n) => {
+  const num = Number(n || 0)
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}K`
+  return String(num)
+}
+
+const fbQuotaClass = computed(() => {
+  const st = aiQuota.value?.liveStatus
+  if (st === 'QUOTA_EXCEEDED' || st === 'KEY_ERROR') return 'danger'
+  if (st === 'NO_KEY' || Number(aiQuota.value?.usage?.dailyPct || 0) >= 85) return 'warn'
+  return 'ok'
+})
+
+const loadAiQuota = async () => {
+  try {
+    const res = await apiRequest('/admin/ai-quota', { silent: true })
+    if (res?.success && res.data) aiQuota.value = res.data
+  } catch {}
+}
+
 const onVisible = () => { if (document.visibilityState === 'visible' && !busy.value && !syncBusy.value) load({ silent: true }) }
 onMounted(() => {
   checkIsMobile()
   window.addEventListener('resize', checkIsMobile)
-  load(); loadAds()
+  load(); loadAds(); loadAiQuota()
   careTimer = setInterval(() => { if (document.visibilityState === 'visible' && !busy.value && !syncBusy.value) load({ silent: true }) }, 10000)
   adsTimer = setInterval(() => { if (document.visibilityState === 'visible' && !adsBusy.value) loadAds() }, 180000)
+  quotaTimer = setInterval(() => { if (document.visibilityState === 'visible') loadAiQuota() }, 60000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', onVisible)
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -2385,6 +2428,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', checkIsMobile)
   if (careTimer) clearInterval(careTimer)
   if (adsTimer) clearInterval(adsTimer)
+  if (quotaTimer) clearInterval(quotaTimer)
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('focus', onVisible)
   window.removeEventListener('scroll', onScroll)
@@ -3117,18 +3161,65 @@ onBeforeUnmount(() => {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) 1fr;
-  min-height: 540px;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  min-height: 640px;
   overflow: hidden;
   background: #ffffff;
-  border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+}
+.fb-quota-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  margin-left: auto;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+.fb-quota-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+.fb-quota-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.fb-quota-chip.ok {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.fb-quota-chip.ok .fb-quota-dot { background: #2563eb; }
+.fb-quota-chip.warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+.fb-quota-chip.warn .fb-quota-dot { background: #d97706; }
+.fb-quota-chip.danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.fb-quota-chip.danger .fb-quota-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
 }
 .customer-list {
-  border-right: 1px solid #f2f2f7;
-  padding: 14px;
-  max-height: 700px;
+  border-right: 1px solid #e2e8f0;
+  padding: 12px;
+  max-height: calc(100vh - 220px);
   overflow: auto;
 }
 .list-title {

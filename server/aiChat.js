@@ -3,6 +3,7 @@ import { query } from './db.js'
 import { findProvince } from './vietnamProvinces.js'
 import { getAiPsychologicalTrainingContext } from './aiPsychologicalTraining.js'
 import { verifyAndCleanOutput, TEMPLATES } from './aiConsultantV2.js'
+import { recordAiTokenUsage } from './aiUsageTracker.js'
 
 export const phoneFromMessage = (value) => {
   const match = String(value || '').match(/(?:\+?84|0)(?:[\s().-]*\d){8,10}/)
@@ -490,10 +491,22 @@ ${JSON.stringify(catalogContext)}`
 
           const geminiData = await geminiRes.json().catch(() => ({}))
           if (!geminiRes.ok) {
+            recordAiTokenUsage({
+              channel: 'web_chat',
+              model: activeModel,
+              statusCode: geminiRes.status,
+              errorMessage: geminiData?.error?.message || `HTTP ${geminiRes.status}`
+            })
             console.warn(`[Gemini Web Chat Warning] Model ${activeModel} HTTP ${geminiRes.status}:`, geminiData?.error?.message || 'Unknown')
             if ([401, 402, 403].includes(geminiRes.status)) break
             continue
           }
+          recordAiTokenUsage({
+            channel: 'web_chat',
+            model: activeModel,
+            usageMetadata: geminiData?.usageMetadata,
+            statusCode: 200
+          })
           const cand = geminiData.candidates?.[0]
           const rawText = cand?.content?.parts?.[0]?.text?.trim()
           if (rawText) {
