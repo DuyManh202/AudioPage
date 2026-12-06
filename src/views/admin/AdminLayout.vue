@@ -399,7 +399,7 @@
       </Teleport>
 
       <!-- Nội Dung Từng Phân Hệ -->
-      <main class="admin-viewport">
+      <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage }]">
         <router-view v-slot="{ Component }">
           <Transition name="fade-slide" mode="out-in">
             <component :is="Component" />
@@ -464,6 +464,7 @@ const authStore = useAuthStore()
 const festiveStore = useFestiveStore()
 const mobileNavOpen = ref(false)
 const sidebarCollapsed = ref(false)
+const isFullBleedPage = computed(() => route.path.startsWith('/admin/customer-map'))
 
 const festiveIcon = computed(() => {
   switch (festiveStore.effectiveTheme) {
@@ -1432,6 +1433,15 @@ const handleLogout = async () => {
 .bc-root { color: #8390a3; }
 .bc-current { color: #172033; }
 .admin-viewport { padding: 28px; }
+@media (min-width: 861px) {
+  .admin-viewport.is-full-bleed {
+    padding: 0 !important;
+    height: calc(100vh - 70px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+}
 .topbar-store-btn { border-color: #dce2eb; }
 .topbar-sync-btn.auto-live { background: #f1f8f3; border-color: #d1ead7; color: #28824a; }
 .topbar-logout { background: #fff7f6; border-color: #f4d5d2; }

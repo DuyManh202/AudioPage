@@ -1,32 +1,55 @@
 <template>
   <div class="adm-page customer-map-page" :class="{ 'mobile-app-mode': isMobile }">
     <!-- ========================================================
-         GIAO DIỆN DESKTOP (MÀN HÌNH MÁY TÍNH > 860PX) - HIỆN ĐẠI, TINH GỌN
+         GIAO DIỆN DESKTOP (MÀN HÌNH MÁY TÍNH > 860PX) - FULL-BLEED HIỆN ĐẠI
          ======================================================== -->
     <template v-if="!isMobile">
-      <div class="adm-page-head">
-        <div class="head-title-wrap">
-          <div class="title-row">
-            <h1 class="adm-page-title">Bản đồ khách hàng</h1>
-            <div class="map-stats-badges">
-              <span class="stat-pill total"><b>{{ visibleCustomers.length }}</b> khách hiển thị</span>
-              <span class="stat-pill schedule">📅 <b>{{ schedulePointsCount }}</b> lịch hẹn</span>
-              <span class="stat-pill custom">📍 <b>{{ customPointsCount }}</b> điểm tự thêm</span>
-              <span class="stat-pill unvisited">● <b>{{ unvisitedCount }}</b> chưa đi</span>
-              <span class="stat-pill visited">✓ <b>{{ visitedCount }}</b> đã đi</span>
-              <span v-if="unlocatedCount > 0" class="stat-pill unlocated">{{ unlocatedCount }} chưa ghim tỉnh</span>
-            </div>
+      <!-- Thanh điều khiển mỏng tích hợp trên cùng -->
+      <header class="desktop-map-toolbar">
+        <div class="toolbar-left">
+          <button
+            type="button"
+            class="toolbar-panel-btn"
+            :class="{ collapsed: desktopSidebarCollapsed }"
+            @click="toggleDesktopSidebar"
+            :title="desktopSidebarCollapsed ? 'Mở danh sách khách hàng' : 'Thu gọn danh sách để xem toàn bản đồ'"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+            <span>{{ desktopSidebarCollapsed ? 'Hiện danh sách' : 'Thu gọn' }}</span>
+          </button>
+
+          <div class="toolbar-divider"></div>
+
+          <h1 class="toolbar-title">Bản đồ khách hàng</h1>
+
+          <div class="map-stats-badges">
+            <span class="stat-pill total"><b>{{ visibleCustomers.length }}</b> hiển thị</span>
+            <span class="stat-pill schedule">📅 <b>{{ schedulePointsCount }}</b> lịch hẹn</span>
+            <span class="stat-pill custom">📍 <b>{{ customPointsCount }}</b> tự thêm</span>
+            <span class="stat-pill unvisited"><i class="dot-rose"></i><b>{{ unvisitedCount }}</b> chưa đi</span>
+            <span class="stat-pill visited">✓ <b>{{ visitedCount }}</b> đã đi</span>
+            <span
+              v-if="unlocatedCount > 0"
+              class="stat-pill unlocated"
+              title="Số hồ sơ chưa có tỉnh/thành nên chưa ghim được lên bản đồ"
+            >
+              {{ unlocatedCount }} chưa ghim
+            </span>
           </div>
-          <p class="adm-page-sub">Ghim vị trí theo tỉnh/thành khách hàng từ Fanpage &amp; CRM, và tự thêm các điểm khảo sát riêng biệt.</p>
         </div>
-        <div class="head-actions">
+
+        <div class="toolbar-actions">
           <button
             type="button"
             class="adm-btn adm-btn-add-point"
             @click="openAddModal"
             title="Tự thêm điểm mới độc lập trên bản đồ"
           >
-            ＋ Thêm Điểm Mới
+            <span>＋</span>
+            <span>Thêm Điểm Mới</span>
           </button>
           <button
             type="button"
@@ -36,19 +59,33 @@
             :title="trackingLocation ? 'Đang theo dõi vị trí GPS của bạn' : 'Bật theo dõi vị trí GPS'"
           >
             <span class="gps-dot"></span>
-            <span>{{ trackingLocation ? 'GPS: Đang theo dõi' : 'Bật theo dõi GPS' }}</span>
+            <span>{{ trackingLocation ? 'GPS: Đang bật' : 'Bật GPS' }}</span>
           </button>
-          <button class="adm-btn adm-btn-refresh" :disabled="busy" @click="loadData">
-            {{ busy ? 'Đang cập nhật…' : '↻ Làm mới' }}
+          <button
+            type="button"
+            class="toolbar-icon-btn"
+            @click="fitAllMarkers"
+            title="Thu phóng vừa toàn bộ điểm trên bản đồ"
+          >
+            🎯 Toàn bản đồ
+          </button>
+          <button
+            type="button"
+            class="toolbar-icon-btn"
+            :disabled="busy"
+            @click="loadData"
+            title="Tải lại dữ liệu bản đồ"
+          >
+            {{ busy ? 'Đang tải…' : '↻ Làm mới' }}
           </button>
         </div>
-      </div>
+      </header>
 
       <!-- Khối đơn giao tiếp theo: CHỈ hiển thị khi có đơn thực tế cần giao -->
-      <section v-if="nearestOrders.length > 0" class="delivery-strip-box adm-card">
+      <section v-if="nearestOrders.length > 0" class="delivery-strip-box">
         <div class="delivery-strip-head">
           <span class="strip-icon">🚚</span>
-          <strong>Đơn giao tiếp theo gần bạn:</strong>
+          <strong>Đơn giao gần bạn:</strong>
         </div>
         <div class="delivery-strip-list">
           <button
@@ -67,60 +104,63 @@
         </div>
       </section>
 
-      <!-- Khung Không Gian Bản Đồ Desktop Tinh Gọn -->
-      <section class="map-workspace adm-card">
+      <!-- Không Gian Bản Đồ Full-Bleed 2 Cột Hiện Đại -->
+      <section :class="['map-workspace', { 'sidebar-hidden': desktopSidebarCollapsed }]">
+        <!-- Panel Danh Sách Bên Trái -->
         <aside class="map-customer-list">
-          <!-- Thanh tìm kiếm & Bộ lọc Tab chuẩn App -->
+          <!-- Thanh tìm kiếm & Bộ lọc nguồn/trạng thái hiển thị đầy đủ -->
           <div class="map-sidebar-filter">
             <div class="search-input-wrap">
               <span class="search-ico">🔍</span>
               <input
                 v-model="keyword"
                 type="search"
-                placeholder="Tìm tên, SĐT, tỉnh/thành, ghi chú..."
+                placeholder="Tìm tên khách, SĐT, tỉnh/thành, yêu cầu..."
               />
-              <button v-if="keyword" type="button" class="clear-btn" @click="keyword = ''">✕</button>
+              <span v-if="keyword.trim()" class="search-count-tag">{{ visibleCustomers.length }}</span>
+              <button v-if="keyword" type="button" class="clear-btn" @click="keyword = ''" aria-label="Xóa tìm kiếm">✕</button>
             </div>
 
-            <!-- Tab lọc Nguồn: Tách riêng Lịch hẹn, Điểm tự thêm, Facebook & Lead -->
+            <!-- Tab lọc Nguồn: Wrap gọn gàng, hiển thị đủ 100% 5 tab không bị cắt -->
             <div class="source-filter-tabs">
               <button
                 type="button"
                 :class="['source-tab', { active: sourceFilter === 'ALL' }]"
                 @click="sourceFilter = 'ALL'"
               >
-                Tất cả ({{ customers.length }})
+                Tất cả <span>{{ customers.length }}</span>
               </button>
               <button
                 type="button"
                 :class="['source-tab schedule', { active: sourceFilter === 'SCHEDULE' }]"
                 @click="sourceFilter = 'SCHEDULE'"
               >
-                📅 Lịch hẹn ({{ schedulePointsCount }})
+                📅 Lịch hẹn <span>{{ schedulePointsCount }}</span>
               </button>
               <button
                 type="button"
                 :class="['source-tab custom', { active: sourceFilter === 'CUSTOM' }]"
                 @click="sourceFilter = 'CUSTOM'"
               >
-                📍 Tự thêm ({{ customPointsCount }})
+                📍 Tự thêm <span>{{ customPointsCount }}</span>
               </button>
               <button
                 type="button"
                 :class="['source-tab fb', { active: sourceFilter === 'FACEBOOK' }]"
                 @click="sourceFilter = 'FACEBOOK'"
               >
-                💬 Facebook ({{ fbPointsCount }})
+                💬 Facebook <span>{{ fbPointsCount }}</span>
               </button>
               <button
                 type="button"
                 :class="['source-tab lead', { active: sourceFilter === 'LEAD' }]"
                 @click="sourceFilter = 'LEAD'"
               >
-                📋 CRM Lead ({{ leadPointsCount }})
+                📋 CRM <span>{{ leadPointsCount }}</span>
               </button>
             </div>
 
+            <!-- Bộ lọc trạng thái ghé -->
             <div class="filter-chip-tabs">
               <button
                 type="button"
@@ -146,117 +186,174 @@
             </div>
           </div>
 
-          <!-- Chi tiết hồ sơ khách khi bấm chọn -->
-          <div v-if="selected" class="map-selected-card" :class="{ 'is-custom-point': selected.recordType === 'CUSTOM', 'is-schedule-point': selected.recordType === 'SCHEDULE' }">
-            <div class="selected-head">
-              <div class="selected-avatar" :class="{ custom: selected.recordType === 'CUSTOM', schedule: selected.recordType === 'SCHEDULE' }">
-                {{ selected.recordType === 'SCHEDULE' ? '📅' : (selected.recordType === 'CUSTOM' ? '📍' : (selected.customerName?.charAt(0) || 'K')) }}
-              </div>
-              <div class="selected-info">
-                <div class="selected-name-row">
-                  <strong>{{ selected.customerName }}</strong>
-                  <span v-if="selected.recordType === 'SCHEDULE'" :class="['badge-source-schedule', { pending: selected.scheduleStatus !== 'CONFIRMED' }]">
-                    {{ selected.scheduleStatus === 'CONFIRMED' ? '✅ Lịch hẹn đã chốt' : '⏳ Lịch hẹn chờ XN' }}
-                  </span>
-                  <span v-else-if="selected.recordType === 'CUSTOM'" class="badge-source-custom">
-                    📍 Tự thêm · {{ pointTypeLabel(selected.pointType) }}
-                  </span>
-                </div>
-                <span :class="['selected-status', { visited: selected.visitedAt }]">
-                  {{ selected.visitedAt ? '✓ Đã hoàn tất ghé' : '● Chưa ghé' }}
-                </span>
-              </div>
-              <button type="button" class="selected-close" aria-label="Đóng" @click="selected = null">✕</button>
-            </div>
-
-            <div class="selected-body">
-              <div v-if="selected.recordType === 'SCHEDULE'" class="selected-row">
-                <span class="row-lbl">Thời gian hẹn:</span>
-                <span class="row-val schedule-time-val">📅 {{ formatScheduleDateVN(selected.scheduleDate) }} • {{ selected.startTime }}–{{ selected.endTime }}</span>
-              </div>
-              <div v-if="selected.phone" class="selected-row">
-                <span class="row-lbl">Điện thoại:</span>
-                <a :href="`tel:${selected.phone}`" class="row-phone">📞 {{ selected.phone }}</a>
-                <a :href="`https://zalo.me/${selected.phone.replace(/[^0-9]/g, '')}`" target="_blank" rel="noopener" class="row-zalo">Zalo</a>
-              </div>
-              <div class="selected-row">
-                <span class="row-lbl">Khu vực:</span>
-                <span class="row-val">{{ customerArea(selected) }}</span>
-              </div>
-              <div class="selected-row">
-                <span class="row-lbl">Khoảng cách:</span>
-                <span class="row-km">~{{ distanceFromStore(selected).toLocaleString('vi-VN') }} km</span>
-              </div>
-              <div v-if="selected.interest || selected.notes" class="selected-row">
-                <span class="row-lbl">{{ selected.recordType === 'CUSTOM' || selected.recordType === 'SCHEDULE' ? 'Ghi chú:' : 'Quan tâm:' }}</span>
-                <span class="row-interest">{{ selected.notes || selected.interest }}</span>
-              </div>
-            </div>
-
-            <div class="selected-actions">
-              <button
-                type="button"
-                class="adm-btn visit-toggle"
-                :class="{ visited: selected.visitedAt }"
-                :disabled="visitBusy"
-                @click="toggleVisited(selected)"
-              >
-                {{ visitBusy ? 'Đang lưu…' : selected.visitedAt ? '↶ Đổi sang chưa đi' : '✓ Đánh dấu đã đi' }}
-              </button>
-              <a class="adm-btn adm-btn-gmaps" :href="googleMapsUrl(selected)" target="_blank" rel="noopener">
-                🧭 Google Maps
-              </a>
-              <template v-if="selected.recordType === 'CUSTOM'">
-                <button type="button" class="adm-btn adm-btn-edit-point" @click="openEditModal(selected)">
-                  ✏ Sửa điểm
-                </button>
-                <button type="button" class="adm-btn adm-btn-delete-point" :disabled="modalBusy" @click="deleteCustomPoint(selected)">
-                  🗑 Xóa
-                </button>
-              </template>
-              <router-link v-else-if="selected.recordType === 'SCHEDULE'" to="/admin/work-schedule" class="adm-btn adm-btn-gold open-crm">
-                📅 Mở Lịch Hẹn
-              </router-link>
-              <button v-else type="button" class="adm-btn adm-btn-gold open-crm" @click="openCrm(selected)">
-                Hồ sơ CRM
-              </button>
-            </div>
-          </div>
-
-          <!-- Danh sách khách hàng cuộn mượt -->
+          <!-- Danh sách khách hàng hiện đại (căn trái rõ ràng, đủ tên + SĐT + yêu cầu) -->
           <div class="map-customer-scroll">
-            <button
+            <div
               v-for="customer in visibleCustomers"
               :key="`${customer.recordType}:${customer.id}`"
+              role="button"
+              tabindex="0"
               :class="['map-customer-item', { active: selected?.id === customer.id && selected?.recordType === customer.recordType, 'is-custom': customer.recordType === 'CUSTOM', 'is-schedule': customer.recordType === 'SCHEDULE' }]"
               @click="selectCustomer(customer)"
+              @keydown.enter="selectCustomer(customer)"
             >
-              <div :class="['customer-pin-dot', { visited: customer.visitedAt, custom: customer.recordType === 'CUSTOM', schedule: customer.recordType === 'SCHEDULE', fb: customer.recordType === 'FACEBOOK' }]"></div>
-              <div class="customer-item-main">
-                <div class="item-title-row">
+              <div class="card-top-bar">
+                <div class="card-top-badges">
                   <span class="source-pill" :class="customer.recordType.toLowerCase()">
                     {{ sourceLabel(customer) }}
                   </span>
-                  <span class="item-name">{{ customer.customerName }}</span>
-                  <span v-if="customer.visitedAt" class="item-visited-badge">Đã đi</span>
+                  <span :class="['desktop-visit-pill', { visited: customer.visitedAt }]">
+                    {{ customer.visitedAt ? '✓ Đã đi' : '● Chưa đi' }}
+                  </span>
                 </div>
-                <div class="item-sub-row">
-                  <span class="item-province">{{ customer.recordType === 'SCHEDULE' ? `${formatScheduleDateVN(customer.scheduleDate)} ${customer.startTime} · ${customer.province}` : customer.province }}</span>
-                  <span class="item-km">~{{ distanceFromStore(customer).toLocaleString('vi-VN') }} km</span>
-                </div>
-                <span v-if="customer.phone || customer.interest || customer.notes" class="item-detail">
-                  {{ customer.phone ? `📞 ${customer.phone}` : (customer.notes || customer.interest) }}
-                </span>
+                <span class="item-km-pill">~{{ distanceFromStore(customer).toLocaleString('vi-VN') }} km</span>
               </div>
-            </button>
-            <p v-if="!visibleCustomers.length" class="map-empty-state">
-              Không tìm thấy khách hàng phù hợp.
-            </p>
+
+              <div class="item-name">{{ customer.customerName }}</div>
+
+              <div class="item-meta-line">
+                <span class="item-province">
+                  📍 {{ customer.recordType === 'SCHEDULE' ? `${formatScheduleDateVN(customer.scheduleDate)} ${customer.startTime} · ${customer.province}` : customerArea(customer) }}
+                </span>
+                <a
+                  v-if="customer.phone"
+                  :href="`tel:${customer.phone}`"
+                  class="item-phone-link"
+                  title="Gọi ngay cho khách"
+                  @click.stop
+                >
+                  📞 {{ customer.phone }}
+                </a>
+              </div>
+
+              <div v-if="customer.notes || customer.interest" class="item-requirement-box">
+                {{ customer.notes || customer.interest }}
+              </div>
+            </div>
+
+            <div v-if="!visibleCustomers.length" class="map-empty-state">
+              <div class="empty-ico">🗺️</div>
+              <p>Không tìm thấy khách hàng phù hợp.</p>
+              <button v-if="keyword || sourceFilter !== 'ALL' || visitFilter !== 'ALL'" type="button" class="empty-reset-btn" @click="keyword = ''; sourceFilter = 'ALL'; visitFilter = 'ALL'">
+                Xóa bộ lọc
+              </button>
+            </div>
           </div>
         </aside>
 
-        <!-- Bản đồ chiếm toàn bộ không gian còn lại bên phải -->
-        <div ref="mapElementDesktop" class="map-canvas" aria-label="Bản đồ vị trí khách hàng"></div>
+        <!-- Sân khấu Bản đồ Full-Bleed bên phải -->
+        <div class="map-stage-wrap">
+          <div ref="mapElementDesktop" class="map-canvas" aria-label="Bản đồ vị trí khách hàng"></div>
+
+          <!-- Nút nổi mở lại danh sách khi đang thu gọn -->
+          <button
+            v-if="desktopSidebarCollapsed"
+            type="button"
+            class="floating-open-list-btn"
+            @click="toggleDesktopSidebar"
+          >
+            ☰ Danh sách ({{ visibleCustomers.length }})
+          </button>
+
+          <!-- Thẻ Chi Tiết Khách Hàng Nổi (Glassmorphic Card trên góc phải bản đồ, không che danh sách) -->
+          <transition name="detail-card-fade">
+            <div
+              v-if="selected"
+              class="map-selected-card map-floating-detail"
+              :class="{ 'is-custom-point': selected.recordType === 'CUSTOM', 'is-schedule-point': selected.recordType === 'SCHEDULE' }"
+            >
+              <div class="selected-head">
+                <div class="selected-avatar" :class="{ custom: selected.recordType === 'CUSTOM', schedule: selected.recordType === 'SCHEDULE' }">
+                  {{ selected.recordType === 'SCHEDULE' ? '📅' : (selected.recordType === 'CUSTOM' ? '📍' : (selected.customerName?.charAt(0) || 'K')) }}
+                </div>
+                <div class="selected-info">
+                  <div class="selected-name-row">
+                    <strong>{{ selected.customerName }}</strong>
+                  </div>
+                  <div class="selected-badges-row">
+                    <span v-if="selected.recordType === 'SCHEDULE'" :class="['badge-source-schedule', { pending: selected.scheduleStatus !== 'CONFIRMED' }]">
+                      {{ selected.scheduleStatus === 'CONFIRMED' ? '✅ Lịch hẹn đã chốt' : '⏳ Chờ xác nhận' }}
+                    </span>
+                    <span v-else-if="selected.recordType === 'CUSTOM'" class="badge-source-custom">
+                      📍 Tự thêm · {{ pointTypeLabel(selected.pointType) }}
+                    </span>
+                    <span v-else class="source-pill" :class="selected.recordType.toLowerCase()">
+                      {{ sourceLabel(selected) }}
+                    </span>
+                    <span :class="['selected-status', { visited: selected.visitedAt }]">
+                      {{ selected.visitedAt ? '✓ Đã ghé' : '● Chưa ghé' }}
+                    </span>
+                  </div>
+                </div>
+                <button type="button" class="selected-close" aria-label="Đóng" @click="selected = null">✕</button>
+              </div>
+
+              <div class="selected-body">
+                <div v-if="selected.recordType === 'SCHEDULE'" class="selected-row">
+                  <span class="row-lbl">Thời gian</span>
+                  <span class="row-val schedule-time-val">📅 {{ formatScheduleDateVN(selected.scheduleDate) }} • {{ selected.startTime }}–{{ selected.endTime }}</span>
+                </div>
+                <div v-if="selected.phone" class="selected-row">
+                  <span class="row-lbl">Điện thoại</span>
+                  <div class="row-phone-group">
+                    <a :href="`tel:${selected.phone}`" class="row-phone">📞 {{ selected.phone }}</a>
+                    <a :href="`https://zalo.me/${selected.phone.replace(/[^0-9]/g, '')}`" target="_blank" rel="noopener" class="row-zalo">Zalo</a>
+                  </div>
+                </div>
+                <div class="selected-row">
+                  <span class="row-lbl">Khu vực</span>
+                  <span class="row-val">{{ customerArea(selected) }}</span>
+                </div>
+                <div class="selected-row">
+                  <span class="row-lbl">Khoảng cách</span>
+                  <span class="row-km">~{{ distanceFromStore(selected).toLocaleString('vi-VN') }} km</span>
+                </div>
+                <div v-if="selected.interest || selected.notes" class="selected-row selected-row-req">
+                  <span class="row-lbl">{{ selected.recordType === 'CUSTOM' || selected.recordType === 'SCHEDULE' ? 'Ghi chú' : 'Yêu cầu' }}</span>
+                  <span class="row-interest">{{ selected.notes || selected.interest }}</span>
+                </div>
+              </div>
+
+              <div class="selected-actions">
+                <button
+                  type="button"
+                  class="adm-btn visit-toggle"
+                  :class="{ visited: selected.visitedAt }"
+                  :disabled="visitBusy"
+                  @click="toggleVisited(selected)"
+                >
+                  {{ visitBusy ? 'Đang lưu…' : selected.visitedAt ? '↶ Chưa đi' : '✓ Đã đi' }}
+                </button>
+                <a class="adm-btn adm-btn-gmaps" :href="googleMapsUrl(selected)" target="_blank" rel="noopener">
+                  🧭 Chỉ đường
+                </a>
+                <template v-if="selected.recordType === 'CUSTOM'">
+                  <button type="button" class="adm-btn adm-btn-edit-point" @click="openEditModal(selected)">
+                    ✏ Sửa
+                  </button>
+                  <button type="button" class="adm-btn adm-btn-delete-point" :disabled="modalBusy" @click="deleteCustomPoint(selected)">
+                    🗑 Xóa
+                  </button>
+                </template>
+                <router-link v-else-if="selected.recordType === 'SCHEDULE'" to="/admin/work-schedule" class="adm-btn adm-btn-gold open-crm">
+                  📅 Lịch Hẹn
+                </router-link>
+                <button v-else type="button" class="adm-btn adm-btn-gold open-crm" @click="openCrm(selected)">
+                  👤 Hồ sơ CRM
+                </button>
+              </div>
+            </div>
+          </transition>
+
+          <!-- Chú giải màu ghim tinh gọn góc dưới trái -->
+          <div class="map-floating-legend">
+            <span><i class="lg-dot store"></i>Tú Audio</span>
+            <span><i class="lg-dot fb"></i>Facebook</span>
+            <span><i class="lg-dot schedule"></i>Lịch hẹn</span>
+            <span><i class="lg-dot custom"></i>Tự thêm</span>
+            <span><i class="lg-dot crm"></i>CRM</span>
+          </div>
+        </div>
       </section>
       <p v-if="error" class="map-error">{{ error }}</p>
     </template>
@@ -1322,6 +1419,15 @@ const trackingLocation = ref(false)
 const error = ref('')
 const unlocatedCount = ref(0)
 const isMobile = ref(false)
+const desktopSidebarCollapsed = ref(false)
+let mapResizeObserver = null
+
+function toggleDesktopSidebar() {
+  desktopSidebarCollapsed.value = !desktopSidebarCollapsed.value
+  setTimeout(() => {
+    map?.invalidateSize({ animate: false })
+  }, 260)
+}
 
 // Quản lý Modal Thêm / Sửa điểm tự thêm
 const showCustomModal = ref(false)
@@ -1849,9 +1955,23 @@ function initMap() {
   })
   markerLayer = L.layerGroup().addTo(map)
   tempPickLayer = L.layerGroup().addTo(map)
+
+  if (typeof ResizeObserver !== 'undefined') {
+    if (mapResizeObserver) mapResizeObserver.disconnect()
+    mapResizeObserver = new ResizeObserver(() => {
+      if (map) {
+        requestAnimationFrame(() => map?.invalidateSize({ animate: false }))
+      }
+    })
+    mapResizeObserver.observe(targetEl)
+  }
 }
 
 function reInitMap() {
+  if (mapResizeObserver) {
+    mapResizeObserver.disconnect()
+    mapResizeObserver = null
+  }
   if (map) {
     map.remove()
     map = null
@@ -2573,6 +2693,10 @@ onBeforeUnmount(() => {
   }
   if (refreshTimer) clearInterval(refreshTimer)
   stopLocationTracking()
+  if (mapResizeObserver) {
+    mapResizeObserver.disconnect()
+    mapResizeObserver = null
+  }
   if (map) {
     map.remove()
     map = null
@@ -2582,70 +2706,132 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* ========================================================
-   CSS CHO DESKTOP (GIỮ NGUYÊN BỐ CỤC CHUẨN)
+   CSS CHO DESKTOP - FULL-BLEED HIỆN ĐẠI (> 860PX)
    ======================================================== */
 .customer-map-page {
-  --map-ink: #172033;
+  --map-ink: #0f172a;
   --map-muted: #64748b;
   --xanh-primary: #00b1a9;
   --xanh-dark: #008080;
+  position: relative;
 }
-.adm-page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-.head-title-wrap {
+.customer-map-page:not(.mobile-app-mode) {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  overflow: hidden;
+  background: #f8fafc;
 }
-.title-row {
+
+/* Slim Command Toolbar trên cùng */
+.desktop-map-toolbar {
+  height: 56px;
+  flex: none;
+  padding: 0 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  z-index: 20;
 }
-.adm-page-title {
-  font-size: 1.35rem;
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.toolbar-panel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+  transition: all 0.16s ease;
+}
+.toolbar-panel-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+.toolbar-panel-btn.collapsed {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background: #e2e8f0;
+  flex: none;
+}
+.toolbar-title {
+  font-size: 0.96rem;
   font-weight: 800;
   color: #0f172a;
   margin: 0;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex: none;
 }
 .map-stats-badges {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.map-stats-badges::-webkit-scrollbar {
+  display: none;
 }
 .stat-pill {
   font-size: 0.72rem;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid transparent;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex: none;
 }
 .stat-pill.total {
   background: #f1f5f9;
   color: #334155;
-  border-color: #cbd5e1;
+  border-color: #e2e8f0;
 }
 .stat-pill.unvisited {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+.dot-rose {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e11d48;
+  display: inline-block;
 }
 .stat-pill.visited {
-  background: #f0fdf4;
-  color: #15803d;
-  border-color: #bbf7d0;
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
 }
 .stat-pill.schedule {
   background: #ecfdf5;
@@ -2654,7 +2840,7 @@ onBeforeUnmount(() => {
 }
 .stat-pill.custom {
   background: #f5f3ff;
-  color: #7c3aed;
+  color: #6d28d9;
   border-color: #ddd6fe;
 }
 .stat-pill.unlocated {
@@ -2662,92 +2848,117 @@ onBeforeUnmount(() => {
   color: #b45309;
   border-color: #fde68a;
 }
-.adm-page-sub {
-  font-size: 0.78rem;
-  color: #64748b;
-  margin: 0;
-}
-.head-actions {
+.toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex: none;
 }
 .adm-btn-add-point {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid #7c3aed;
-  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #6d28d9;
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
   color: #ffffff;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(109, 40, 217, 0.24);
+  transition: all 0.16s ease;
 }
 .adm-btn-add-point:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.35);
-  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.34);
 }
 .adm-gps-toggle-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #334155;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: all 0.16s ease;
 }
 .adm-gps-toggle-btn:hover {
   border-color: #00b1a9;
   color: #008080;
 }
 .adm-gps-toggle-btn.active {
-  background: #e6fffa;
-  border-color: #00b1a9;
-  color: #008080;
+  background: #f0fdfa;
+  border-color: #14b8a6;
+  color: #0f766e;
 }
 .gps-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #94a3b8;
 }
 .adm-gps-toggle-btn.active .gps-dot {
-  background: #00b1a9;
-  box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.25);
+  background: #14b8a6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
 }
-.adm-btn-refresh {
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 0.78rem;
+.toolbar-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.toolbar-icon-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+.toolbar-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 1320px) {
+  .stat-pill.unlocated,
+  .toolbar-title {
+    display: none;
+  }
 }
 
 /* Delivery Strip (Chỉ hiện khi có đơn thực tế) */
 .delivery-strip-box {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  margin-bottom: 12px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 7px 16px;
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
 }
 .delivery-strip-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
-  color: #0f172a;
+  font-size: 0.78rem;
+  color: #92400e;
   white-space: nowrap;
 }
 .delivery-strip-list {
@@ -2761,13 +2972,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid #e2e8f0;
+  padding: 5px 10px;
+  border: 1px solid #fde68a;
   border-radius: 8px;
-  background: #f8fafc;
+  background: #ffffff;
   cursor: pointer;
   white-space: nowrap;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   transition: all 0.15s ease;
 }
 .delivery-strip-item:hover {
@@ -2794,26 +3005,34 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-/* Map Workspace 2 Cột Desktop */
+/* Map Workspace Full-Bleed 2 Cột Desktop */
 .map-workspace {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  height: calc(100vh - 170px);
-  min-height: 600px;
-  max-height: 880px;
-  padding: 0;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  position: relative;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+  background: #e2e8f0;
 }
 .map-customer-list {
+  width: 400px;
+  flex: none;
+  height: 100%;
   border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   background: #ffffff;
   overflow: hidden;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  z-index: 10;
+  box-shadow: 4px 0 20px rgba(15, 23, 42, 0.04);
+}
+.map-workspace.sidebar-hidden .map-customer-list {
+  width: 0;
+  border-right-width: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .map-sidebar-filter {
   padding: 12px 14px 10px;
@@ -2821,64 +3040,94 @@ onBeforeUnmount(() => {
   background: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
+  flex: none;
 }
 .search-input-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 999px;
-  padding: 6px 12px;
-  transition: all 0.2s;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 11px;
+  padding: 8px 12px;
+  transition: all 0.18s ease;
 }
 .search-input-wrap:focus-within {
   background: #ffffff;
-  border-color: #00b1a9;
-  box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.15);
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
 }
 .search-input-wrap input {
   border: none !important;
   background: transparent !important;
   padding: 0 !important;
   outline: none;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
+  font-weight: 500;
   width: 100%;
   color: #0f172a;
 }
+.search-input-wrap input::-webkit-search-cancel-button,
+.search-input-wrap input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
 .search-ico {
-  font-size: 0.85rem;
-  opacity: 0.6;
+  font-size: 0.88rem;
+  opacity: 0.65;
+  flex: none;
+}
+.search-count-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #99f6e4;
+  flex: none;
 }
 .clear-btn {
   border: none;
-  background: transparent;
+  background: #e2e8f0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  font-size: 0.75rem;
-  color: #94a3b8;
+  font-size: 0.68rem;
+  color: #475569;
+  flex: none;
+}
+.clear-btn:hover {
+  background: #cbd5e1;
+  color: #0f172a;
 }
 .filter-chip-tabs {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
-  background: #f8fafc;
+  background: #f1f5f9;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: 9px;
 }
 .filter-tab {
-  flex: 1;
-  padding: 6px 8px;
+  padding: 6px 6px;
   border: none;
   background: transparent;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  border-radius: 7px;
+  font-size: 0.73rem;
+  font-weight: 700;
   color: #64748b;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
   transition: all 0.15s ease;
+}
+.filter-tab:hover {
+  color: #0f172a;
 }
 .filter-tab.active {
   background: #ffffff;
@@ -2886,232 +3135,197 @@ onBeforeUnmount(() => {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 .filter-tab.warn.active {
-  color: #dc2626;
+  color: #be123c;
 }
 .filter-tab.done.active {
-  color: #16a34a;
+  color: #047857;
 }
 
-/* Thẻ Chi Tiết Khách Được Chọn */
-.map-selected-card {
-  padding: 14px;
-  background: #f8fafc;
-  border-bottom: 2px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.selected-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.selected-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #00b1a9;
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 0.9rem;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.selected-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.selected-info strong {
-  font-size: 0.92rem;
-  color: #0f172a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.selected-status {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #dc2626;
-}
-.selected-status.visited {
-  color: #16a34a;
-}
-.selected-close {
-  border: none;
-  background: #e2e8f0;
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  color: #64748b;
-  font-size: 0.75rem;
-}
-.selected-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.76rem;
-  color: #334155;
-  background: #ffffff;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-}
-.selected-row {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-.row-lbl {
-  color: #64748b;
-  width: 75px;
-  flex: none;
-}
-.row-phone {
-  color: #008080;
-  font-weight: 700;
-  text-decoration: none;
-}
-.row-zalo {
-  font-size: 0.68rem;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: #0068ff;
-  color: #ffffff;
-  text-decoration: none;
-  font-weight: 700;
-  margin-left: 6px;
-}
-.row-km {
-  font-weight: 800;
-  color: #00b1a9;
-}
-.selected-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.selected-actions .adm-btn {
-  padding: 7px 10px;
-  font-size: 0.72rem;
-  border-radius: 6px;
-  flex: 1;
-  text-align: center;
-  justify-content: center;
-}
-.adm-btn-gmaps {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-}
-
-/* Danh Sách Khách Hàng Cuộn */
+/* Danh Sách Khách Hàng Hiện Đại (Căn Trái, Rõ Ràng Đủ Thông Tin) */
 .map-customer-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  background: #ffffff;
+  background: #f8fafc;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-customer-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.map-customer-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
 }
 .map-customer-item {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: 100%;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: none;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 11px 12px;
+  border: 1px solid #e2e8f0;
+  border-left: 3.5px solid transparent;
+  border-radius: 12px;
   background: #ffffff;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease;
+  box-sizing: border-box;
+  transition: all 0.16s ease;
 }
 .map-customer-item:hover {
-  background: #f8fafc;
+  border-color: #cbd5e1;
+  border-left-color: #94a3b8;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
 }
 .map-customer-item.active {
-  background: #e6fffa;
-  border-left: 4px solid #00b1a9;
+  background: #f0fdfa;
+  border-color: #5eead4;
+  border-left-color: #0d9488;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.12);
 }
-.customer-pin-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ef4444;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
-  flex: none;
+.map-customer-item.is-schedule.active {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  border-left-color: #059669;
 }
-.customer-pin-dot.visited {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+.map-customer-item.is-custom.active {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+  border-left-color: #7c3aed;
 }
-.customer-item-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.item-title-row {
+.card-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
-.item-name {
-  font-size: 0.85rem;
+.card-top-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.desktop-visit-pill {
+  font-size: 0.66rem;
   font-weight: 700;
-  color: #0f172a;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff1f2;
+  color: #be123c;
   white-space: nowrap;
 }
-.item-visited-badge {
-  font-size: 0.62rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 999px;
+.desktop-visit-pill.visited {
   background: #dcfce7;
   color: #15803d;
+}
+.item-km-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
   flex: none;
 }
-.item-sub-row {
+.item-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  text-align: left;
+  word-break: break-word;
+}
+.item-meta-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 0.72rem;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
 }
 .item-province {
   color: #475569;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
 }
-.item-km {
+.item-phone-link {
+  color: #0f766e;
   font-weight: 700;
-  color: #00b1a9;
-  flex: none;
-}
-.item-detail {
-  font-size: 0.68rem;
-  color: #94a3b8;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-decoration: none;
   white-space: nowrap;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f0fdfa;
+  transition: background 0.15s;
+}
+.item-phone-link:hover {
+  background: #ccfbf1;
+  color: #115e59;
+}
+.item-requirement-box {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #334155;
+  background: #f8fafc;
+  border-left: 2.5px solid #14b8a6;
+  padding: 5px 8px;
+  border-radius: 0 7px 7px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.map-customer-item.active .item-requirement-box {
+  background: rgba(255, 255, 255, 0.85);
 }
 .map-empty-state {
-  padding: 30px 16px;
+  padding: 40px 16px;
   text-align: center;
-  color: #94a3b8;
-  font-size: 0.8rem;
+  color: #64748b;
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.map-empty-state .empty-ico {
+  font-size: 2rem;
+  opacity: 0.6;
+}
+.map-empty-state p {
+  margin: 0;
+}
+.empty-reset-btn {
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Sân Khấu Bản Đồ Full-Bleed Bên Phải */
+.map-stage-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
 }
 .map-canvas {
   height: 100%;
@@ -3119,6 +3333,258 @@ onBeforeUnmount(() => {
   min-width: 0;
   z-index: 0;
 }
+.floating-open-list-btn {
+  position: absolute;
+  top: 14px;
+  left: 56px;
+  z-index: 550;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.floating-open-list-btn:hover {
+  background: #0f172a;
+  transform: translateY(-1px);
+}
+
+/* Thẻ Chi Tiết Khách Nổi Glassmorphic Trên Bản Đồ */
+.map-selected-card.map-floating-detail {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 356px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  z-index: 600;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.detail-card-fade-enter-active,
+.detail-card-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.detail-card-fade-enter-from,
+.detail-card-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+.selected-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.selected-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #00b1a9, #0f766e);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25);
+}
+.selected-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.selected-info strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  word-break: break-word;
+}
+.selected-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.selected-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff1f2;
+  color: #be123c;
+}
+.selected-status.visited {
+  background: #dcfce7;
+  color: #15803d;
+}
+.selected-close {
+  border: none;
+  background: #f1f5f9;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+  font-size: 0.78rem;
+  flex: none;
+  transition: all 0.15s ease;
+}
+.selected-close:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.selected-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: #334155;
+  background: #f8fafc;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+.selected-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.selected-row-req {
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px dashed #cbd5e1;
+}
+.row-lbl {
+  color: #64748b;
+  font-weight: 600;
+  width: 78px;
+  flex: none;
+  font-size: 0.73rem;
+}
+.row-val {
+  color: #0f172a;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.row-phone-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.row-phone {
+  color: #0f766e;
+  font-weight: 800;
+  text-decoration: none;
+}
+.row-zalo {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #0068ff;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
+}
+.row-km {
+  font-weight: 800;
+  color: #0d9488;
+}
+.row-interest {
+  color: #0f172a;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.selected-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.selected-actions .adm-btn {
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border-radius: 9px;
+  text-align: center;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.selected-actions .open-crm {
+  grid-column: span 2;
+}
+.adm-btn-gmaps {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+.adm-btn-gmaps:hover {
+  background: #dbeafe;
+}
+
+/* Chú giải ghim nổi góc dưới trái bản đồ */
+.map-floating-legend {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 450;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #334155;
+  pointer-events: none;
+}
+.map-floating-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.lg-dot.store { background: #00b1a9; }
+.lg-dot.fb { background: #2563eb; }
+.lg-dot.schedule { background: #10b981; }
+.lg-dot.custom { background: #7c3aed; }
+.lg-dot.crm { background: #d97706; }
+
 .gps-indicator.active {
   background: #16a34a;
   box-shadow: 0 0 0 3px #dcfce7;
@@ -3130,9 +3596,19 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 .map-error {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 650;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
   color: #b91c1c;
-  font-size: 0.8rem;
-  margin-top: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin: 0;
+  box-shadow: 0 6px 20px rgba(185, 28, 28, 0.15);
 }
 
 /* ========================================================
@@ -4097,54 +4573,68 @@ onBeforeUnmount(() => {
    ======================================================== */
 .source-filter-tabs {
   display: flex;
-  gap: 4px;
-  background: #f1f5f9;
-  padding: 3px;
-  border-radius: 10px;
-  margin-top: 8px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: transparent;
+  padding: 0;
+  margin-top: 0;
 }
 .source-tab {
-  flex: 1;
-  min-width: max-content;
-  padding: 5px 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
   color: #475569;
-  font-size: 0.73rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
 }
+.source-tab span {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: inherit;
+}
 .source-tab:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
   color: #0f172a;
 }
 .source-tab.active {
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+.source-tab.active span {
+  background: rgba(255, 255, 255, 0.2);
 }
 .source-tab.schedule.active {
-  background: #ecfdf5;
-  color: #047857;
-  font-weight: 700;
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
 }
 .source-tab.custom.active {
-  background: #f5f3ff;
-  color: #7c3aed;
-  font-weight: 700;
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #ffffff;
 }
 .source-tab.fb.active {
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-weight: 700;
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }
 .source-tab.lead.active {
-  background: #fffbeb;
-  color: #b45309;
-  font-weight: 700;
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
 }
 
 /* Card chi tiết & Avatar Custom / Schedule */
