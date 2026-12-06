@@ -446,7 +446,17 @@ ${JSON.stringify(catalogContext)}`
 
     const apiKey = settings.apiKey
     const model = settings.model
-    const candidateModels = [...new Set([model, 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+    const candidateModels = [...new Set([
+      model,
+      'gemini-3-flash-preview',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
+      'gemini-3.1-flash-lite',
+      'gemini-3.1-flash-lite-preview',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash',
+      'gemini-flash-latest'
+    ].filter(Boolean))]
 
     const promptText = systemInstruction + '\n\nQUY TẮC ĐỘ DÀI BẮT BUỘC: Trả lời ngắn gọn tối đa 2 câu, dưới 50 từ, kết thúc bằng dấu câu rõ ràng, không tự bịa giá thiết bị.\n\n' + (recentHistory ? 'LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:\n' + recentHistory + '\n\n' : '') + 'TIN NHẮN MỚI CỦA KHÁCH:\n"' + trimmedMsg + '"\n\nHãy phân tích kỹ ý định thực sự của khách và trả lời đúng trọng tâm câu hỏi, chuẩn phong cách chuyên gia âm thanh Tú Audio:'
 
@@ -458,6 +468,7 @@ ${JSON.stringify(catalogContext)}`
       for (const activeModel of candidateModels) {
         try {
           const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + activeModel + ':generateContent?key=' + apiKey
+          const supportsThinkingBudgetZero = !/^(gemini-3\.5-flash-lite|gemini-flash-lite-latest)$/i.test(activeModel)
           const geminiRes = await fetch(geminiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -471,7 +482,7 @@ ${JSON.stringify(catalogContext)}`
               generationConfig: {
                 temperature: 0.3,
                 maxOutputTokens: 256,
-                thinkingConfig: { thinkingBudget: 0 }
+                ...(supportsThinkingBudgetZero ? { thinkingConfig: { thinkingBudget: 0 } } : {})
               }
             }),
             signal: AbortSignal.timeout(10000)

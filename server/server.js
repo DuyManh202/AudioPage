@@ -1503,9 +1503,12 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       const historyFormatted = priorMsgs.map(m => `${m.direction === 'IN' ? 'Khách' : 'Tú Audio'}: ${m.body}`).join('\n')
 
       const apiKey = await getGeminiApiKey()
-      const primaryModel = await getGeminiModel() || 'gemini-3.1-flash-lite'
+      const primaryModel = await getGeminiModel() || 'gemini-3-flash-preview'
       const candidateModels = [...new Set([
         primaryModel,
+        'gemini-3-flash-preview',
+        'gemini-3.5-flash-lite',
+        'gemini-flash-lite-latest',
         'gemini-3.1-flash-lite',
         'gemini-3.1-flash-lite-preview',
         'gemini-3.6-flash',
@@ -1515,6 +1518,14 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
 
       const callGeminiSingle = async (targetModel, systemInstruction, userContent) => {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`
+        const supportsThinkingBudgetZero = !/^(gemini-3\.5-flash-lite|gemini-flash-lite-latest)$/i.test(targetModel)
+        const generationConfig = {
+          temperature: 0.45,
+          maxOutputTokens: 256,
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_REPLY_SCHEMA,
+          ...(supportsThinkingBudgetZero ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+        }
         const res = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1523,13 +1534,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
               role: 'user',
               parts: [{ text: systemInstruction + '\n\n' + userContent }]
             }],
-            generationConfig: {
-              temperature: 0.45,
-              maxOutputTokens: 256,
-              thinkingConfig: { thinkingBudget: 0 },
-              responseMimeType: 'application/json',
-              responseSchema: GEMINI_REPLY_SCHEMA
-            }
+            generationConfig
           }),
           signal: AbortSignal.timeout(10000)
         })
@@ -1580,6 +1585,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           }
         } catch (aiErr) {
           console.error('[Facebook AI Error]:', aiErr.message)
+          await query(`
+            INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, error_message, sent_status)
+            VALUES ($1, $2, 'facebook_messenger', $3, $4, 'FAILED')
+          `, [randomUUID(), customerId, latestText || '', String(aiErr.message || 'Gemini AI error').slice(0, 500)]).catch(() => {})
           return
         }
       }
@@ -1611,10 +1620,20 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     `, [randomUUID(), customerId, latestText, reply]).catch(() => {})
   } catch (err) {
     console.error('[Facebook AI] Auto reply failed:', err.message)
+    const errMsg = String(err.message || '')
+    const isPermanentWindowError = errMsg.includes('(#10)') || errMsg.includes('ngoài khoảng thời gian cho phép') || errMsg.includes('(#551)')
     await query(`
       INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, error_message, sent_status)
       VALUES ($1, $2, 'facebook_messenger', $3, $4, 'FAILED')
-    `, [randomUUID(), customerId, latestText || '', err.message]).catch(() => {})
+    `, [randomUUID(), customerId, latestText || '', errMsg.slice(0, 500)]).catch(() => {})
+    if (isPermanentWindowError) {
+      await query(`
+        UPDATE facebook_care_customers
+        SET ai_enabled = FALSE,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1
+      `, [customerId]).catch(() => {})
+    }
     await query(`
       UPDATE facebook_care_customers 
       SET status='CHO_PHAN_HOI', 

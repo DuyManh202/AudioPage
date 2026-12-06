@@ -162,11 +162,22 @@ NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
 
 CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
 
-        const safeModel = (!model || model === 'gemini-3.8-flash' || model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') ? 'gemini-3.1-flash-lite' : model
-        const candidateModels = [...new Set([safeModel, 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(Boolean))]
+        const safeModel = (!model || model === 'gemini-3.8-flash' || model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') ? 'gemini-3-flash-preview' : model
+        const candidateModels = [...new Set([
+          safeModel,
+          'gemini-3-flash-preview',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-lite-latest',
+          'gemini-3.1-flash-lite',
+          'gemini-3.1-flash-lite-preview',
+          'gemini-3.6-flash',
+          'gemini-3.5-flash',
+          'gemini-flash-latest'
+        ].filter(Boolean))]
         for (const activeModel of candidateModels) {
           try {
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${apiKey}`
+            const supportsThinkingBudgetZero = !/^(gemini-3\.5-flash-lite|gemini-flash-lite-latest)$/i.test(activeModel)
             const aiRes = await fetch(geminiUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -175,7 +186,7 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
                 generationConfig: {
                   temperature: 0.25,
                   maxOutputTokens: 256,
-                  thinkingConfig: { thinkingBudget: 0 }
+                  ...(supportsThinkingBudgetZero ? { thinkingConfig: { thinkingBudget: 0 } } : {})
                 }
               }),
               signal: AbortSignal.timeout(10000)
