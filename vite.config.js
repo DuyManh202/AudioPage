@@ -10,7 +10,7 @@ function routeOgHtmlPlugin() {
       url: 'https://www.amek.io.vn/lich-trinh',
       title: 'Lịch Hỗ Trợ &amp; Căn Chỉnh Dàn Karaoke Tại Nhà — Tú Audio',
       description: 'Xem lịch tuyến anh Tú đi các tỉnh &amp; chọn khung giờ đặt hẹn hỗ trợ căn chỉnh vang số, lắp đặt và hát thử dàn karaoke tận nhà. Hotline/Zalo: 0984.259.898.',
-      image: 'https://www.amek.io.vn/images/og-lich-trinh.jpg?v=2',
+      image: 'https://www.amek.io.vn/images/og-lich-trinh.jpg?v=3',
       imageAlt: 'Lịch hỗ trợ lắp đặt và căn chỉnh dàn karaoke tại nhà — Tú Audio'
     }
   ]
