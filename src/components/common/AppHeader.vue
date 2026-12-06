@@ -215,7 +215,7 @@
         <a href="#room-calculator" @click.prevent="scrollToCalc">Gợi Ý Loa Theo Phòng</a>
         <router-link to="/thu-cu-doi-moi" @click="closeMobileMenu">Thu Cũ Đổi Mới</router-link>
         <router-link to="/lich-trinh" @click="closeMobileMenu">🏠 Đặt Lịch Tại Nhà</router-link>
-        <router-link to="/kien-thuc" @click="closeMobileMenu">📚 Kiến Thức &amp; Công Trình</router-link>
+        <router-link to="/kien-thuc" @click="closeMobileMenu">📚 Kiến Thức</router-link>
         <a href="#nhan-ebook" @click.prevent="scrollToEbook">🎁 Nhận Ebook Free</a>
         <button class="mobile-consult-link" type="button" @click="openConsult">
           📞 Tư Vấn Thử Dàn Tại Nhà
@@ -1120,18 +1120,28 @@ const scrollToEbook = () => {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 28px;
+  justify-content: space-between;
+  gap: 18px;
   padding: 0 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-links::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-links a {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 12px 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: color 0.2s;
 }
 
@@ -1159,13 +1169,23 @@ const scrollToEbook = () => {
   transform: scaleX(1);
 }
 
+@media (max-width: 1180px) {
+  .nav-links {
+    gap: 14px;
+  }
+
+  .nav-links a {
+    font-size: 0.81rem;
+  }
+}
+
 @media (max-width: 1040px) {
   .combo-link {
     display: none;
   }
 
   .nav-links {
-    gap: 18px;
+    gap: 14px;
   }
 }
 
