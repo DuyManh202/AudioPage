@@ -414,6 +414,14 @@
           <div class="editor-section">
             <div class="section-header-row">
               <span class="section-title-tag">3. Video hát thử thực tế</span>
+              <button
+                v-if="editingDraft.videoUrl || editingDraft.videoTitle"
+                type="button"
+                class="adm-btn adm-btn-sm adm-btn-danger"
+                @click="editingDraft.videoUrl = ''; editingDraft.videoTitle = ''"
+              >
+                <AdminIcon name="trash" :size="13" /> Xóa video
+              </button>
             </div>
 
             <div class="adm-form-grid">

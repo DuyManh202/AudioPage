@@ -39,6 +39,7 @@ export async function apiRequest(endpoint, options = {}) {
   let response
   try {
     response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      cache: 'no-store',
       ...options,
       headers
     })

@@ -54,18 +54,10 @@ const getStoredCombos = () => {
         id: targetId,
         totalRealValue: item.totalRealValue || def.totalRealValue,
         savedAmount: item.savedAmount || Math.max(0, (item.totalRealValue || def.totalRealValue || item.listPrice) - item.price),
-        videoUrl: isLegacy ? def.videoUrl : item.videoUrl,
-        videoTitle: isLegacy ? def.videoTitle : item.videoTitle
+        videoUrl: isLegacy ? def.videoUrl : (item.videoUrl ?? ''),
+        videoTitle: isLegacy ? def.videoTitle : (item.videoTitle ?? '')
       }
     })
-
-    // Tự động bổ sung các gói dàn mới nếu chưa có trong bộ nhớ cục bộ
-    for (const def of combosData) {
-      const legacyId = def.id === 'CB-19TR' ? 'dan-karaoke-19tr' : (def.id === 'CB-29TR' ? 'dan-karaoke-29tr' : '')
-      if (!localById.has(def.id) && (!legacyId || !localById.has(legacyId))) {
-        result.push(def)
-      }
-    }
 
     return result
   } catch (e) {

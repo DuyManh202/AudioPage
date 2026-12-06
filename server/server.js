@@ -2027,6 +2027,7 @@ app.get('/api/v1/products/:id', async (req, res) => {
 
 // Lấy danh sách gói dàn trọn bộ
 app.get('/api/v1/combos', async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate')
   try {
     const combosResult = await query('SELECT * FROM combos ORDER BY price DESC')
     const combos = []
@@ -3727,7 +3728,9 @@ app.post('/api/v1/admin/combos', authenticateAdmin, authorizePermission('combos.
       actionType: 'CREATE',
       targetType: 'combo',
       targetId: id,
-      details: { name: row.name, price: Number(row.price), roomSize: row.room_size }
+      summary: `Tạo mới gói dàn "${row.name}" (${id})`,
+      details: { name: row.name, price: Number(row.price), roomSize: row.room_size },
+      req
     })
 
     res.json({
@@ -3852,7 +3855,9 @@ app.put('/api/v1/admin/combos/:id', authenticateAdmin, authorizePermission('comb
       actionType: 'UPDATE',
       targetType: 'combo',
       targetId: id,
-      details: { name: row.name, price: Number(row.price), isFeatured: row.is_featured }
+      summary: `Cập nhật cấu hình gói dàn "${row.name}" (${id})`,
+      details: { name: row.name, price: Number(row.price), isFeatured: row.is_featured },
+      req
     })
 
     res.json({
@@ -3900,7 +3905,9 @@ app.delete('/api/v1/admin/combos/:id', authenticateAdmin, authorizePermission('c
       actionType: 'DELETE',
       targetType: 'combo',
       targetId: id,
-      details: { name: comboName }
+      summary: `Xóa gói dàn "${comboName}" (${id})`,
+      details: { name: comboName },
+      req
     })
 
     res.json({ success: true, message: `Đã xóa gói dàn "${comboName}".` })
@@ -3969,7 +3976,9 @@ app.post('/api/v1/admin/combos/:id/duplicate', authenticateAdmin, authorizePermi
       actionType: 'CREATE',
       targetType: 'combo',
       targetId: newId,
-      details: { originalId: id, name: newName }
+      summary: `Nhân bản gói dàn "${newName}" từ ${id}`,
+      details: { originalId: id, name: newName },
+      req
     })
 
     res.json({
@@ -6373,9 +6382,9 @@ const ensureDatabaseSchema = async () => {
         }
       ]
 
-      for (const cb of defaultCombos) {
-        const check = await query('SELECT id FROM combos WHERE id = $1', [cb.id])
-        if (check.rows.length === 0) {
+      const existingComboCountRes = await query('SELECT COUNT(*) as count FROM combos')
+      if (Number(existingComboCountRes.rows[0]?.count || 0) === 0) {
+        for (const cb of defaultCombos) {
           await query(`
             INSERT INTO combos (
               id, name, tagline, price, fast_action_price, list_price, total_real_value,
