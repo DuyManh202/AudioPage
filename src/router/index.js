@@ -35,7 +35,25 @@ const routes = [
     path: '/lich-trinh',
     name: 'WorkSchedule',
     alias: '/dat-lich',
-    component: () => import('../views/WorkScheduleView.vue')
+    component: () => import('../views/WorkScheduleView.vue'),
+    meta: {
+      title: 'Lịch Hỗ Trợ & Căn Chỉnh Dàn Karaoke Tại Nhà — Tú Audio',
+      description: 'Xem lịch tuyến kỹ sư Tú Audio đi các tỉnh và chọn khung giờ đặt hẹn hỗ trợ căn chỉnh vang số, lắp đặt, hát thử dàn karaoke tận nhà.'
+    }
+  },
+  {
+    path: '/kien-thuc',
+    name: 'KnowledgeList',
+    component: () => import('../views/KnowledgeListView.vue'),
+    meta: {
+      title: 'Kiến Thức Chỉnh Vang Số, Chọn Loa & Công Trình Thực Tế — Tú Audio',
+      description: 'Tổng hợp hướng dẫn chỉnh vang số chống hú, tư vấn chọn loa theo diện tích phòng và nhật ký công trình lắp đặt dàn karaoke tận nhà của Tú Audio.'
+    }
+  },
+  {
+    path: '/kien-thuc/:slug',
+    name: 'KnowledgeDetail',
+    component: () => import('../views/KnowledgeDetailView.vue')
   },
 
   // Trang Đăng Nhập Quản Trị (Đứng độc lập, không dùng AdminLayout)
@@ -132,6 +150,12 @@ const routes = [
         name: 'AdminFestiveEffects',
         component: () => import('../views/admin/AdminFestiveEffectsView.vue'),
         meta: { requiresAuth: true, menuKey: 'festive-effects' }
+      },
+      {
+        path: 'articles',
+        name: 'AdminArticles',
+        component: () => import('../views/admin/AdminArticlesView.vue'),
+        meta: { requiresAuth: true, menuKey: 'articles' }
       }
     ]
   }
@@ -175,8 +199,42 @@ router.beforeEach((to, from, next) => {
   }
 })
 
-router.afterEach(() => {
+const ROUTE_SEO_DEFAULTS = {
+  '/': {
+    title: 'Tú Audio — Dàn Karaoke Gia Đình & Bộ Dàn Chuẩn Âm Phòng Hát',
+    description: 'Chuyên 5 gói dàn karaoke át chủ bài từ 14.5tr đến 39.5tr, loa full 30, sub 40, vang số chống hú rít. Kỹ sư Tú Audio vận chuyển, lắp đặt và căn chỉnh âm học tận nhà miễn phí bán kính 300km.'
+  },
+  '/dan-karaoke': {
+    title: '5 Gói Dàn Karaoke Gia Đình Trọn Bộ (14.5tr – 39.5tr) — Tú Audio',
+    description: 'Bảng giá và cấu hình chi tiết 5 gói dàn karaoke gia đình phối ghép chuẩn pha, chống hú rít tuyệt đối, hát thử tận nhà ưng ý mới thanh toán.'
+  },
+  '/san-pham': {
+    title: 'Kho Loa Full, Loa Sub, Cục Đẩy & Vang Số Chính Hãng — Tú Audio',
+    description: 'Danh mục loa full bass 30, loa sub hơi 40, cục đẩy công suất, vang số chống hú CM x16+ và PF K9 chính hãng, bảo hành 24 tháng tại Tú Audio.'
+  },
+  '/thu-cu-doi-moi': {
+    title: 'Thu Cũ Đổi Mới Dàn Karaoke — Định Giá Nhanh 15 Phút — Tú Audio',
+    description: 'Hỗ trợ thu lại loa cũ, amply cũ, vang cũ giá cao sát thị trường trừ thẳng hóa đơn lên đời dàn karaoke mới tại nhà bán kính 300km.'
+  }
+}
+
+router.afterEach((to) => {
   finishSystemLoading()
+  if (typeof document === 'undefined' || to.path.startsWith('/admin')) return
+  // Trang chi tiết sản phẩm & bài viết tự cập nhật SEO riêng
+  if (to.name === 'ProductDetail' || to.name === 'KnowledgeDetail') return
+
+  const siteUrl = 'https://www.amek.io.vn'
+  const cleanPath = to.path === '/' ? '/' : to.path.replace(/\/+$/, '')
+  const seo = to.meta?.title
+    ? { title: to.meta.title, description: to.meta.description }
+    : ROUTE_SEO_DEFAULTS[cleanPath] || ROUTE_SEO_DEFAULTS['/']
+
+  if (seo?.title) document.title = seo.title
+  const descEl = document.querySelector('meta[name="description"]')
+  if (descEl && seo?.description) descEl.setAttribute('content', seo.description)
+  const canonEl = document.querySelector('link[rel="canonical"]')
+  if (canonEl) canonEl.setAttribute('href', `${siteUrl}${cleanPath}`)
 })
 
 router.onError(() => {

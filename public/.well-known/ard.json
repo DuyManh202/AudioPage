@@ -25,6 +25,16 @@
         "danh sách gói dàn karaoke trọn bộ Tú Audio",
         "cấu hình dàn karaoke 19 triệu và 29 triệu"
       ]
+    },
+    {
+      "identifier": "urn:air:amek.io.vn:api:articles",
+      "displayName": "Tú Audio Knowledge & Installations Feed",
+      "type": "application/json",
+      "url": "https://api.amek.io.vn/api/v1/articles",
+      "representativeQueries": [
+        "cách chỉnh vang số chống hú rít tại nhà",
+        "công trình lắp dàn karaoke gia đình thực tế Tú Audio"
+      ]
     }
   ]
 }

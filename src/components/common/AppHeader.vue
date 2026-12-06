@@ -215,6 +215,7 @@
         <a href="#room-calculator" @click.prevent="scrollToCalc">Gợi Ý Loa Theo Phòng</a>
         <router-link to="/thu-cu-doi-moi" @click="closeMobileMenu">Thu Cũ Đổi Mới</router-link>
         <router-link to="/lich-trinh" @click="closeMobileMenu">🏠 Đặt Lịch Tại Nhà</router-link>
+        <router-link to="/kien-thuc" @click="closeMobileMenu">📚 Kiến Thức &amp; Công Trình</router-link>
         <a href="#nhan-ebook" @click.prevent="scrollToEbook">🎁 Nhận Ebook Free</a>
         <button class="mobile-consult-link" type="button" @click="openConsult">
           📞 Tư Vấn Thử Dàn Tại Nhà

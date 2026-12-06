@@ -73,6 +73,16 @@
         </router-link>
 
         <router-link
+          v-if="can('articles')"
+          to="/admin/articles"
+          class="nav-item"
+          @click="mobileNavOpen = false"
+        >
+          <AdminIcon name="history" :size="18" />
+          <span class="nav-text">Bài Viết SEO</span>
+        </router-link>
+
+        <router-link
           v-if="can('customer-map')"
           to="/admin/customer-map"
           class="nav-item"
@@ -797,6 +807,7 @@ watch(() => route.path, () => {
 })
 
 const currentRouteTitle = computed(() => {
+  if (route.path.includes('articles')) return 'Bài Viết Kiến Thức & SEO'
   if (route.path.includes('ai-chat')) return 'Trợ Lý AI Chatbot'
   if (route.path.includes('festive-effects')) return 'Hiệu Ứng Lễ Hội'
   if (route.path.includes('work-schedule')) return 'Lịch Hỗ Trợ & Duyệt Hẹn'

@@ -25,6 +25,8 @@
           <li><router-link to="/san-pham">Loa Full Bass 30cm Coil 75</router-link></li>
           <li><router-link to="/san-pham">Loa Subwoofer Trầm Hơi 40 &amp; Sub Điện 30</router-link></li>
           <li><router-link to="/san-pham">Cục Đẩy Công Suất &amp; Vang Số Chống Hú</router-link></li>
+          <li><router-link to="/kien-thuc">Kiến Thức Chỉnh Vang &amp; Công Trình Thực Tế</router-link></li>
+          <li><router-link to="/lich-trinh">Đặt Lịch Hỗ Trợ &amp; Căn Chỉnh Tại Nhà</router-link></li>
         </ul>
       </div>
 

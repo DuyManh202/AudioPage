@@ -178,6 +178,7 @@ export const canAccessMenu = (userOrRole, menuKey) => {
     'users': ['users.view', 'users.permissions', 'users.approve'],
     'audit-logs': ['logs.view'],
     'ai-chat': ['aichat.view'],
+    'articles': ['dashboard.view', 'aichat.view'],
     'festive-effects': ['dashboard.view']
   }
 

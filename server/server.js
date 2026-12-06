@@ -17,6 +17,7 @@ import { extractCustomerInterest } from './interestExtractor.js'
 import { dispatchOtpEmail, maskEmail } from './emailService.js'
 import { catalogProducts } from './catalogProducts.js'
 import { registerScheduleRoutes, ensureWorkScheduleSchema } from './scheduleRoutes.js'
+import { registerSeoArticleRoutes, ensureSeoArticlesSchema } from './seoArticles.js'
 import { recordAiTokenUsage, getAiQuotaSummary } from './aiUsageTracker.js'
 import {
   securityHeadersMiddleware,
@@ -6080,6 +6081,16 @@ TRẢ VỀ DUY NHẤT MỘT ĐỐI TƯỢNG JSON (không kèm markdown):
   }
 })
 
+// Đăng ký chuyên mục Bài viết Kiến thức & Công trình SEO + Sitemap động
+registerSeoArticleRoutes(app, {
+  query,
+  authenticateAdmin,
+  authorizeRoles,
+  getGeminiApiKey,
+  getGeminiModel,
+  recordAiUsage: recordAiTokenUsage
+})
+
 // ==========================================
 // CẤU HÌNH DỊP LỄ HỘI & HIỆU ỨNG SỰ KIỆN
 // ==========================================
@@ -6248,6 +6259,7 @@ const ensureDatabaseSchema = async () => {
     )`)
     await query('CREATE INDEX IF NOT EXISTS idx_custom_map_points_updated ON custom_map_points(updated_at DESC)')
     await ensureWorkScheduleSchema(query)
+    await ensureSeoArticlesSchema(query)
     await query('ALTER TABLE combos ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE')
     // Chuẩn hóa ràng buộc khóa ngoại ON UPDATE CASCADE và cập nhật ID gói dàn cũ sang mã SKU chuẩn
     try {
