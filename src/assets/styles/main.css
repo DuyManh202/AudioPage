@@ -270,17 +270,28 @@ a:focus-visible {
   }
 }
 
-/* Scroll Reveal System */
+/* Bidirectional Scroll Reveal System (Vuốt xuống trồi lên / Vuốt lên lướt xuống) */
 .reveal-item {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.62s var(--ease-spring), transform 0.62s var(--ease-spring);
+  transform: translate3d(0, 28px, 0) scale(0.975);
+  transition:
+    opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+.reveal-item.reveal-from-bottom {
+  transform: translate3d(0, 28px, 0) scale(0.975);
+}
+
+.reveal-item.reveal-from-top {
+  transform: translate3d(0, -22px, 0) scale(0.975);
 }
 
 .reveal-item.is-revealed {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 /* Vue Transitions (Modals, Drawers, Route / State switches) */

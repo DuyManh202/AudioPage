@@ -371,7 +371,7 @@
 
     <template v-else-if="displayProducts.length > 0">
       <!-- Khung nổi bật TOP THIẾT BỊ BÁN CHẠY: Phong cách Studio Ambiance cao cấp thay thế mảng cam đặc -->
-      <section v-if="showTopShowcase" class="top-hot-box">
+      <section v-if="showTopShowcase" v-reveal class="top-hot-box">
         <div class="top-hot-header">
           <div class="spotlight-badge">
             <span class="fire-icon" aria-hidden="true">🔥</span>
@@ -387,8 +387,9 @@
 
         <div class="products-grid showcase-grid">
           <ProductCard
-            v-for="item in topBestSellers"
+            v-for="(item, idx) in topBestSellers"
             :key="`top-${item.id}`"
+            v-reveal="(idx % 4) * 55"
             :product="item"
           />
         </div>
@@ -396,7 +397,7 @@
 
       <!-- Danh Sách Toàn Bộ Thiết Bị Theo Bộ Lọc -->
       <section class="catalog-section" aria-label="Danh sách thiết bị chính hãng">
-        <div class="catalog-list-head">
+        <div v-reveal class="catalog-list-head">
           <div class="catalog-heading-wrap">
             <span class="accent-bar" aria-hidden="true"></span>
             <h2 class="catalog-sub-title">
@@ -410,8 +411,9 @@
 
         <div class="products-grid">
           <ProductCard
-            v-for="item in paginatedProducts"
+            v-for="(item, idx) in paginatedProducts"
             :key="item.id"
+            v-reveal="(idx % 4) * 55"
             :product="item"
           />
         </div>

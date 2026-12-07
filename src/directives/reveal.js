@@ -1,7 +1,8 @@
 /**
- * Scroll-triggered reveal directive (`v-reveal`).
- * Uses a single shared IntersectionObserver with ZERO synchronous layout reads
- * (no getBoundingClientRect) to eliminate forced reflows during initial mount.
+ * Bidirectional scroll-triggered reveal directive (`v-reveal`).
+ * - Vuốt xuống: phần tử từ bên dưới trồi mượt lên (.reveal-from-bottom)
+ * - Vuốt lên: phần tử từ phía trên lướt nhẹ xuống (.reveal-from-top)
+ * Uses a single shared IntersectionObserver (zero synchronous layout reads / zero forced reflow).
  */
 let sharedObserver = null
 
@@ -13,15 +14,26 @@ function getObserver() {
     (entries) => {
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
+        const el = entry.target
+
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed')
-          sharedObserver.unobserve(entry.target)
+          el.classList.add('is-revealed')
+        } else if (entry.intersectionRatio === 0) {
+          // Đặt lại hướng trượt tương ứng vị trí rời khung nhìn (trên hay dưới)
+          el.classList.remove('is-revealed')
+          if (entry.boundingClientRect.top < 0) {
+            el.classList.remove('reveal-from-bottom')
+            el.classList.add('reveal-from-top')
+          } else {
+            el.classList.remove('reveal-from-top')
+            el.classList.add('reveal-from-bottom')
+          }
         }
       }
     },
     {
-      threshold: 0.02,
-      rootMargin: '120px 0px'
+      threshold: 0.04,
+      rootMargin: '20px 0px -24px 0px'
     }
   )
   return sharedObserver
@@ -36,9 +48,9 @@ export const vReveal = {
   mounted(el, binding) {
     const delay = Number(binding.value) || 0
     if (delay > 0) {
-      el.style.setProperty('--reveal-delay', `${delay}ms`)
+      el.style.setProperty('--reveal-delay', `${Math.min(delay, 260)}ms`)
     }
-    el.classList.add('reveal-item')
+    el.classList.add('reveal-item', 'reveal-from-bottom')
 
     if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
       el.classList.add('is-revealed')

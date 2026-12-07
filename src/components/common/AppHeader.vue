@@ -1,5 +1,13 @@
 <template>
-  <header class="app-header">
+  <header
+    :class="[
+      'app-header',
+      {
+        'is-scrolled': isScrolled,
+        'is-compact': isHeaderCompact
+      }
+    ]"
+  >
     <div :class="['top-announcement', { [`festive-${festiveStore.effectiveTheme}`]: festiveStore.isFestiveActive }]">
       <div class="container flex-between">
         <div class="ticker-text">
@@ -255,11 +263,18 @@
         </button>
       </div>
     </nav>
+    <!-- Thanh tiến độ cuộn trang ánh vàng Champagne siêu mảnh -->
+    <div class="scroll-progress-track" aria-hidden="true">
+      <div
+        class="scroll-progress-fill"
+        :style="{ transform: `scaleX(${scrollProgress})` }"
+      ></div>
+    </div>
   </header>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProductStore } from '../../stores/productStore'
 import { useCartStore } from '../../stores/cartStore'
@@ -276,6 +291,51 @@ const searchQuery = ref('')
 const searchInputRef = ref(null)
 const isSearchOpen = ref(false)
 const mobileMenuOpen = ref(false)
+const scrollProgress = ref(0)
+const isScrolled = ref(false)
+const isHeaderCompact = ref(false)
+
+let lastScrollY = 0
+let scrollRafId = null
+
+const updateScrollState = () => {
+  scrollRafId = null
+  const currentY = window.scrollY || window.pageYOffset || 0
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+
+  scrollProgress.value = Math.min(1, Math.max(0, currentY / maxScroll))
+  isScrolled.value = currentY > 24
+
+  if (mobileMenuOpen.value || isSearchOpen.value || currentY < 130) {
+    isHeaderCompact.value = false
+  } else if (currentY > lastScrollY + 6) {
+    // Vuốt xuống -> thu gọn thanh thông báo trên cùng bằng GPU transform
+    isHeaderCompact.value = true
+  } else if (currentY < lastScrollY - 6) {
+    // Vuốt lên -> trượt hiện lại đầy đủ mượt mà
+    isHeaderCompact.value = false
+  }
+
+  lastScrollY = currentY
+}
+
+const onWindowScroll = () => {
+  if (scrollRafId !== null) return
+  scrollRafId = window.requestAnimationFrame(updateScrollState)
+}
+
+onMounted(() => {
+  lastScrollY = window.scrollY || 0
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onWindowScroll)
+  if (scrollRafId !== null) {
+    window.cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+})
 
 const closeMobileMenu = () => {
   mobileMenuOpen.value = false
@@ -431,6 +491,36 @@ const scrollToEbook = () => {
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border-color);
   box-shadow: 0 6px 24px -10px rgba(15, 23, 42, 0.08);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, background 0.3s ease;
+  will-change: transform;
+}
+
+.app-header.is-scrolled {
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14);
+}
+
+.app-header.is-compact {
+  transform: translate3d(0, -34px, 0);
+}
+
+.scroll-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(15, 23, 42, 0.05);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.scroll-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #1d4ed8 0%, #d4af37 55%, #f59e0b 100%);
+  will-change: transform;
 }
 
 .top-announcement {

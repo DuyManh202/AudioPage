@@ -1,5 +1,17 @@
 <template>
   <nav :class="['floating-contact', { 'mobile-open': isMobileOpen }]" aria-label="Liên hệ nhanh">
+    <button
+      type="button"
+      :class="['scroll-top-btn', { visible: showScrollTop }]"
+      aria-label="Cuộn lên đầu trang"
+      title="Lên đầu trang"
+      @click="scrollToTop"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+    </button>
+
     <div class="contact-items">
       <a
         class="contact-link phone"
@@ -96,13 +108,66 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { CONTACT_INFO } from '../../config/contact'
 
 const isMobileOpen = ref(false)
+const showScrollTop = ref(false)
+
+const handleScroll = () => {
+  showScrollTop.value = (window.scrollY || window.pageYOffset || 0) > 360
+}
+
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+onMounted(() => {
+  handleScroll()
+  window.addEventListener('scroll', handleScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', handleScroll)
+})
 </script>
 
 <style scoped>
+.scroll-top-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(15, 23, 42, 0.88);
+  color: #fef08a;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.35);
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.9);
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+}
+
+.scroll-top-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.scroll-top-btn.visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.scroll-top-btn:hover {
+  background: #0f172a;
+  transform: translate3d(0, -3px, 0) scale(1.05);
+}
 .floating-contact {
   position: fixed;
   right: 18px;

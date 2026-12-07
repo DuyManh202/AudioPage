@@ -122,6 +122,16 @@ let particles = []
 let canvasWidth = 0
 let canvasHeight = 0
 let dpr = 1
+let lastWindowScrollY = 0
+let scrollVelocity = 0
+
+function handleWindowScroll() {
+  const currentY = window.scrollY || window.pageYOffset || 0
+  const delta = currentY - lastWindowScrollY
+  lastWindowScrollY = currentY
+  // Tạo quán tính bay ngược nhẹ nhàng theo lực vuốt lên / vuốt xuống (giới hạn biên độ để luôn êm)
+  scrollVelocity = Math.max(-10, Math.min(10, scrollVelocity + delta * 0.055))
+}
 
 // Phân bổ vị trí X tinh tế cho Noel: ưu tiên 2 bên lề (65%) để vùng chữ trung tâm luôn thoáng, sạch, sang
 function pickNoelX() {
@@ -351,13 +361,18 @@ function loop() {
 
   ctx.clearRect(0, 0, canvasWidth, canvasHeight)
 
+  // Giảm dần quán tính cuộn trang mỗi khung hình để hạt bay êm như không trọng lực
+  const parallaxShift = scrollVelocity
+  scrollVelocity *= 0.9
+
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i]
+    const depthFactor = p.type === 'goldBokeh' ? 0.55 : (p.type === 'goldGlint' ? 0.85 : 0.7)
 
     p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.025)
     p.x += p.speedX + Math.sin(p.wobble) * 0.35
-    p.y += p.speedY
-    p.rotation += p.rotSpeed
+    p.y += p.speedY - parallaxShift * depthFactor
+    p.rotation += p.rotSpeed + parallaxShift * 0.12
 
     if (p.type === 'confetti') {
       p.tilt += p.tiltSpeed
@@ -375,7 +390,13 @@ function loop() {
       drawConfetti(ctx, p)
     }
 
-    if (p.y > canvasHeight + 20 || p.x < -30 || p.x > canvasWidth + 30) {
+    if (p.y > canvasHeight + 24) {
+      particles[i] = createParticle(false)
+    } else if (p.y < -48) {
+      // Khi vuốt xuống mạnh làm hạt trôi lên mép trên, tái sinh êm từ mép dưới tạo cảm giác 3D liên tục
+      particles[i] = createParticle(false)
+      particles[i].y = canvasHeight + 12
+    } else if (p.x < -30 || p.x > canvasWidth + 30) {
       particles[i] = createParticle(false)
     }
   }
@@ -445,7 +466,9 @@ watch(
 )
 
 onMounted(() => {
+  lastWindowScrollY = window.scrollY || 0
   window.addEventListener('resize', handleResize)
+  window.addEventListener('scroll', handleWindowScroll, { passive: true })
   document.addEventListener('visibilitychange', handleVisibilityChange)
   setTimeout(() => {
     initCanvas()
@@ -454,6 +477,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  window.removeEventListener('scroll', handleWindowScroll)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   stopCanvas()
 })

@@ -65,8 +65,9 @@
 
         <div v-else class="kh-grid">
           <article
-            v-for="art in filteredArticles"
+            v-for="(art, idx) in filteredArticles"
             :key="art.slug"
+            v-reveal="(idx % 3) * 60"
             class="art-card"
           >
             <router-link :to="`/kien-thuc/${art.slug}`" class="art-thumb">
