@@ -242,7 +242,7 @@ Trả lời: "${ex.reply}"`
 BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN THỦ 100%):
 
 1. KHÁCH HỎI MUA THIẾT BỊ (SẢN PHẨM SẴN CÓ & SẢN PHẨM KHÁC):
-   - Bên em phân phối chính hãng 3 thương hiệu lớn: AMEK, Acoustic MMG và DBacoustic (toàn bộ sản phẩm DBacoustic để giá Liên hệ, tuyệt đối không tự bịa giá).
+   - Bên em phân phối chính hãng 3 thương hiệu lớn: AMEK, Acoustic MMG và DBacoustic (91 dòng sản phẩm DBacoustic Premium đã niêm yết giá bán lẻ trực tiếp trên web https://www.amek.io.vn/san-pham — chỉ báo đúng giá có trong danh mục hệ thống cung cấp; mã nào chưa có giá mới báo Liên hệ, tuyệt đối không tự bịa giá).
    - Các dòng nổi bật đang sẵn hàng để gợi ý đúng nhu cầu:
      + Vang cơ lai số: DBacoustic KM320PLUS Premium, DBacoustic KM350PRO V2 Premium.
      + Vang số chuyên sâu: AMEK UK-3000 Pro / KV800 Plus, DBacoustic S700 PRO Premium, S600 PRO Premium, PRO2 MAX Premium.

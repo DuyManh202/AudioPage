@@ -213,7 +213,7 @@ const product = computed(() => {
 const cleanedSpecs = computed(() => {
   const specs = product.value?.specs || {}
   const filtered = {}
-  const blacklist = /địa chỉ|nhân viên|kinh doanh|kỹ thuật|bảo hành|khiếu nại|liên hệ|sđt|hotline|zalo|sky city|láng hạ|mmg|công ty cổ phần/i
+  const blacklist = /địa chỉ|nhân viên|kinh doanh|hỗ trợ kỹ thuật|phòng kỹ thuật|tư vấn kỹ thuật|thông số kỹ thuật|bảo hành|khiếu nại|liên hệ|sđt|hotline|zalo|sky city|láng hạ|mmg|công ty cổ phần/i
   for (const [k, v] of Object.entries(specs)) {
     if (blacklist.test(k) || blacklist.test(String(v))) continue
     filtered[k] = v
