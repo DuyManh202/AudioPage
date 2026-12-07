@@ -101,7 +101,7 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
-  // 3.9 Khách hỏi có xuống luôn / qua ngay / hôm nay có qua được không (Tránh hẹn bừa, gửi link đặt lịch + xin số)
+  // 3.9 Khách hỏi có xuống luôn / qua ngay / hôm nay có qua được không (Tránh hẹn bừa, gửi link đặt lịch + xin số + nhóm Zalo)
   if (
     norm.includes('xuong luon') || norm.includes('qua luon') || norm.includes('den luon') ||
     norm.includes('xuong ngay') || norm.includes('qua ngay') || norm.includes('den ngay') ||
@@ -112,7 +112,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'IMMEDIATE_VISIT_CHECK',
-      reply: 'Dạ hôm nay em Tú đang hỗ trợ theo tuyến đã hẹn trước ạ. Anh xem lịch đi tỉnh và đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ để em sắp xếp khung giờ tiện nhất cho mình nhé!'
+      reply: 'Dạ hôm nay em Tú đang hỗ trợ theo tuyến đã hẹn trước ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em sắp xếp sớm nhất nhé!'
     }
   }
 
@@ -126,7 +126,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'WORK_SCHEDULE_LINK',
-      reply: 'Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!'
+      reply: 'Dạ anh xem lịch đi tỉnh & đặt giờ tại https://www.amek.io.vn/lich-trinh, đồng thời nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em lên lịch giúp mình nhé!'
     }
   }
 
@@ -140,7 +140,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'SETUP_HOME',
-      reply: 'Dạ bên em CÓ nhận qua tận nhà căn chỉnh âm thanh ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh hoặc nhắn em xin số Zalo và địa chỉ để em lên lịch giúp mình nhé!'
+      reply: 'Dạ bên em CÓ nhận qua tận nhà căn chỉnh âm thanh ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em lên lịch giúp mình nhé!'
     }
   }
 
@@ -417,8 +417,8 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
      + Hoàn cảnh: Anh Tú và kỹ thuật thường xuyên đi công tác xa, đi tuyến lắp dàn đã có lịch hẹn trước của các bác khách khác.
      + Nguyên tắc giữ chân khách: TUYỆT ĐỐI KHÔNG HẸN BỪA (không nhận lời qua luôn), KHÔNG TỪ CHỐI CỘC LỐC (không nói bận/không qua được).
      + Cách trả lời chuẩn (ngắn gọn 2-3 câu): Khéo léo giải thích hôm nay em Tú và anh em đang có chuyến công tác/hỗ trợ lắp đặt theo tuyến các bác khách đặt trước; cam kết bên em luôn ưu tiên sắp xếp lịch thuận tiện nhất; xin số điện thoại/Zalo để lát nữa em Tú gọi điện trao đổi về dàn và hẹn khung giờ tiện nhất cho bác ở nhà đón anh em ghé qua hỗ trợ nhé ạ!
-   - KHI KHÁCH CHƯA CHO SỐ: Giải đáp ngắn gọn, đúng trọng tâm và xin số điện thoại/Zalo để bên em gọi điện tư vấn trực tiếp cho tiện (Ví dụ: "Bác cho em xin số điện thoại/Zalo để bên em gọi điện tư vấn cụ thể cho bác nhé ạ!").
-   - KHI KHÁCH ĐÃ CHO SỐ: CHỈ CẢM ƠN KHÁCH VÀ BÁO ĐÃ NHẬN ĐƯỢC SỐ, LÁT NỮA BÊN EM SẼ GỌI ĐIỆN LẠI! (Ví dụ: "Dạ em Tú cảm ơn anh/bác ạ! Em đã lưu số rồi, lát nữa bên em sẽ gọi điện trao đổi trực tiếp với anh/bác nhé ạ!").
+   - KHI KHÁCH CHƯA CHO SỐ: Giải đáp ngắn gọn, đúng trọng tâm, vừa xin số điện thoại/Zalo vừa gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://zalo.me/g/nkldaegobemzqfzapesn (Ví dụ: "Bác nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để anh Tú tư vấn cụ thể cho bác nhé ạ!").
+   - KHI KHÁCH ĐÃ CHO SỐ: CẢM ƠN KHÁCH, BÁO ĐÃ LƯU SỐ VÀ MỜI VÀO NHÓM ZALO HỖ TRỢ TRỰC TIẾP https://zalo.me/g/nkldaegobemzqfzapesn (nếu chưa gửi), LÁT NỮA BÊN EM SẼ GỌI ĐIỆN LẠI!
 
 3. NGUYÊN TẮC CỐT LÕI VỀ DỊCH VỤ & SẢN PHẨM:
    - DỊCH VỤ CĂN CHỈNH TẬN NHÀ, THỬ DÀN TẠI NHÀ & LỊCH CÔNG TÁC: Khẳng định bên em CÓ nhận căn chỉnh tận nhà và mang dàn đến nhà hát thử. Gửi link form xem lịch & đặt giờ trực tiếp https://www.amek.io.vn/lich-trinh kèm mở lối xin số Zalo + địa chỉ cho khách ngại điền trên web. KHÔNG tự ý hẹn giờ cụ thể.
