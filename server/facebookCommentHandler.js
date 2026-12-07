@@ -262,7 +262,13 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
       publicReplyText = appendCommentSupportLinks(publicReplyText)
     }
 
-    // 5. TRẢ LỜI CÔNG KHAI DƯỚI BÌNH LUẬN (TUYỆT ĐỐI KHÔNG BẮN TIN NHẮN RIÊNG VÀO MESSENGER)
+    // 5. TRẢ LỜI CÔNG KHAI DƯỚI BÌNH LUẬN (KIỂM TRA LIVE TRÊN FACEBOOK TRƯỚC KHI ĐĂNG ĐỂ CẤM TRẢ LỜI 2 LẦN)
+    const alreadyRepliedLive = await hasPageRepliedToComment({ commentId, pageId, pageToken, graphVersion })
+    if (alreadyRepliedLive) {
+      console.log(`[FB Comment Guard] Bình luận ${commentId} đã có phản hồi của Trang trên Facebook -> Bỏ qua để tránh cmt 2 lần.`)
+      return { success: false, skipped: true, reason: 'already_replied_on_facebook' }
+    }
+
     const publicResult = await sendPublicCommentReply({
       commentId,
       pageToken,
@@ -336,6 +342,38 @@ export const sendPrivateReply = async ({ commentId, userId = null, pageId, pageT
       return { success: false, error: data.error?.message }
     }
     return { success: true, messageId: data.message_id || data.id }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+}
+
+/**
+ * Kiểm tra live trên Facebook xem Trang đã từng trả lời bình luận này chưa (chặn tuyệt đối cmt 2 lần)
+ */
+export const hasPageRepliedToComment = async ({ commentId, pageId, pageToken, graphVersion = 'v19.0' }) => {
+  if (!commentId || !pageId || !pageToken) return false
+  try {
+    const url = `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(commentId)}/comments?fields=id,from&limit=15&access_token=${encodeURIComponent(pageToken)}`
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+    if (!res.ok) return false
+    const data = await res.json().catch(() => ({}))
+    const list = Array.isArray(data?.data) ? data.data : []
+    return list.some(r => String(r?.from?.id || '') === String(pageId))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Xóa một bình luận phản hồi trùng lặp trên Facebook
+ */
+export const deleteFacebookComment = async ({ commentId, pageToken, graphVersion = 'v19.0' }) => {
+  if (!commentId || !pageToken) return { success: false }
+  try {
+    const url = `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(commentId)}?access_token=${encodeURIComponent(pageToken)}`
+    const res = await fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(8000) })
+    const data = await res.json().catch(() => ({}))
+    return { success: Boolean(res.ok && data?.success !== false), error: data?.error?.message || null }
   } catch (err) {
     return { success: false, error: err.message }
   }

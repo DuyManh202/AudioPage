@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
-import { handleFacebookComment } from './facebookCommentHandler.js'
+import { handleFacebookComment, deleteFacebookComment } from './facebookCommentHandler.js'
 import { getAiReply, checkReply, buildGeminiPromptV2, extractPhoneNumber, validateVietnamesePhone, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA } from './aiConsultantV2.js'
 import { getAiPsychologicalTrainingContext, clearAiPsychologicalTrainingCache } from './aiPsychologicalTraining.js'
 import { extractCustomerInterest } from './interestExtractor.js'
@@ -820,10 +820,10 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
                   apiKey,
                   model
                 }).then(async (cmtRes) => {
-                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
+                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, rawId: claim.rawId, cmtRes })
                 }).catch(async err => {
                   console.warn('[Facebook Sync Comment Error]:', err.message)
-                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes: { success: false, error: err.message } })
+                  await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, rawId: claim.rawId, cmtRes: { success: false, error: err.message } })
                 })
               }
             }
@@ -922,31 +922,45 @@ const claimFacebookCommentReply = async ({ rawCommentId, customerId, userName, c
        RETURNING comment_id`,
       [canonicalId, customerId || `FB-CMT-${canonicalId}`, userName || 'Khách Facebook', String(commentText || '').slice(0, 2000)]
     )
-    return { claimed: claimRes.rows.length > 0, canonicalId }
+    if (claimRes.rows.length > 0) {
+      // Ghi thêm khóa rawCommentId (postId_commentId) để chặn cả các tiến trình cũ dùng raw ID
+      const rawStr = String(rawCommentId || '').trim()
+      if (rawStr && rawStr !== canonicalId) {
+        await query(
+          `INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
+           VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)
+           ON CONFLICT (comment_id) DO NOTHING`,
+          [rawStr, customerId || `FB-CMT-${canonicalId}`, userName || 'Khách Facebook', String(commentText || '').slice(0, 2000)]
+        ).catch(() => {})
+      }
+      return { claimed: true, canonicalId, rawId: rawStr }
+    }
+    return { claimed: false, canonicalId }
   } catch (err) {
     console.warn('[claimFacebookCommentReply Error]:', err.message)
     return { claimed: false, canonicalId }
   }
 }
 
-const finalizeFacebookCommentReply = async ({ canonicalId, cmtRes }) => {
+const finalizeFacebookCommentReply = async ({ canonicalId, rawId = '', cmtRes }) => {
   if (!canonicalId) return
+  const targetIds = [...new Set([canonicalId, String(rawId || '').trim()].filter(Boolean))]
   try {
     if (cmtRes?.success) {
       await query(
         `UPDATE facebook_comment_replies
          SET status = 'SUCCESS', public_reply_text = $2, meta_reply_id = $3, error = NULL, created_at = CURRENT_TIMESTAMP
-         WHERE comment_id = $1`,
-        [canonicalId, cmtRes.publicReplyText || '', cmtRes.replyId || null]
+         WHERE comment_id = ANY($1::text[])`,
+        [targetIds, cmtRes.publicReplyText || '', cmtRes.replyId || null]
       )
     } else if (cmtRes?.skipped) {
-      await query(`DELETE FROM facebook_comment_replies WHERE comment_id = $1 AND status = 'PROCESSING'`, [canonicalId])
+      await query(`DELETE FROM facebook_comment_replies WHERE comment_id = ANY($1::text[]) AND status = 'PROCESSING'`, [targetIds])
     } else {
       await query(
         `UPDATE facebook_comment_replies
          SET status = 'FAILED', public_reply_text = $2, error = $3, created_at = CURRENT_TIMESTAMP
-         WHERE comment_id = $1`,
-        [canonicalId, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']
+         WHERE comment_id = ANY($1::text[])`,
+        [targetIds, cmtRes?.publicReplyText || '', cmtRes?.error || 'Lỗi API Meta']
       )
     }
   } catch (err) {
@@ -997,7 +1011,7 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
 
       const apiKey = await getGeminiApiKey()
       const model = await getGeminiModel()
-      const commentFields = 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent,comments.limit(10){id,from}}'
+      const commentFields = 'id,comments.order(reverse_chronological).limit(50){id,from,message,created_time,parent,comments.limit(10){id,from,message}}'
 
       // Quét bình luận trên các bài viết Feed, Published Posts và Videos của Fanpage (quét cả video reels / bài đăng quảng cáo)
       const fetchPostsFromEndpoint = async (endpoint) => {
@@ -1075,12 +1089,28 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
             if (!Number.isNaN(cmtTs) && nowMs - cmtTs > FB_COMMENT_MAX_AGE_MS) continue
           }
 
-          // 1. Bỏ qua nếu bình luận này đã có câu trả lời từ Trang trên Facebook (kiểm tra cả replies lồng nhau lẫn danh sách phẳng)
+          // 1. Kiểm tra phản hồi hiện có của Trang trên Facebook:
+          // Nếu có >= 2 phản hồi từ Trang trên cùng 1 comment -> tự động xóa bản trùng (ưu tiên giữ lại bản có 2 link Zalo/Lịch trình!)
           const nestedReplies = Array.isArray(c.comments?.data) ? c.comments.data : []
-          const isAlreadyRepliedOnFb =
-            nestedReplies.some(reply => String(reply.from?.id || '') === String(pageId)) ||
-            comments.some(other => other.parent?.id === c.id && String(other.from?.id || '') === String(pageId))
-          if (isAlreadyRepliedOnFb) continue
+          const flatReplies = comments.filter(other => other.parent?.id === c.id)
+          const pageRepliesMap = new Map()
+          for (const r of [...nestedReplies, ...flatReplies]) {
+            if (r?.id && String(r.from?.id || '') === String(pageId)) {
+              pageRepliesMap.set(r.id, r)
+            }
+          }
+          const pageReplies = [...pageRepliesMap.values()]
+          if (pageReplies.length > 1) {
+            const withLinks = pageReplies.find(r => (r.message || '').includes('zalo.me/g/nkldaegobemzqfzapesn'))
+            const keepReply = withLinks || pageReplies[pageReplies.length - 1]
+            for (const dup of pageReplies) {
+              if (dup.id !== keepReply.id) {
+                console.log(`[Page Comment Dedup] Tự động xóa bình luận trùng ${dup.id} (giữ lại ${keepReply.id}) trên c.id=${c.id}`)
+                await deleteFacebookComment({ commentId: dup.id, pageToken, graphVersion }).catch(() => {})
+              }
+            }
+          }
+          if (pageReplies.length > 0) continue
 
           // 2. Chiếm quyền trả lời bình luận nguyên tử theo canonicalId (chống trùng tuyệt đối giữa Webhook / Page Sync / Messenger Sync)
           const commentUserId = c.from?.id || null
@@ -1110,7 +1140,7 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
           })
 
           if (cmtRes?.success) repliedThisCycle += 1
-          await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
+          await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, rawId: claim.rawId, cmtRes })
         }
       }
 
@@ -1740,7 +1770,7 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
                 apiKey,
                 model
               })
-              await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, cmtRes })
+              await finalizeFacebookCommentReply({ canonicalId: claim.canonicalId, rawId: claim.rawId, cmtRes })
             }).catch(err => {
               console.error('[Comment Webhook Error]:', err.message)
             })
