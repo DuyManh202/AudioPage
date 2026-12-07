@@ -511,8 +511,22 @@ const handleKeydown = (event) => {
 }
 
 const applyRouteQueryFilters = () => {
+  const qSearch = typeof route.query.q === 'string' ? route.query.q.trim() : ''
   const qCat = typeof route.query.category === 'string' ? route.query.category : ''
   const qBrand = typeof route.query.brand === 'string' ? route.query.brand : ''
+
+  if (qSearch) {
+    productStore.setCategory('all')
+    productStore.setSearchQuery(qSearch)
+    selectedBrand.value = 'all'
+    selectedPrice.value = 'all'
+    selectedBass.value = 'all'
+    selectedRoom.value = 'all'
+    onlyHotSale.value = false
+    onlyWithVideo.value = false
+    return
+  }
+
   if (qCat) {
     productStore.setCategory(qCat)
   }
@@ -522,6 +536,21 @@ const applyRouteQueryFilters = () => {
 }
 
 watch(() => route.query, applyRouteQueryFilters, { immediate: true })
+
+// Khi người dùng thực hiện tìm kiếm mới từ thanh tìm kiếm, tự động xóa bộ lọc phụ cũ để không làm ẩn kết quả
+watch(
+  () => productStore.searchQuery,
+  (newQ) => {
+    if (newQ && newQ.trim()) {
+      selectedBrand.value = 'all'
+      selectedPrice.value = 'all'
+      selectedBass.value = 'all'
+      selectedRoom.value = 'all'
+      onlyHotSale.value = false
+      onlyWithVideo.value = false
+    }
+  }
+)
 
 onMounted(() => {
   window.addEventListener('click', handleGlobalClick)

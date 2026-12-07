@@ -138,8 +138,8 @@
                 </div>
               </div>
 
-              <!-- Gợi ý xu hướng tìm kiếm -->
-              <div class="dropdown-group">
+              <!-- Gợi ý xu hướng tìm kiếm (chỉ hiển thị từ khóa CÓ sản phẩm thực tế trong kho) -->
+              <div v-if="trendingKeywords.length > 0" class="dropdown-group">
                 <div class="group-header">
                   <span class="group-title">🔥 Xu hướng tìm kiếm hàng đầu</span>
                 </div>
@@ -149,7 +149,7 @@
                     :key="item.text"
                     type="button"
                     class="trending-item"
-                    @mousedown.prevent="applyKeyword(item.text)"
+                    @mousedown.prevent="applyTrendingItem(item)"
                   >
                     <span class="trend-badge">{{ item.badge }}</span>
                     <span class="trend-text">{{ item.text }}</span>
@@ -158,38 +158,65 @@
               </div>
             </div>
 
-            <!-- 2. Trạng thái đang gõ từ khóa: Hiện kết quả sản phẩm trực tiếp -->
+            <!-- 2. Trạng thái đang gõ từ khóa: Hiện kết quả sản phẩm & bộ dàn trực tiếp -->
             <div v-else class="dropdown-pane">
-              <div v-if="matchingProducts.length > 0" class="results-group">
-                <div class="group-header">
-                  <span class="group-title">📦 Sản phẩm gợi ý ({{ matchingProducts.length }})</span>
-                </div>
-
-                <div class="results-list">
-                  <div
-                    v-for="p in matchingProducts"
-                    :key="p.id"
-                    class="result-item"
-                    @mousedown.prevent="selectProduct(p)"
-                  >
-                    <img :src="p.image" :alt="p.name" class="result-thumb" loading="lazy" />
-                    <div class="result-details">
-                      <div class="result-name">{{ p.name }}</div>
-                      <div class="result-pricing">
-                        <span class="result-price">{{ formatCurrency(p.price) }}</span>
-                        <span v-if="p.originalPrice > p.price" class="result-old-price">
-                          {{ formatCurrency(p.originalPrice) }}
-                        </span>
-                        <span v-if="p.badge" class="result-badge">{{ p.badge }}</span>
-                      </div>
-                    </div>
-                    <span class="result-arrow" aria-hidden="true">→</span>
+              <div v-if="matchingProducts.length > 0 || matchingCombos.length > 0" class="results-group">
+                <!-- Gợi ý Combo nếu khớp từ khóa dàn karaoke -->
+                <template v-if="matchingCombos.length > 0">
+                  <div class="group-header">
+                    <span class="group-title">🎵 Gói Dàn Karaoke ({{ matchingCombos.length }})</span>
                   </div>
-                </div>
+                  <div class="results-list" style="margin-bottom: 10px;">
+                    <div
+                      v-for="c in matchingCombos"
+                      :key="c.id"
+                      class="result-item"
+                      @mousedown.prevent="selectCombo(c)"
+                    >
+                      <img :src="c.image || '/images/combos/combo-29tr.webp'" :alt="c.name" class="result-thumb" loading="lazy" />
+                      <div class="result-details">
+                        <div class="result-name">{{ c.name }}</div>
+                        <div class="result-pricing">
+                          <span class="result-price">{{ formatCurrency(c.price) }}</span>
+                          <span class="result-badge">Trọn bộ</span>
+                        </div>
+                      </div>
+                      <span class="result-arrow" aria-hidden="true">→</span>
+                    </div>
+                  </div>
+                </template>
 
-                <button type="button" class="btn-view-all" @mousedown.prevent="executeSearch">
-                  Xem tất cả kết quả cho "<strong>{{ searchQuery }}</strong>" →
-                </button>
+                <template v-if="matchingProducts.length > 0">
+                  <div class="group-header">
+                    <span class="group-title">📦 Sản phẩm gợi ý ({{ totalMatchingCount }})</span>
+                  </div>
+
+                  <div class="results-list">
+                    <div
+                      v-for="p in matchingProducts"
+                      :key="p.id"
+                      class="result-item"
+                      @mousedown.prevent="selectProduct(p)"
+                    >
+                      <img :src="p.image" :alt="p.name" class="result-thumb" loading="lazy" />
+                      <div class="result-details">
+                        <div class="result-name">{{ p.name }}</div>
+                        <div class="result-pricing">
+                          <span class="result-price">{{ formatCurrency(p.price) }}</span>
+                          <span v-if="p.originalPrice > p.price" class="result-old-price">
+                            {{ formatCurrency(p.originalPrice) }}
+                          </span>
+                          <span v-if="p.badge" class="result-badge">{{ p.badge }}</span>
+                        </div>
+                      </div>
+                      <span class="result-arrow" aria-hidden="true">→</span>
+                    </div>
+                  </div>
+
+                  <button type="button" class="btn-view-all" @mousedown.prevent="executeSearch">
+                    Xem tất cả {{ totalMatchingCount }} kết quả cho "<strong>{{ searchQuery }}</strong>" →
+                  </button>
+                </template>
               </div>
 
               <div v-else class="empty-results">
@@ -281,6 +308,7 @@ import { useCartStore } from '../../stores/cartStore'
 import { useFestiveStore } from '../../stores/festiveStore'
 import { CONTACT_INFO } from '../../config/contact'
 import { formatCurrency } from '../../utils/formatters'
+import { searchProducts, searchCombos } from '../../utils/productSearch'
 import BrandLogo from './BrandLogo.vue'
 
 const router = useRouter()
@@ -346,14 +374,16 @@ watch(() => router.currentRoute.value.fullPath, () => {
   closeSearchDropdown()
 })
 
-const SEARCH_HISTORY_KEY = 'audioshop_search_history'
+const SEARCH_HISTORY_KEY = 'audioshop_search_history_v2'
+
+const DEFAULT_HISTORY = ['Vang số', 'Loa bass 30', 'Cục đẩy 4 kênh']
 
 const loadSearchHistory = () => {
   try {
     const raw = localStorage.getItem(SEARCH_HISTORY_KEY)
-    return raw ? JSON.parse(raw) : ['Dàn 29 triệu', 'Loa full 30', 'Vang số chống hú']
+    return raw ? JSON.parse(raw) : [...DEFAULT_HISTORY]
   } catch {
-    return ['Dàn 29 triệu', 'Loa full 30', 'Vang số chống hú']
+    return [...DEFAULT_HISTORY]
   }
 }
 
@@ -385,26 +415,40 @@ const clearHistory = () => {
   } catch {}
 }
 
-const trendingKeywords = [
-  { text: 'Loa Full 30 AMEK FB-12', badge: 'Át chủ bài' },
-  { text: 'Dàn karaoke 29 triệu', badge: 'Bán chạy' },
-  { text: 'Vang số AMEK UK-3000', badge: 'Chống hú 4 cấp' },
-  { text: 'Cục đẩy 4 kênh x800W', badge: '56 sò khủng' },
-  { text: 'Loa Sub hơi 40 PF S15', badge: 'Bass lực' },
-  { text: 'Micro không dây chống hú', badge: 'Hát nhẹ' }
+// Danh sách ứng viên xu hướng — tự động kiểm tra với kho thật, ẩn hoàn toàn từ khóa nào 0 sản phẩm
+const TRENDING_CANDIDATES = [
+  { text: 'Vang số AMEK UK-3000', badge: 'Chống hú 4 cấp', type: 'product' },
+  { text: 'Loa DBacoustic KS912', badge: 'Bass 30 Premium', type: 'product' },
+  { text: 'Cục đẩy DBacoustic PA4.8', badge: '4 kênh 800W', type: 'product' },
+  { text: 'Vang số DBacoustic PRO2 MAX', badge: 'Chip DSP cao cấp', type: 'product' },
+  { text: 'Loa Sub hơi 40', badge: 'Bass lực sâu', type: 'product' },
+  { text: 'Micro không dây AMEK', badge: 'Hát nhẹ sóng khỏe', type: 'product' },
+  { text: 'Dàn karaoke 29 triệu', badge: 'Trọn bộ #1', type: 'combo', route: '/dan-karaoke' }
 ]
 
-const matchingProducts = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
+const trendingKeywords = computed(() => {
+  return TRENDING_CANDIDATES.filter(item => {
+    if (item.type === 'combo') {
+      return (productStore.combos?.length || 0) > 0
+    }
+    return searchProducts(productStore.products, item.text).length > 0
+  }).slice(0, 6)
+})
+
+const allMatchedProducts = computed(() => {
+  const q = searchQuery.value.trim()
   if (!q) return []
-  return productStore.products
-    .filter(p => {
-      const name = (p.name || '').toLowerCase()
-      const desc = (p.shortDesc || '').toLowerCase()
-      const cat = (p.category || '').toLowerCase()
-      return name.includes(q) || desc.includes(q) || cat.includes(q)
-    })
-    .slice(0, 5)
+  return searchProducts(productStore.products, q)
+})
+
+const totalMatchingCount = computed(() => allMatchedProducts.value.length)
+
+const matchingProducts = computed(() => allMatchedProducts.value.slice(0, 6))
+
+const matchingCombos = computed(() => {
+  const q = searchQuery.value.trim()
+  if (!q) return []
+  return searchCombos(productStore.combos, q).slice(0, 2)
 })
 
 const openSearchDropdown = () => {
@@ -423,6 +467,8 @@ const clearSearch = () => {
 
 const executeSearch = () => {
   const q = searchQuery.value.trim()
+  // QUAN TRỌNG: Luôn đặt danh mục về 'all' khi tìm kiếm mới để không bị kẹt trong danh mục cũ (VD: đang ở Loa Full mà tìm Vang Số)
+  productStore.setCategory('all')
   if (q) {
     saveSearchHistory(q)
     productStore.setSearchQuery(q)
@@ -430,9 +476,10 @@ const executeSearch = () => {
     productStore.setSearchQuery('')
   }
   closeSearchDropdown()
-  if (router.currentRoute.value.path !== '/san-pham') {
-    router.push('/san-pham')
-  }
+  router.push({
+    path: '/san-pham',
+    query: q ? { q } : {}
+  })
 }
 
 const applyKeyword = (kw) => {
@@ -440,10 +487,25 @@ const applyKeyword = (kw) => {
   executeSearch()
 }
 
+const applyTrendingItem = (item) => {
+  if (item.type === 'combo' && item.route) {
+    closeSearchDropdown()
+    router.push(item.route)
+    return
+  }
+  applyKeyword(item.text)
+}
+
 const selectProduct = (p) => {
   saveSearchHistory(p.name)
   closeSearchDropdown()
   router.push(`/san-pham/${p.id}`)
+}
+
+const selectCombo = (c) => {
+  saveSearchHistory(c.name)
+  closeSearchDropdown()
+  router.push('/dan-karaoke')
 }
 
 const viewAllProducts = () => {

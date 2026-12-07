@@ -3,6 +3,7 @@ import productsData from '../data/products.json'
 import combosData from '../data/combos.json'
 import categoriesData from '../data/categories.json'
 import { apiRequest } from '../utils/api'
+import { searchProducts } from '../utils/productSearch'
 
 const LEGACY_VIDEO_RE = /ScMzIvxBSi4|kJQP7kiw5Fk/
 let productsInFlight = null
@@ -83,13 +84,14 @@ export const useProductStore = defineStore('product', {
 
   getters: {
     filteredProducts: (state) => {
-      return state.products.filter(item => {
-        const matchesCategory = state.selectedCategory === 'all' || item.category === state.selectedCategory
-        const matchesSearch = !state.searchQuery || 
-          item.name.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
-          item.shortDesc?.toLowerCase().includes(state.searchQuery.toLowerCase())
-        return matchesCategory && matchesSearch
-      })
+      const searched = state.searchQuery
+        ? searchProducts(state.products, state.searchQuery)
+        : state.products
+
+      if (state.selectedCategory === 'all') {
+        return searched
+      }
+      return searched.filter(item => item.category === state.selectedCategory)
     },
 
     featuredSpeakers: (state) => {
