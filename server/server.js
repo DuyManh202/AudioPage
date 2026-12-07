@@ -1422,8 +1422,8 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           m => m.direction === 'OUT' && /zalo\.me\/g\/nkldaegobemzqfzapesn/i.test(m.body || '')
         )
         reply = hasZaloGroupInHistory
-          ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em đã lưu số ${newlyProvidedPhone} rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay nhé!`
-          : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em đã lưu số ${newlyProvidedPhone} rồi ạ. Bác vào thêm nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn nhé, chuyên gia Tú Audio sẽ liên hệ tư vấn cho bác ngay ạ!`
+          ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Bác chờ chút anh Tú sẽ liên hệ trực tiếp với bác ngay nhé!`
+          : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Lát anh Tú liên hệ với bác ngay, bác vào thêm nhóm Zalo này để tiện gửi ảnh dàn và nhận hỗ trợ nhanh nhé:\n🔹 Nhóm Zalo Tú Audio: https://zalo.me/g/nkldaegobemzqfzapesn`
       }
     } else if (isHumanStaffActive) {
       // Nhân viên thật đang chat -> Nhường quyền hoàn toàn
@@ -1463,8 +1463,8 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         normText.includes('thu cu') || normText.includes('thu mua') || normText.includes('doi moi') || normText.includes('doi cac') || normText.includes('len doi') || normText.includes('thanh ly')
       ) {
         fastCandidate = hasKnownPhone
-          ? `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký chi tiết tại https://www.amek.io.vn/thu-cu-doi-moi hoặc gửi ảnh bộ dàn vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} nhé!`
-          : `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký tại https://www.amek.io.vn/thu-cu-doi-moi, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} để bên em định giá nhanh nhé!`
+          ? `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác gửi ảnh bộ dàn vào nhóm Zalo hoặc điền nhanh trên web để anh Tú xem và định giá giúp bác ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Gửi ảnh định giá: https://www.amek.io.vn/thu-cu-doi-moi`
+          : `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác nhắn em xin số Zalo để anh Tú xem dàn và báo giá sát nhất cho mình ạ.\n\nBác tiện thì vào nhóm Zalo hoặc điền nhanh tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Định giá thu cũ: https://www.amek.io.vn/thu-cu-doi-moi`
       } else if (
         normText.includes('lich cong tac') || normText.includes('lich trinh') || normText.includes('dat lich') ||
         normText.includes('bao gio qua') || normText.includes('khi nao qua') || normText.includes('khi nao den') ||
@@ -1472,30 +1472,30 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         normText.includes('mang dan den nha') || normText.includes('hat thu tai nha')
       ) {
         fastCandidate = hasKnownPhone
-          ? `Dạ anh xem lịch anh Tú đi các tỉnh tại https://www.amek.io.vn/lich-trinh và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL}, em Tú sẽ liên hệ xác nhận với anh ngay nhé!`
-          : `Dạ anh xem lịch đi tỉnh & đặt giờ tại https://www.amek.io.vn/lich-trinh, đồng thời nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} để em lên lịch giúp mình nhé!`
+          ? `Dạ bác xem lịch anh Tú đi các tỉnh ở dưới rồi chọn khung giờ tiện nhất nhé, anh Tú sẽ liên hệ xác nhận lại với bác ngay ạ:\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+          : `Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
       } else if (
         !asksPrice && normText.length <= 120 &&
         (normText.includes('can chinh') || normText.includes('chinh vang') || normText.includes('chinh dan') || normText.includes('setup') || normText.includes('set up') || normText.includes('chinh giup') || normText.includes('chinh ho')) &&
         (normText.includes('tai nha') || normText.includes('tan nha') || normText.includes('qua nha') || normText.includes('ve nha') || normText.includes('den nha') || normText.length <= 45)
       ) {
         fastCandidate = hasKnownPhone
-          ? `Dạ bên em có đến tận nhà hỗ trợ ạ. Anh xem lịch tại https://www.amek.io.vn/lich-trinh và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} nhé, chuyên gia Tú Audio sẽ liên hệ chốt giờ qua nhà mình ạ!`
-          : `Dạ bên em có đến tận nhà hỗ trợ ạ. Anh đặt giờ tại https://www.amek.io.vn/lich-trinh, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} để em lên lịch giúp mình nhé!`
+          ? `Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Lát anh Tú liên hệ chốt giờ với bác nhé, bác có thể xem trước lịch hoặc vào nhóm Zalo tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
+          : `Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
       } else if (
         normText.length <= 60 &&
         (normText.includes('xin sdt') || normText.includes('xin so dien thoai') || normText.includes('xin so dt') || normText.includes('hotline') || normText.includes('sdt cua shop') || normText.includes('so cua shop') || normText.includes('so anh tu') || normText.includes('so zalo')) &&
         !normText.includes('so cua toi') && !normText.includes('sdt toi')
       ) {
         fastCandidate = hasKnownPhone
-          ? `Dạ số Zalo và hotline trực tiếp của em Tú là 0984.259.898 ạ. Anh vào thêm nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} nhé, chuyên gia Tú Audio sẽ liên hệ ngay ạ!`
-          : `Dạ số Zalo và hotline trực tiếp của em Tú là 0984.259.898 ạ. Anh nhắn em xin số Zalo tại đây và vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} để em hỗ trợ nhanh nhé!`
+          ? `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác vào thêm nhóm Zalo này để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+          : `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác nhắn em xin số Zalo của bác hoặc vào thẳng nhóm Zalo dưới đây để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
       } else if (
         !asksPrice && normText.length <= 55 &&
         (normText.includes('o dau') || normText.includes('dia chi') || normText.includes('cho nao')) &&
         !normText.includes('vang') && !normText.includes('loa') && !normText.includes('day') && !normText.includes('mic')
       ) {
-        fastCandidate = `Dạ em làm việc toàn miền Bắc và miền Trung, cơ sở ở Vĩnh Phúc anh nhé. Anh đang ở khu vực nào, nhắn em xin số Zalo hoặc vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL} nhé ạ!`
+        fastCandidate = `Dạ bên em ở Vĩnh Phúc và có qua tận nơi hỗ trợ khắp miền Bắc, miền Trung bác nhé. Bác ở khu vực nào, nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để tiện trao đổi ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
       }
 
       if (fastCandidate) {

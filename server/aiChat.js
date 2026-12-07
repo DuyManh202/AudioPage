@@ -112,7 +112,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'IMMEDIATE_VISIT_CHECK',
-      reply: 'Dạ hôm nay em Tú đang hỗ trợ theo tuyến đã hẹn trước ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em sắp xếp sớm nhất nhé!'
+      reply: 'Dạ hôm nay anh Tú đang đi hỗ trợ theo tuyến hẹn trước bác ạ. Bác nhắn em xin số Zalo để anh Tú sắp xếp khung giờ sớm nhất cho mình nhé!\n\nBác tiện thì xem lịch hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
@@ -126,7 +126,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'WORK_SCHEDULE_LINK',
-      reply: 'Dạ anh xem lịch đi tỉnh & đặt giờ tại https://www.amek.io.vn/lich-trinh, đồng thời nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em lên lịch giúp mình nhé!'
+      reply: 'Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
@@ -140,7 +140,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'SETUP_HOME',
-      reply: 'Dạ bên em CÓ nhận qua tận nhà căn chỉnh âm thanh ạ. Anh đặt giờ trực tiếp tại https://www.amek.io.vn/lich-trinh, nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để em lên lịch giúp mình nhé!'
+      reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
