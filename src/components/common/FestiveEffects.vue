@@ -1,95 +1,106 @@
 <template>
   <div v-if="festiveStore.isFestiveActive" class="festive-system-wrapper">
-    <!-- TRANG TRÍ GÓC GIÁNG SINH (CÀNH THÔNG, LÁ NHỰA RUỒI & QUẢ CHÂU ĐỎ VÀNG - CHỈ HIỆN TRÊN MÀN HÌNH RỘNG ĐỂ KHÔNG CHE NỘI DUNG) -->
+    <!-- TRANG TRÍ GIÁNG SINH PHONG CÁCH LUXURY CHAMPAGNE GOLD (ĐƯỜNG NÉT KIM LOẠI MẢNH, CHỈ HIỆN Ở 2 MÉP MÀN HÌNH RỘNG) -->
     <div
       v-if="festiveStore.shouldShowDecor && festiveStore.effectiveTheme === 'noel'"
-      class="noel-corner-decor"
+      class="noel-luxury-pendants"
       aria-hidden="true"
     >
-      <!-- Cành thông & quả châu góc trên trái -->
-      <svg class="noel-garland noel-garland-left" viewBox="0 0 210 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bộ dây treo pha lê & sao vàng Champagne bên trái -->
+      <svg class="luxury-pendant luxury-pendant-left" viewBox="0 0 150 220" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <radialGradient id="baubleRedL" cx="35%" cy="30%" r="65%">
-            <stop offset="0%" stop-color="#fca5a5" />
-            <stop offset="45%" stop-color="#dc2626" />
-            <stop offset="100%" stop-color="#7f1d1d" />
+          <linearGradient id="goldSilkL" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d4af37" stop-opacity="0.85" />
+            <stop offset="100%" stop-color="#f3dfa2" stop-opacity="0.35" />
+          </linearGradient>
+          <radialGradient id="champagneOrbL" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#fffbeb" />
+            <stop offset="45%" stop-color="#e5c158" />
+            <stop offset="100%" stop-color="#9a7215" />
           </radialGradient>
-          <radialGradient id="baubleGoldL" cx="35%" cy="30%" r="65%">
-            <stop offset="0%" stop-color="#fef08a" />
-            <stop offset="45%" stop-color="#f59e0b" />
-            <stop offset="100%" stop-color="#92400e" />
+          <radialGradient id="velvetRubyL" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#fda4af" />
+            <stop offset="48%" stop-color="#9f1239" />
+            <stop offset="100%" stop-color="#4c0519" />
           </radialGradient>
         </defs>
-        <!-- Cành thông xanh phủ tuyết nhẹ -->
-        <path d="M-8 -4 C38 8, 92 14, 152 6" stroke="#14532d" stroke-width="11" stroke-linecap="round" />
-        <path d="M-4 8 C24 30, 56 42, 92 38" stroke="#166534" stroke-width="8" stroke-linecap="round" />
-        <path d="M18 0 C54 20, 108 26, 178 12" stroke="#15803d" stroke-width="6" stroke-linecap="round" opacity="0.9" />
-        <path d="M10 10 C42 22, 86 24, 140 12" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 9" opacity="0.85" />
-        <!-- Quả thông/chùm quả đỏ nhựa ruồi -->
-        <circle cx="46" cy="24" r="5" fill="#dc2626" />
-        <circle cx="55" cy="27" r="4.5" fill="#ef4444" />
-        <circle cx="50" cy="18" r="4.2" fill="#b91c1c" />
-        <circle cx="44" cy="22" r="1.3" fill="#fecaca" />
-        <circle cx="54" cy="25" r="1.2" fill="#fecaca" />
-        <!-- Dây treo quả châu đỏ -->
-        <g class="bauble-sway-1">
-          <line x1="88" y1="20" x2="88" y2="66" stroke="#eab308" stroke-width="1.6" />
-          <rect x="83" y="64" width="10" height="5" rx="1.5" fill="#f59e0b" />
-          <circle cx="88" cy="83" r="15" fill="url(#baubleRedL)" />
-          <path d="M76 80 Q88 87 100 80" stroke="#fde047" stroke-width="1.5" fill="none" opacity="0.85" />
-          <circle cx="83" cy="77" r="3" fill="#ffffff" opacity="0.45" />
+
+        <!-- Dây 1: Ngôi sao Bắc Đẩu 8 cánh vàng kim -->
+        <g class="lux-sway-slow">
+          <line x1="34" y1="0" x2="34" y2="112" stroke="url(#goldSilkL)" stroke-width="0.9" />
+          <circle cx="34" cy="48" r="1.6" fill="#d4af37" opacity="0.7" />
+          <circle cx="34" cy="82" r="1.3" fill="#e5c158" opacity="0.6" />
+          <g transform="translate(34, 128)">
+            <path d="M0 -16 L2.4 -3.2 L14 0 L2.4 3.2 L0 16 L-2.4 3.2 L-14 0 L-2.4 -3.2 Z" fill="url(#champagneOrbL)" />
+            <path d="M0 -9 L1.6 -1.6 L9 0 L1.6 1.6 L0 9 L-1.6 1.6 L-9 0 L-1.6 -1.6 Z" transform="rotate(45)" fill="#fef3c7" opacity="0.85" />
+            <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
+          </g>
         </g>
-        <!-- Dây treo quả châu vàng nhỏ -->
-        <g class="bauble-sway-2">
-          <line x1="136" y1="14" x2="136" y2="48" stroke="#f59e0b" stroke-width="1.4" />
-          <rect x="132" y="46" width="8" height="4" rx="1.2" fill="#b45309" />
-          <circle cx="136" cy="60" r="11" fill="url(#baubleGoldL)" />
-          <circle cx="132" cy="56" r="2.2" fill="#ffffff" opacity="0.55" />
+
+        <!-- Dây 2: Quả châu nhung đỏ rượu vang viền vàng mảnh -->
+        <g class="lux-sway-mid">
+          <line x1="78" y1="0" x2="78" y2="74" stroke="url(#goldSilkL)" stroke-width="0.85" />
+          <rect x="74.5" y="72" width="7" height="3.5" rx="1" fill="#d4af37" />
+          <circle cx="78" cy="86" r="10.5" fill="url(#velvetRubyL)" stroke="#e5c158" stroke-width="0.7" />
+          <ellipse cx="78" cy="86" rx="10.5" ry="3.2" stroke="#fde68a" stroke-width="0.65" opacity="0.7" />
+          <circle cx="74.5" cy="82" r="2" fill="#ffffff" opacity="0.4" />
         </g>
-        <!-- Ngôi sao nhỏ lấp lánh -->
-        <path d="M32 54 L34 60 L40 62 L34 64 L32 70 L30 64 L24 62 L30 60 Z" fill="#f59e0b" class="star-twinkle" />
+
+        <!-- Dây 3: Hạt pha lê giọt lệ vàng Champagne -->
+        <g class="lux-sway-alt">
+          <line x1="116" y1="0" x2="116" y2="48" stroke="url(#goldSilkL)" stroke-width="0.8" />
+          <path d="M116 48 L121 57 L116 66 L111 57 Z" fill="url(#champagneOrbL)" stroke="#fef3c7" stroke-width="0.6" />
+          <circle cx="116" cy="57" r="1.4" fill="#ffffff" opacity="0.8" />
+        </g>
       </svg>
 
-      <!-- Cành thông & quả châu góc trên phải (đối xứng) -->
-      <svg class="noel-garland noel-garland-right" viewBox="0 0 210 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bộ dây treo pha lê & sao vàng Champagne bên phải (đối xứng) -->
+      <svg class="luxury-pendant luxury-pendant-right" viewBox="0 0 150 220" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <radialGradient id="baubleRedR" cx="35%" cy="30%" r="65%">
-            <stop offset="0%" stop-color="#fca5a5" />
-            <stop offset="45%" stop-color="#dc2626" />
-            <stop offset="100%" stop-color="#7f1d1d" />
+          <linearGradient id="goldSilkR" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d4af37" stop-opacity="0.85" />
+            <stop offset="100%" stop-color="#f3dfa2" stop-opacity="0.35" />
+          </linearGradient>
+          <radialGradient id="champagneOrbR" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#fffbeb" />
+            <stop offset="45%" stop-color="#e5c158" />
+            <stop offset="100%" stop-color="#9a7215" />
           </radialGradient>
-          <radialGradient id="baubleGoldR" cx="35%" cy="30%" r="65%">
-            <stop offset="0%" stop-color="#fef08a" />
-            <stop offset="45%" stop-color="#f59e0b" />
-            <stop offset="100%" stop-color="#92400e" />
+          <radialGradient id="velvetRubyR" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#fda4af" />
+            <stop offset="48%" stop-color="#9f1239" />
+            <stop offset="100%" stop-color="#4c0519" />
           </radialGradient>
         </defs>
-        <path d="M218 -4 C172 8, 118 14, 58 6" stroke="#14532d" stroke-width="11" stroke-linecap="round" />
-        <path d="M214 8 C186 30, 154 42, 118 38" stroke="#166534" stroke-width="8" stroke-linecap="round" />
-        <path d="M192 0 C156 20, 102 26, 32 12" stroke="#15803d" stroke-width="6" stroke-linecap="round" opacity="0.9" />
-        <path d="M200 10 C168 22, 124 24, 70 12" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 9" opacity="0.85" />
-        <circle cx="164" cy="24" r="5" fill="#dc2626" />
-        <circle cx="155" cy="27" r="4.5" fill="#ef4444" />
-        <circle cx="160" cy="18" r="4.2" fill="#b91c1c" />
-        <circle cx="166" cy="22" r="1.3" fill="#fecaca" />
-        <g class="bauble-sway-2">
-          <line x1="122" y1="20" x2="122" y2="66" stroke="#eab308" stroke-width="1.6" />
-          <rect x="117" y="64" width="10" height="5" rx="1.5" fill="#f59e0b" />
-          <circle cx="122" cy="83" r="15" fill="url(#baubleRedR)" />
-          <path d="M110 80 Q122 87 134 80" stroke="#fde047" stroke-width="1.5" fill="none" opacity="0.85" />
-          <circle cx="117" cy="77" r="3" fill="#ffffff" opacity="0.45" />
+
+        <g class="lux-sway-mid">
+          <line x1="116" y1="0" x2="116" y2="112" stroke="url(#goldSilkR)" stroke-width="0.9" />
+          <circle cx="116" cy="48" r="1.6" fill="#d4af37" opacity="0.7" />
+          <circle cx="116" cy="82" r="1.3" fill="#e5c158" opacity="0.6" />
+          <g transform="translate(116, 128)">
+            <path d="M0 -16 L2.4 -3.2 L14 0 L2.4 3.2 L0 16 L-2.4 3.2 L-14 0 L-2.4 -3.2 Z" fill="url(#champagneOrbR)" />
+            <path d="M0 -9 L1.6 -1.6 L9 0 L1.6 1.6 L0 9 L-1.6 1.6 L-9 0 L-1.6 -1.6 Z" transform="rotate(45)" fill="#fef3c7" opacity="0.85" />
+            <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
+          </g>
         </g>
-        <g class="bauble-sway-1">
-          <line x1="74" y1="14" x2="74" y2="48" stroke="#f59e0b" stroke-width="1.4" />
-          <rect x="70" y="46" width="8" height="4" rx="1.2" fill="#b45309" />
-          <circle cx="74" cy="60" r="11" fill="url(#baubleGoldR)" />
-          <circle cx="70" cy="56" r="2.2" fill="#ffffff" opacity="0.55" />
+
+        <g class="lux-sway-slow">
+          <line x1="72" y1="0" x2="72" y2="74" stroke="url(#goldSilkR)" stroke-width="0.85" />
+          <rect x="68.5" y="72" width="7" height="3.5" rx="1" fill="#d4af37" />
+          <circle cx="72" cy="86" r="10.5" fill="url(#velvetRubyR)" stroke="#e5c158" stroke-width="0.7" />
+          <ellipse cx="72" cy="86" rx="10.5" ry="3.2" stroke="#fde68a" stroke-width="0.65" opacity="0.7" />
+          <circle cx="68.5" cy="82" r="2" fill="#ffffff" opacity="0.4" />
         </g>
-        <path d="M178 54 L180 60 L186 62 L180 64 L178 70 L176 64 L170 62 L176 60 Z" fill="#f59e0b" class="star-twinkle" />
+
+        <g class="lux-sway-alt">
+          <line x1="34" y1="0" x2="34" y2="48" stroke="url(#goldSilkR)" stroke-width="0.8" />
+          <path d="M34 48 L39 57 L34 66 L29 57 Z" fill="url(#champagneOrbR)" stroke="#fef3c7" stroke-width="0.6" />
+          <circle cx="34" cy="57" r="1.4" fill="#ffffff" opacity="0.8" />
+        </g>
       </svg>
     </div>
 
-    <!-- CANVAS HIỆU ỨNG RƠI HẠT SẮC NÉT (HOA MAI / ĐÀO / TUYẾT XANH BĂNG & SAO VÀNG / CONFETTI) -->
+    <!-- CANVAS HIỆU ỨNG BỤI VÀNG CHAMPAGNE & TINH THỂ BĂNG MẢNH (ƯU TIÊN 2 BÊN LỀ, KHÔNG CHE CHỮ) -->
     <canvas
       v-show="festiveStore.shouldShowFalling"
       ref="canvasRef"
@@ -112,11 +123,22 @@ let canvasWidth = 0
 let canvasHeight = 0
 let dpr = 1
 
-// Khởi tạo hạt theo chủ đề (initialSpread = true giúp hạt hiện ngay trên màn hình khi vừa mở trang)
+// Phân bổ vị trí X tinh tế cho Noel: ưu tiên 2 bên lề (65%) để vùng chữ trung tâm luôn thoáng, sạch, sang
+function pickNoelX() {
+  if (canvasWidth >= 1024 && Math.random() < 0.65) {
+    const leftSide = Math.random() < 0.5
+    const marginWidth = canvasWidth * 0.22
+    return leftSide
+      ? Math.random() * marginWidth
+      : canvasWidth - Math.random() * marginWidth
+  }
+  return Math.random() * canvasWidth
+}
+
 function createParticle(initialSpread = false) {
   const theme = festiveStore.effectiveTheme
-  const x = Math.random() * canvasWidth
-  const y = initialSpread ? Math.random() * canvasHeight : -20 - Math.random() * 60
+  const x = theme === 'noel' ? pickNoelX() : Math.random() * canvasWidth
+  const y = initialSpread ? Math.random() * canvasHeight : -16 - Math.random() * 48
 
   if (theme === 'tet') {
     const isApricot = Math.random() < 0.6
@@ -125,90 +147,86 @@ function createParticle(initialSpread = false) {
       x,
       y,
       size: Math.random() * 8 + 10,
-      speedY: Math.random() * 1.2 + 0.8,
-      speedX: Math.random() * 1.4 - 0.7,
+      speedY: Math.random() * 1.1 + 0.7,
+      speedX: Math.random() * 1.2 - 0.6,
       rotation: Math.random() * 360,
-      rotSpeed: (Math.random() - 0.5) * 2.5,
+      rotSpeed: (Math.random() - 0.5) * 2.2,
       wobble: Math.random() * Math.PI * 2,
-      wobbleSpeed: Math.random() * 0.04 + 0.02,
-      opacity: Math.random() * 0.3 + 0.7
+      wobbleSpeed: Math.random() * 0.035 + 0.02,
+      opacity: Math.random() * 0.3 + 0.68
     }
   } else if (theme === 'noel') {
-    // 55% Bông tuyết tinh thể 6 cánh xanh băng rõ nét trên nền trắng,
-    // 30% Bông tuyết tròn viền xanh băng mềm mại,
-    // 15% Ngôi sao / kim tuyến Giáng Sinh vàng kim & đỏ ruby
+    // Phong cách Luxury Champagne Gold & Platinum Frost:
+    // 50% Hạt ánh kim Champagne Gold Bokeh rơi siêu chậm
+    // 30% Tinh thể tuyết nét mảnh bạc bạch kim (filigree)
+    // 20% Tia sáng kim cương 4 cánh vàng Champagne lấp lánh nhẹ
     const roll = Math.random()
-    if (roll < 0.55) {
-      const crystalPalettes = ['#0284c7', '#0ea5e9', '#38bdf8', '#2563eb']
-      const size = Math.random() * 8 + 8 // 8px - 16px rõ nét
+    if (roll < 0.5) {
+      const size = Math.random() * 3.8 + 2.2 // 2.2px - 6px
       return {
-        type: 'crystal',
+        type: 'goldBokeh',
         x,
         y,
         size,
-        color: crystalPalettes[Math.floor(Math.random() * crystalPalettes.length)],
-        speedY: 0.65 + (size / 16) * 0.9,
-        speedX: Math.random() * 0.7 - 0.35,
-        rotation: Math.random() * 360,
-        rotSpeed: (Math.random() - 0.5) * 1.4,
-        wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: Math.random() * 0.025 + 0.015,
-        opacity: Math.random() * 0.28 + 0.62
-      }
-    } else if (roll < 0.85) {
-      const size = Math.random() * 4.5 + 3.5 // 3.5px - 8px
-      return {
-        type: 'snow',
-        x,
-        y,
-        size,
-        speedY: 0.55 + (size / 8) * 0.85,
-        speedX: Math.random() * 0.6 - 0.3,
+        speedY: 0.32 + (size / 6) * 0.45,
+        speedX: Math.random() * 0.35 - 0.175,
         rotation: 0,
         rotSpeed: 0,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: Math.random() * 0.03 + 0.015,
-        opacity: Math.random() * 0.3 + 0.6
+        wobbleSpeed: Math.random() * 0.022 + 0.012,
+        opacity: Math.random() * 0.32 + 0.38
       }
-    } else {
-      const starColors = ['#f59e0b', '#eab308', '#dc2626']
-      const size = Math.random() * 5 + 6 // 6px - 11px
+    } else if (roll < 0.8) {
+      const size = Math.random() * 4.5 + 5.5 // 5.5px - 10px mảnh thanh thoát
       return {
-        type: 'sparkle',
+        type: 'platinumFrost',
         x,
         y,
         size,
-        color: starColors[Math.floor(Math.random() * starColors.length)],
-        speedY: Math.random() * 0.8 + 0.6,
-        speedX: Math.random() * 0.6 - 0.3,
+        speedY: 0.38 + (size / 10) * 0.42,
+        speedX: Math.random() * 0.36 - 0.18,
         rotation: Math.random() * 360,
-        rotSpeed: (Math.random() - 0.5) * 2.2,
+        rotSpeed: (Math.random() - 0.5) * 0.8,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: Math.random() * 0.05 + 0.03,
-        opacity: Math.random() * 0.25 + 0.7
+        wobbleSpeed: Math.random() * 0.02 + 0.01,
+        opacity: Math.random() * 0.28 + 0.38
+      }
+    } else {
+      const size = Math.random() * 3.8 + 4.2 // 4.2px - 8px
+      return {
+        type: 'goldGlint',
+        x,
+        y,
+        size,
+        speedY: Math.random() * 0.4 + 0.28,
+        speedX: Math.random() * 0.3 - 0.15,
+        rotation: Math.random() * 45,
+        rotSpeed: (Math.random() - 0.5) * 0.6,
+        wobble: Math.random() * Math.PI * 2,
+        wobbleSpeed: Math.random() * 0.045 + 0.025,
+        opacity: Math.random() * 0.3 + 0.55
       }
     }
   } else {
-    const colors = ['#f59e0b', '#ef4444', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6']
+    const colors = ['#d4af37', '#b91c1c', '#1e3a8a', '#f59e0b', '#0f766e']
     return {
       type: 'confetti',
       x,
       y,
       color: colors[Math.floor(Math.random() * colors.length)],
-      width: Math.random() * 6 + 6,
-      height: Math.random() * 8 + 10,
-      speedY: Math.random() * 2 + 1.2,
-      speedX: Math.random() * 1.6 - 0.8,
+      width: Math.random() * 5 + 5,
+      height: Math.random() * 7 + 8,
+      speedY: Math.random() * 1.6 + 1.0,
+      speedX: Math.random() * 1.2 - 0.6,
       rotation: Math.random() * 360,
-      rotSpeed: (Math.random() - 0.5) * 4,
+      rotSpeed: (Math.random() - 0.5) * 3.2,
       tilt: Math.random() * 10,
-      tiltSpeed: Math.random() * 0.08 + 0.04,
-      opacity: Math.random() * 0.3 + 0.7
+      tiltSpeed: Math.random() * 0.07 + 0.03,
+      opacity: Math.random() * 0.3 + 0.65
     }
   }
 }
 
-// Vẽ hoa mai vàng hoặc hoa đào hồng
 function drawFlower(ctx, p) {
   ctx.save()
   ctx.translate(p.x, p.y)
@@ -222,10 +240,8 @@ function drawFlower(ctx, p) {
 
   for (let i = 0; i < 5; i++) {
     const angle = (i * 2 * Math.PI) / 5
-    const px = Math.cos(angle) * r
-    const py = Math.sin(angle) * r
     ctx.beginPath()
-    ctx.arc(px, py, r * 0.8, 0, Math.PI * 2)
+    ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r, r * 0.8, 0, Math.PI * 2)
     ctx.fillStyle = petalColor
     ctx.fill()
   }
@@ -234,81 +250,68 @@ function drawFlower(ctx, p) {
   ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2)
   ctx.fillStyle = centerColor
   ctx.fill()
-
   ctx.restore()
 }
 
-// Vẽ bông tuyết tròn viền xanh băng (nổi bật rõ trên nền trắng lẫn nền tối)
-function drawSnow(ctx, p) {
+// Hạt ánh kim Champagne Gold Bokeh mềm mịn
+function drawGoldBokeh(ctx, p) {
   ctx.save()
   ctx.translate(p.x, p.y)
-  ctx.globalAlpha = p.opacity
+  const pulse = 0.72 + 0.28 * Math.sin(p.wobble * 1.5)
+  ctx.globalAlpha = p.opacity * pulse
 
   const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size)
-  grad.addColorStop(0, '#ffffff')
-  grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.95)')
-  grad.addColorStop(0.85, 'rgba(56, 189, 248, 0.55)')
-  grad.addColorStop(1, 'rgba(56, 189, 248, 0)')
+  grad.addColorStop(0, '#fffbeb')
+  grad.addColorStop(0.45, 'rgba(212, 175, 55, 0.85)')
+  grad.addColorStop(1, 'rgba(212, 175, 55, 0)')
 
   ctx.beginPath()
   ctx.arc(0, 0, p.size, 0, Math.PI * 2)
   ctx.fillStyle = grad
   ctx.fill()
-
   ctx.restore()
 }
 
-// Vẽ cánh hoa tuyết tinh thể 6 nhánh sắc nét (có ánh xanh băng + tâm sáng trắng)
-function drawCrystal(ctx, p) {
+// Tinh thể băng bạch kim nét siêu mảnh (không bị thô hay xanh chói)
+function drawPlatinumFrost(ctx, p) {
   ctx.save()
   ctx.translate(p.x, p.y)
   ctx.rotate((p.rotation * Math.PI) / 180)
   ctx.globalAlpha = p.opacity
 
-  ctx.strokeStyle = p.color || '#0ea5e9'
-  ctx.lineWidth = p.size > 11 ? 1.8 : 1.4
+  ctx.strokeStyle = '#94a3b8'
+  ctx.lineWidth = 0.85
   ctx.lineCap = 'round'
 
   for (let i = 0; i < 6; i++) {
     ctx.beginPath()
     ctx.moveTo(0, 0)
     ctx.lineTo(0, p.size)
-    // Nhánh phụ chữ V thứ nhất
-    ctx.moveTo(0, p.size * 0.45)
-    ctx.lineTo(p.size * 0.26, p.size * 0.68)
-    ctx.moveTo(0, p.size * 0.45)
-    ctx.lineTo(-p.size * 0.26, p.size * 0.68)
-    // Nhánh phụ chữ V thứ hai gần đỉnh
-    ctx.moveTo(0, p.size * 0.72)
-    ctx.lineTo(p.size * 0.2, p.size * 0.9)
-    ctx.moveTo(0, p.size * 0.72)
-    ctx.lineTo(-p.size * 0.2, p.size * 0.9)
+    ctx.moveTo(0, p.size * 0.55)
+    ctx.lineTo(p.size * 0.24, p.size * 0.78)
+    ctx.moveTo(0, p.size * 0.55)
+    ctx.lineTo(-p.size * 0.24, p.size * 0.78)
     ctx.stroke()
     ctx.rotate(Math.PI / 3)
   }
 
-  // Tâm tinh thể sáng nổi bật
   ctx.beginPath()
-  ctx.arc(0, 0, p.size * 0.16, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffffff'
+  ctx.arc(0, 0, 1.1, 0, Math.PI * 2)
+  ctx.fillStyle = '#d4af37'
   ctx.fill()
-  ctx.lineWidth = 1
-  ctx.strokeStyle = p.color || '#0ea5e9'
-  ctx.stroke()
-
   ctx.restore()
 }
 
-// Vẽ ngôi sao 4 cánh kim tuyến Giáng Sinh (vàng kim / đỏ ruby)
-function drawSparkle(ctx, p) {
+// Tia sáng kim cương 4 cánh vàng Champagne thanh mảnh
+function drawGoldGlint(ctx, p) {
   ctx.save()
   ctx.translate(p.x, p.y)
   ctx.rotate((p.rotation * Math.PI) / 180)
-  const twinkle = 0.65 + 0.35 * Math.sin(p.wobble * 2)
+  const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(p.wobble * 2.2))
   ctx.globalAlpha = p.opacity * twinkle
 
   const r = p.size
-  const inner = r * 0.28
+  const inner = r * 0.18
   ctx.beginPath()
   for (let i = 0; i < 8; i++) {
     const rad = i % 2 === 0 ? r : inner
@@ -319,13 +322,16 @@ function drawSparkle(ctx, p) {
     else ctx.lineTo(px, py)
   }
   ctx.closePath()
-  ctx.fillStyle = p.color || '#f59e0b'
+  ctx.fillStyle = '#c9a227'
   ctx.fill()
 
+  ctx.beginPath()
+  ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2)
+  ctx.fillStyle = '#fffbeb'
+  ctx.fill()
   ctx.restore()
 }
 
-// Vẽ confetti
 function drawConfetti(ctx, p) {
   ctx.save()
   ctx.translate(p.x, p.y)
@@ -335,14 +341,11 @@ function drawConfetti(ctx, p) {
   ctx.fillStyle = p.color
   const curWidth = p.width * Math.cos(p.tilt)
   ctx.fillRect(-curWidth / 2, -p.height / 2, curWidth, p.height)
-
   ctx.restore()
 }
 
-// Vòng lặp render canvas 60fps
 function loop() {
   if (!canvasRef.value) return
-
   const ctx = canvasRef.value.getContext('2d')
   if (!ctx) return
 
@@ -351,8 +354,8 @@ function loop() {
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i]
 
-    p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.03)
-    p.x += p.speedX + Math.sin(p.wobble) * 0.75
+    p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.025)
+    p.x += p.speedX + Math.sin(p.wobble) * 0.35
     p.y += p.speedY
     p.rotation += p.rotSpeed
 
@@ -362,17 +365,17 @@ function loop() {
 
     if (p.type === 'mai' || p.type === 'dao') {
       drawFlower(ctx, p)
-    } else if (p.type === 'snow') {
-      drawSnow(ctx, p)
-    } else if (p.type === 'crystal') {
-      drawCrystal(ctx, p)
-    } else if (p.type === 'sparkle') {
-      drawSparkle(ctx, p)
+    } else if (p.type === 'goldBokeh') {
+      drawGoldBokeh(ctx, p)
+    } else if (p.type === 'platinumFrost') {
+      drawPlatinumFrost(ctx, p)
+    } else if (p.type === 'goldGlint') {
+      drawGoldGlint(ctx, p)
     } else if (p.type === 'confetti') {
       drawConfetti(ctx, p)
     }
 
-    if (p.y > canvasHeight + 24 || p.x < -36 || p.x > canvasWidth + 36) {
+    if (p.y > canvasHeight + 20 || p.x < -30 || p.x > canvasWidth + 30) {
       particles[i] = createParticle(false)
     }
   }
@@ -394,8 +397,8 @@ function handleResize() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
 
-  // Mobile 24 hạt, Desktop 48 hạt: rõ ràng, sinh động nhưng vẫn siêu nhẹ GPU
-  const count = canvasWidth < 768 ? 24 : 48
+  // Mật độ vừa phải, thanh lịch (Mobile 20 hạt, Desktop 38 hạt)
+  const count = canvasWidth < 768 ? 20 : 38
   particles = Array.from({ length: count }, () => createParticle(true))
 }
 
@@ -444,7 +447,6 @@ watch(
 onMounted(() => {
   window.addEventListener('resize', handleResize)
   document.addEventListener('visibilitychange', handleVisibilityChange)
-
   setTimeout(() => {
     initCanvas()
   }, 80)
@@ -462,95 +464,78 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/* CANVAS HIỆU ỨNG RƠI HẠT RÕ NÉT (KHÔNG CHE CHỮ, KHÔNG CẢN TRỞ CLICK) */
 .festive-canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 105;
+  z-index: 40;
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.88;
 }
 
-/* CÀNH THÔNG & QUẢ CHÂU GIÁNG SINH 2 GÓC TRÊN */
-.noel-corner-decor {
+/* DÂY TREO SAO & PHA LÊ CHAMPAGNE GOLD THANH LỊCH Ở 2 MÉP MÀN HÌNH RỘNG */
+.noel-luxury-pendants {
   position: fixed;
   top: 34px;
   left: 0;
   right: 0;
-  z-index: 110;
+  z-index: 108;
   pointer-events: none;
   display: none;
 }
 
-@media (min-width: 1360px) {
-  .noel-corner-decor {
+@media (min-width: 1420px) {
+  .noel-luxury-pendants {
     display: block;
   }
 }
 
-.noel-garland {
+.luxury-pendant {
   position: fixed;
-  top: 32px;
-  width: 190px;
+  top: 34px;
+  width: 145px;
   height: auto;
   pointer-events: none;
-  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
+  filter: drop-shadow(0 8px 14px rgba(154, 114, 21, 0.16));
 }
 
-.noel-garland-left {
-  left: 0;
+.luxury-pendant-left {
+  left: 6px;
 }
 
-.noel-garland-right {
-  right: 0;
+.luxury-pendant-right {
+  right: 6px;
 }
 
-.bauble-sway-1 {
-  transform-origin: 88px 20px;
-  animation: baubleSway 3.6s ease-in-out infinite;
+.lux-sway-slow {
+  transform-origin: 50% 0%;
+  animation: luxPendulum 5.2s ease-in-out infinite;
 }
 
-.noel-garland-right .bauble-sway-1 {
-  transform-origin: 74px 14px;
+.lux-sway-mid {
+  transform-origin: 50% 0%;
+  animation: luxPendulum 4.4s ease-in-out infinite reverse;
 }
 
-.bauble-sway-2 {
-  transform-origin: 136px 14px;
-  animation: baubleSway 4.2s ease-in-out infinite reverse;
+.lux-sway-alt {
+  transform-origin: 50% 0%;
+  animation: luxPendulum 6s ease-in-out infinite;
 }
 
-.noel-garland-right .bauble-sway-2 {
-  transform-origin: 122px 20px;
-}
-
-.star-twinkle {
-  animation: starTwinkle 2.2s ease-in-out infinite;
-}
-
-@keyframes baubleSway {
+@keyframes luxPendulum {
   0%, 100% {
-    transform: rotate(-3deg);
+    transform: rotate(-1.6deg);
   }
   50% {
-    transform: rotate(3deg);
-  }
-}
-
-@keyframes starTwinkle {
-  0%, 100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
+    transform: rotate(1.6deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bauble-sway-1,
-  .bauble-sway-2,
-  .star-twinkle {
+  .lux-sway-slow,
+  .lux-sway-mid,
+  .lux-sway-alt {
     animation: none;
   }
 }

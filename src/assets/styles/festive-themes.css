@@ -6,57 +6,57 @@
  */
 
 /* =========================================================
-   1. MÙA GIÁNG SINH & NĂM MỚI (NOEL THEME)
+   1. MÙA GIÁNG SINH & NĂM MỚI — LUXURY CHAMPAGNE GOLD & VELVET BURGUNDY
    ========================================================= */
-/* Nút Tư Vấn điểm xuyết đỏ ruby sang trọng */
+/* Nút Tư Vấn đỏ rượu vang trầm + viền vàng Champagne thanh lịch */
 .festive-theme-noel .consult-btn {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
-  border-color: rgba(254, 202, 202, 0.35) !important;
+  background: linear-gradient(135deg, #9f1239 0%, #881337 100%) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 16px rgba(220, 38, 38, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 4px 16px rgba(136, 19, 55, 0.3), inset 0 1px 0 rgba(254, 243, 199, 0.25) !important;
 }
 
 .festive-theme-noel .consult-btn:hover {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
-  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.5) !important;
+  background: linear-gradient(135deg, #be123c 0%, #9f1239 100%) !important;
+  box-shadow: 0 8px 22px rgba(136, 19, 55, 0.42) !important;
 }
 
-/* Menu active điểm viền đỏ nhẹ nhàng */
+/* Menu active điểm nhấn đỏ rượu vang + gạch chân vàng Champagne */
 .festive-theme-noel .nav-links a:hover,
 .festive-theme-noel .nav-links a.router-link-active {
-  color: #dc2626 !important;
+  color: #9f1239 !important;
 }
 
 .festive-theme-noel .nav-links a::after {
-  background: linear-gradient(90deg, #ef4444, #dc2626) !important;
+  background: linear-gradient(90deg, #d4af37, #9f1239) !important;
 }
 
 /* Nút đặt nhanh trên thanh điều hướng mobile */
 .festive-theme-noel .mobile-action-bar .mobile-action-btn.active {
-  color: #dc2626 !important;
+  color: #9f1239 !important;
 }
 
-/* Không khí mùa đông Giáng Sinh dịu mắt trên khu vực Hero để bông tuyết xanh băng & sao vàng nổi bật rõ ràng */
+/* Ánh sáng Champagne ấm dịu & thanh lịch trên khu vực Hero (không lòe loẹt) */
 .festive-theme-noel .hero-section {
   background:
-    radial-gradient(circle at 12% 18%, rgba(14, 165, 233, 0.12) 0%, transparent 42%),
-    radial-gradient(circle at 88% 16%, rgba(220, 38, 38, 0.08) 0%, transparent 38%),
-    radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.08) 0%, transparent 45%),
-    linear-gradient(180deg, #eff6ff 0%, #f8fbff 55%, #ffffff 100%) !important;
+    radial-gradient(circle at 10% 15%, rgba(212, 175, 55, 0.11) 0%, transparent 40%),
+    radial-gradient(circle at 90% 18%, rgba(159, 18, 57, 0.06) 0%, transparent 38%),
+    linear-gradient(180deg, #fcfaf5 0%, #ffffff 60%, #f8fafc 100%) !important;
 }
 
-/* Điểm viền đỏ - vàng ấm áp cho thẻ gói dàn nổi bật mùa Giáng Sinh */
+/* Thẻ gói dàn nổi bật viền ánh kim Champagne Gold & đỏ rượu vang sang trọng */
 .festive-theme-noel .featured-offer-box {
-  border-color: rgba(220, 38, 38, 0.28) !important;
+  border-color: rgba(212, 175, 55, 0.42) !important;
   box-shadow:
-    0 22px 46px -14px rgba(185, 28, 28, 0.14),
-    0 8px 20px -8px rgba(14, 165, 233, 0.12),
-    inset 0 2px 0 rgba(255, 255, 255, 0.9) !important;
+    0 24px 48px -16px rgba(15, 23, 42, 0.12),
+    0 6px 20px -8px rgba(212, 175, 55, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 
 .festive-theme-noel .featured-offer-box .box-badge {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 65%, #991b1b 100%) !important;
-  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.35) !important;
+  background: linear-gradient(135deg, #9f1239 0%, #881337 100%) !important;
+  border: 1px solid rgba(254, 240, 138, 0.4) !important;
+  box-shadow: 0 6px 16px rgba(136, 19, 55, 0.28) !important;
 }
 
 
