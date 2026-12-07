@@ -1,13 +1,13 @@
 ﻿<template>
   <div v-if="isWidgetEnabled" class="ai-chat-root">
-    <!-- Nút kích hoạt nổi (Floating Widget Button) -->
+    <!-- Nút kích hoạt nổi góc dưới trái -->
     <div v-if="!isOpen" class="ai-chat-launcher-wrapper">
-      <!-- Bong bóng chào mời xuất hiện sau vài giây -->
+      <!-- Bong bóng chào mời phong cách sáng hiện đại -->
       <Transition name="fade-pop">
         <div v-if="showGreetingBubble" class="ai-greeting-bubble" @click="openChat">
           <div class="greeting-text">
-            <strong>Em Tú Audio xin chào!</strong>
-            <p>Bác cần tư vấn âm thanh hoặc chỉnh vang số không ạ? 🎙️</p>
+            <strong>Trợ lý Tú Audio xin chào!</strong>
+            <p>Mình cần tìm loa, vang số hay đặt lịch căn chỉnh tận nhà không ạ? 🎙️</p>
           </div>
           <button
             type="button"
@@ -25,183 +25,301 @@
         type="button"
         class="ai-chat-trigger"
         :aria-expanded="isOpen"
-        aria-label="Mở cửa sổ AI Chatbot Tú Audio"
-        title="Trò chuyện cùng Trợ lý AI Tú Audio"
+        aria-label="Mở Trợ lý AI Tú Audio"
+        title="Trò chuyện cùng Trợ lý Tú Audio"
         @click="openChat"
       >
-        <span class="avatar-ring">
-          <span class="ai-avatar-icon">🎧</span>
-          <span class="live-status-dot" title="Chuyên gia trực tuyến"></span>
+        <span class="launcher-avatar">
+          <svg viewBox="0 0 40 40" class="mascot-svg" aria-hidden="true">
+            <circle cx="20" cy="20" r="20" fill="#FEF3C7" />
+            <circle cx="20" cy="21" r="13" fill="#FDE68A" stroke="#1E293B" stroke-width="1.6" />
+            <!-- Tai nghe chuyên gia âm thanh -->
+            <path d="M7 20C7 12.2 12.8 6.5 20 6.5C27.2 6.5 33 12.2 33 20" fill="none" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" />
+            <rect x="4.5" y="17.5" width="4.5" height="8.5" rx="2.2" fill="#2563EB" stroke="#1E293B" stroke-width="1.3" />
+            <rect x="31" y="17.5" width="4.5" height="8.5" rx="2.2" fill="#2563EB" stroke="#1E293B" stroke-width="1.3" />
+            <!-- Khuôn mặt thân thiện -->
+            <circle cx="15.5" cy="20.5" r="1.7" fill="#1E293B" />
+            <circle cx="24.5" cy="20.5" r="1.7" fill="#1E293B" />
+            <ellipse cx="12.8" cy="23.5" rx="2.1" ry="1.2" fill="#FCA5A5" opacity="0.85" />
+            <ellipse cx="27.2" cy="23.5" rx="2.1" ry="1.2" fill="#FCA5A5" opacity="0.85" />
+            <path d="M16.5 24.8C17.7 26.4 22.3 26.4 23.5 24.8" fill="none" stroke="#1E293B" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span class="live-status-dot" title="Trực tuyến"></span>
         </span>
         <span class="trigger-label">
-          <strong>Tú Audio AI</strong>
-          <small>Chuyên Gia Tư Vấn</small>
+          <strong>Trợ lý Tú Audio</strong>
+          <small>Trực tuyến · Trả lời ngay</small>
         </span>
         <span v-if="unreadCount > 0" class="unread-badge">{{ unreadCount }}</span>
       </button>
     </div>
 
-    <!-- Cửa sổ Chat Modal / Drawer -->
+    <!-- Cửa sổ Chat UI phong cách Thế Giới Di Động -->
     <Teleport to="body">
       <Transition name="chat-panel">
         <section
           v-if="isOpen"
           class="ai-chat-window"
           role="dialog"
-          aria-label="Trợ lý AI Tú Audio"
+          aria-label="Trợ lý Tú Audio"
         >
-        <!-- Chat Header -->
-        <header class="chat-header">
-          <div class="chat-header-info">
-            <button
-              type="button"
-              class="mobile-back-btn"
-              title="Quay lại"
-              aria-label="Đóng cửa sổ chat"
-              @click="isOpen = false"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="back-svg">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </button>
-            <span class="avatar-wrapper">
-              <span class="ai-avatar-icon">🎧</span>
-              <span class="live-status-dot"></span>
-            </span>
-            <div class="header-titles">
-              <div class="title-row">
-                <h3>Tú Audio AI</h3>
-                <span class="online-pill">Online</span>
+          <!-- Header trắng tinh gọn -->
+          <header class="chat-header">
+            <div class="chat-header-info">
+              <span class="header-avatar">
+                <svg viewBox="0 0 40 40" class="mascot-svg" aria-hidden="true">
+                  <circle cx="20" cy="20" r="20" fill="#FEF3C7" />
+                  <circle cx="20" cy="21" r="13" fill="#FDE68A" stroke="#1E293B" stroke-width="1.6" />
+                  <path d="M7 20C7 12.2 12.8 6.5 20 6.5C27.2 6.5 33 12.2 33 20" fill="none" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" />
+                  <rect x="4.5" y="17.5" width="4.5" height="8.5" rx="2.2" fill="#2563EB" stroke="#1E293B" stroke-width="1.3" />
+                  <rect x="31" y="17.5" width="4.5" height="8.5" rx="2.2" fill="#2563EB" stroke="#1E293B" stroke-width="1.3" />
+                  <circle cx="15.5" cy="20.5" r="1.7" fill="#1E293B" />
+                  <circle cx="24.5" cy="20.5" r="1.7" fill="#1E293B" />
+                  <ellipse cx="12.8" cy="23.5" rx="2.1" ry="1.2" fill="#FCA5A5" opacity="0.85" />
+                  <ellipse cx="27.2" cy="23.5" rx="2.1" ry="1.2" fill="#FCA5A5" opacity="0.85" />
+                  <path d="M16.5 24.8C17.7 26.4 22.3 26.4 23.5 24.8" fill="none" stroke="#1E293B" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+              </span>
+              <div class="header-titles">
+                <h3>Trợ lý Tú Audio</h3>
+                <p class="header-status">
+                  <span class="status-dot-inline" aria-hidden="true"></span>
+                  <span>Trực tuyến · Trả lời ngay</span>
+                </p>
               </div>
-              <p>Chuyên gia âm thanh karaoke Tú Audio</p>
             </div>
-          </div>
-          <div class="chat-header-actions">
-            <a
-              :href="CONTACT_INFO.phoneHref"
-              class="header-action-btn phone-call-btn"
-              title="Gọi Hotline 0984.259.898"
-              aria-label="Gọi hotline"
-            >
-              📞
-            </a>
-            <button
-              type="button"
-              class="header-action-btn clear-btn"
-              title="Làm mới cuộc trò chuyện"
-              aria-label="Làm mới cuộc trò chuyện"
-              @click="clearHistory"
-            >
-              🔄
-            </button>
-            <button
-              type="button"
-              class="header-action-btn close-btn"
-              title="Thu nhỏ cửa sổ chat"
-              aria-label="Đóng"
-              @click="isOpen = false"
-            >
-              &times;
-            </button>
-          </div>
-        </header>
 
-        <!-- Quick Questions Chip Bar -->
-        <div class="quick-chips-wrapper">
-          <div class="quick-chips-scroll">
-            <button
-              v-for="chip in quickChips"
-              :key="chip.label"
-              type="button"
-              class="chip-button"
-              :disabled="loading"
-              @click="sendQuickPrompt(chip.prompt)"
-            >
-              {{ chip.label }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Chat Messages Container -->
-        <div ref="messagesContainer" class="chat-messages">
-          <div
-            v-for="(msg, index) in messages"
-            :key="index"
-            :class="['message-row', msg.role === 'user' ? 'user-row' : 'bot-row']"
-          >
-            <div v-if="msg.role !== 'user'" class="bot-avatar-tiny">
-              🎧
+            <div class="chat-header-actions">
+              <button
+                type="button"
+                class="circle-icon-btn"
+                title="Làm mới cuộc trò chuyện"
+                aria-label="Làm mới cuộc trò chuyện"
+                @click="clearHistory"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="circle-icon-btn"
+                title="Đóng cửa sổ chat"
+                aria-label="Đóng cửa sổ chat"
+                @click="isOpen = false"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
-            <div class="message-bubble-wrapper">
-              <div class="message-bubble">
-                <div class="message-text" v-html="formatMessage(msg.content)"></div>
-                <div v-if="msg.leadCaptured" class="lead-captured-notice">
-                  ✓ Em Tú đã nhận được số điện thoại. Em sẽ gọi/nhắn Zalo gửi clip test tiếng chi tiết cho bác ngay ạ!
+          </header>
+
+          <!-- Vùng nội dung chính (Nền pastel xanh dương - tím hồng dịu chuẩn TGDĐ) -->
+          <div ref="messagesContainer" class="chat-body-surface">
+            <!-- MÀN HÌNH CHÀO MỪNG BENTO (HIỂN THỊ KHI CHƯA CÓ TIN NHẮN) -->
+            <div v-if="messages.length === 0" class="welcome-hub">
+              <div class="welcome-hero">
+                <span class="time-greeting">{{ timeGreeting }}</span>
+                <h2 class="welcome-headline">
+                  Mình cần sản phẩm gì?
+                  <span class="gradient-accent">Kể em nghe!</span>
+                </h2>
+                <p class="welcome-sub">
+                  Tìm loa, vang số, phối ghép dàn karaoke, đặt lịch căn chỉnh tận nhà: tất cả ngay trong chat.
+                </p>
+              </div>
+
+              <!-- Thẻ nổi bật toàn chiều rộng -->
+              <button
+                type="button"
+                class="bento-card bento-featured"
+                :disabled="loading"
+                @click="sendQuickPrompt('Tư vấn giúp mình chọn dàn karaoke phù hợp theo diện tích phòng và ngân sách nhé!')"
+              >
+                <strong>Chọn sản phẩm theo nhu cầu</strong>
+                <span>Vài câu hỏi ngắn, em gợi ý đúng dàn loa &amp; thiết bị mình cần.</span>
+              </button>
+
+              <!-- 2 thẻ tác vụ song song -->
+              <div class="bento-grid-two">
+                <button
+                  type="button"
+                  class="bento-card bento-square"
+                  :disabled="loading"
+                  @click="sendQuickPrompt('Bên Tú Audio có chương trình thu cũ đổi mới loa và amply không? Tư vấn giúp mình nhé!')"
+                >
+                  <div class="bento-square-top">
+                    <span class="bento-icon-badge badge-green" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 2l4 4-4 4" />
+                        <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                        <path d="M7 22l-4-4 4-4" />
+                        <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                      </svg>
+                    </span>
+                    <span class="bento-arrow" aria-hidden="true">↗</span>
+                  </div>
+                  <strong>Thu cũ đổi mới</strong>
+                  <span>Định giá dàn cũ, lên đời cực êm</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="bento-card bento-square"
+                  :disabled="loading"
+                  @click="sendQuickPrompt('Mình muốn đặt lịch kỹ sư Tú Audio qua tận nhà căn chỉnh chống hú cho bộ dàn ạ!')"
+                >
+                  <div class="bento-square-top">
+                    <span class="bento-icon-badge badge-amber" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                      </svg>
+                    </span>
+                    <span class="bento-arrow" aria-hidden="true">↗</span>
+                  </div>
+                  <strong>Căn chỉnh, bảo hành</strong>
+                  <span>Đặt lịch kỹ sư tới tận nhà</span>
+                </button>
+              </div>
+
+              <!-- Khu vực Hỏi nhanh -->
+              <div class="quick-ask-section">
+                <div class="quick-ask-title">Hỏi nhanh</div>
+                <div class="quick-ask-pills">
+                  <button
+                    v-for="chip in quickChips"
+                    :key="chip.label"
+                    type="button"
+                    class="quick-ask-pill"
+                    :disabled="loading"
+                    @click="sendQuickPrompt(chip.prompt)"
+                  >
+                    {{ chip.label }}
+                  </button>
                 </div>
               </div>
-              <span class="message-time">{{ msg.time }}</span>
+            </div>
+
+            <!-- LUỒNG TIN NHẮN HỘI THOẠI -->
+            <div v-else class="chat-thread">
+              <div
+                v-for="(msg, index) in messages"
+                :key="index"
+                :class="['message-row', msg.role === 'user' ? 'user-row' : 'bot-row']"
+              >
+                <div v-if="msg.role !== 'user'" class="bot-avatar-tiny" aria-hidden="true">
+                  <svg viewBox="0 0 40 40" class="mascot-svg">
+                    <circle cx="20" cy="20" r="20" fill="#FEF3C7" />
+                    <circle cx="20" cy="21" r="13" fill="#FDE68A" stroke="#1E293B" stroke-width="1.8" />
+                    <path d="M7 20C7 12.2 12.8 6.5 20 6.5C27.2 6.5 33 12.2 33 20" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" />
+                    <circle cx="15.5" cy="20.5" r="1.8" fill="#1E293B" />
+                    <circle cx="24.5" cy="20.5" r="1.8" fill="#1E293B" />
+                    <path d="M16.5 24.8C17.7 26.4 22.3 26.4 23.5 24.8" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                </div>
+
+                <div class="message-bubble-wrapper">
+                  <div class="message-bubble">
+                    <div class="message-text" v-html="formatMessage(msg.content)"></div>
+                    <div v-if="msg.leadCaptured" class="lead-captured-notice">
+                      ✓ Em Tú đã lưu số điện thoại của mình và sẽ gọi/nhắn Zalo hỗ trợ ngay ạ!
+                    </div>
+                  </div>
+                  <span class="message-time">{{ msg.time }}</span>
+                </div>
+              </div>
+
+              <!-- Hiệu ứng đang soạn tin -->
+              <div v-if="loading" class="message-row bot-row typing-row">
+                <div class="bot-avatar-tiny" aria-hidden="true">
+                  <svg viewBox="0 0 40 40" class="mascot-svg">
+                    <circle cx="20" cy="20" r="20" fill="#FEF3C7" />
+                    <circle cx="20" cy="21" r="13" fill="#FDE68A" stroke="#1E293B" stroke-width="1.8" />
+                    <circle cx="15.5" cy="20.5" r="1.8" fill="#1E293B" />
+                    <circle cx="24.5" cy="20.5" r="1.8" fill="#1E293B" />
+                  </svg>
+                </div>
+                <div class="message-bubble typing-bubble">
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
+                  <span class="typing-label">Trợ lý Tú Audio đang trả lời...</span>
+                </div>
+              </div>
+
+              <!-- Gợi ý hỏi nhanh nhỏ gọn cuối cuộc trò chuyện -->
+              <div v-if="!loading" class="inline-followup-chips">
+                <button
+                  v-for="chip in quickChips.slice(0, 3)"
+                  :key="`f-${chip.label}`"
+                  type="button"
+                  class="quick-ask-pill is-compact"
+                  @click="sendQuickPrompt(chip.prompt)"
+                >
+                  {{ chip.label }}
+                </button>
+              </div>
             </div>
           </div>
 
-          <!-- Typing Indicator -->
-          <div v-if="loading" class="message-row bot-row typing-row">
-            <div class="bot-avatar-tiny">🎧</div>
-            <div class="message-bubble typing-bubble">
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-label">Em Tú đang soạn câu trả lời...</span>
-            </div>
-          </div>
-        </div>
+          <!-- Khung nhập tin nhắn chuẩn TGDĐ (Pill bo tròn có micro giọng nói + nút mũi tên ↑ bên phải) -->
+          <footer class="chat-input-area">
+            <form class="chat-input-row" @submit.prevent="sendMessage">
+              <div :class="['input-pill-box', { 'is-listening': isListening }]">
+                <button
+                  type="button"
+                  class="mic-btn"
+                  :title="isListening ? 'Đang nghe giọng nói...' : 'Nhập bằng giọng nói'"
+                  :aria-label="isListening ? 'Dừng ghi âm' : 'Nhập bằng giọng nói'"
+                  @click="toggleVoiceInput"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="22" />
+                  </svg>
+                </button>
+                <input
+                  ref="inputField"
+                  v-model="inputMessage"
+                  type="text"
+                  class="chat-input"
+                  :placeholder="isListening ? 'Đang nghe mình nói...' : 'Nhắn cho trợ lý Tú Audio...'"
+                  :disabled="loading"
+                  maxlength="500"
+                />
+              </div>
 
-        <!-- Direct Contact Bar inside Chat -->
-        <div class="direct-contact-bar">
-          <span class="direct-label">Hỗ trợ nhanh:</span>
-          <a :href="CONTACT_INFO.phoneHref" class="hotline-badge">
-            📞 <b>0984.259.898</b>
-          </a>
-          <a :href="CONTACT_INFO.zaloUrl" target="_blank" rel="noopener noreferrer" class="zalo-badge">
-            💬 Zalo
-          </a>
-        </div>
-
-        <!-- Input Box -->
-        <footer class="chat-input-area">
-          <form class="chat-input-form" @submit.prevent="sendMessage">
-            <input
-              ref="inputField"
-              v-model="inputMessage"
-              type="text"
-              class="chat-input"
-              placeholder="Hỏi diện tích phòng, vang số, loa..."
-              :disabled="loading"
-              maxlength="500"
-            />
-            <button
-              type="submit"
-              class="send-btn"
-              :disabled="loading || !inputMessage.trim()"
-              aria-label="Gửi tin nhắn"
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18">
-                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" fill="currentColor"/>
-              </svg>
-            </button>
-          </form>
-        </footer>
-      </section>
-    </Transition>
+              <button
+                type="submit"
+                :class="['send-up-btn', { 'is-ready': Boolean(inputMessage.trim()) && !loading }]"
+                :disabled="loading || !inputMessage.trim()"
+                aria-label="Gửi tin nhắn"
+                title="Gửi tin nhắn"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
+              </button>
+            </form>
+          </footer>
+        </section>
+      </Transition>
     </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { CONTACT_INFO } from '../../config/contact'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { apiRequest } from '../../utils/api'
 
-const STORAGE_KEY = 'tuaudio_ai_chat_v1'
+const STORAGE_KEY = 'tuaudio_ai_chat_v2'
 
 const isWidgetEnabled = ref(true)
 const isOpen = ref(false)
@@ -211,22 +329,25 @@ const loading = ref(false)
 const inputMessage = ref('')
 const messagesContainer = ref(null)
 const inputField = ref(null)
+const isListening = ref(false)
+let speechRecognition = null
 
 const quickChips = [
-  { label: '📍 Địa chỉ showroom ở đâu?', prompt: 'Cửa hàng Tú Audio ở đâu vậy shop?' },
-  { label: '⭐ Vang CM x16+ & PF K9', prompt: 'Vang số CM x16+ và PF K9 giá bao nhiêu?' },
-  { label: '🎵 Dàn Karaoke 19.8Tr & 29.9Tr', prompt: 'Tư vấn cho tôi các gói combo dàn karaoke gia đình hot nhất?' },
-  { label: '🛠️ Tải phần mềm vang số', prompt: 'Cho tôi xin link tải phần mềm căn chỉnh vang số?' },
-  { label: '🔄 Thu cũ đổi mới lên đời', prompt: 'Tú Audio có chương trình thu cũ đổi mới loa và amply không?' }
+  { label: 'Dàn karaoke 19tr & 29tr gồm gì?', prompt: 'Tư vấn cho mình chi tiết các gói dàn karaoke 19tr và 29tr đang hot nhất nhé!' },
+  { label: 'Vang số chống hú hay nhất', prompt: 'Tư vấn giúp mình dòng vang số chống hú hát nhẹ nhất hiện nay?' },
+  { label: 'Báo giá loa & đẩy DBacoustic', prompt: 'Báo giá giúp mình các dòng loa full và cục đẩy DBacoustic đang sẵn hàng?' },
+  { label: 'Địa chỉ showroom ở đâu?', prompt: 'Cửa hàng Tú Audio ở đâu vậy shop?' }
 ]
 
-const initialGreeting = {
-  role: 'assistant',
-  content: 'Dạ, em Tú Audio xin chào bác ạ! 👋\n\nBác đang tìm cấu hình dàn karaoke gia đình, cần nâng cấp vang số chống hú rít hay muốn căn chỉnh âm thanh ạ? Bác cứ nhắn phòng khách nhà bác rộng bao nhiêu m2 hoặc các thiết bị đang có, em tư vấn chuẩn âm học cho bác ngay nhé ạ!',
-  time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-}
+const timeGreeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 11) return 'Chào buổi sáng!'
+  if (hour >= 11 && hour < 13) return 'Chào buổi trưa!'
+  if (hour >= 13 && hour < 18) return 'Chào buổi chiều!'
+  return 'Chào buổi tối!'
+})
 
-const messages = ref([initialGreeting])
+const messages = ref([])
 
 const scrollToBottom = async () => {
   await nextTick()
@@ -251,24 +372,85 @@ const dismissGreeting = () => {
 }
 
 const clearHistory = () => {
-  messages.value = [initialGreeting]
+  messages.value = []
   localStorage.removeItem(STORAGE_KEY)
 }
 
 const formatMessage = (text) => {
   if (!text) return ''
-  return text
+  let html = text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/\n\n/g, '<br><br>')
     .replace(/\n/g, '<br>')
-    .replace(/(0984[\s.]?259[\s.]?898)/g, '<a href="tel:0984259898" class="text-link"><b>$1</b></a>')
+
+  // Linkify URLs an toàn (https://zalo.me/..., https://www.amek.io.vn/...)
+  html = html.replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="chat-url-link">$1</a>'
+  )
+
+  // Linkify số hotline Tú Audio
+  html = html.replace(
+    /(0984[\s.]?259[\s.]?898)/g,
+    '<a href="tel:0984259898" class="chat-phone-link">$1</a>'
+  )
+
+  return html
 }
 
 const sendQuickPrompt = (prompt) => {
   inputMessage.value = prompt
   sendMessage()
+}
+
+const toggleVoiceInput = () => {
+  if (typeof window === 'undefined') return
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SpeechRecognition) {
+    inputField.value?.focus()
+    return
+  }
+
+  if (isListening.value && speechRecognition) {
+    speechRecognition.stop()
+    isListening.value = false
+    return
+  }
+
+  try {
+    speechRecognition = new SpeechRecognition()
+    speechRecognition.lang = 'vi-VN'
+    speechRecognition.interimResults = false
+    speechRecognition.maxAlternatives = 1
+
+    speechRecognition.onstart = () => {
+      isListening.value = true
+    }
+
+    speechRecognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || ''
+      if (transcript.trim()) {
+        inputMessage.value = inputMessage.value
+          ? `${inputMessage.value.trim()} ${transcript.trim()}`
+          : transcript.trim()
+        nextTick(() => inputField.value?.focus())
+      }
+    }
+
+    speechRecognition.onerror = () => {
+      isListening.value = false
+    }
+
+    speechRecognition.onend = () => {
+      isListening.value = false
+    }
+
+    speechRecognition.start()
+  } catch {
+    isListening.value = false
+  }
 }
 
 const sendMessage = async () => {
@@ -300,7 +482,9 @@ const sendMessage = async () => {
       })
     })
 
-    const replyText = data.reply || 'Dạ, em Tú Audio đây ạ! Cảm ơn bác đã nhắn tin. Bác cho em xin số điện thoại hoặc gọi qua hotline 0984.259.898 để em hỗ trợ tư vấn chi tiết nhất nhé ạ!'
+    const replyText =
+      data.reply ||
+      'Dạ em Tú Audio đây ạ! Cảm ơn mình đã nhắn tin. Mình nhắn em xin số Zalo hoặc gọi Hotline 0984.259.898 để em tư vấn chi tiết nhất nhé ạ!'
 
     messages.value.push({
       role: 'assistant',
@@ -309,16 +493,16 @@ const sendMessage = async () => {
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     })
 
-    // Save to localStorage
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.value.slice(-15)))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.value.slice(-16)))
     } catch {
-      // ignore
+      // ignore storage quota
     }
-  } catch (err) {
+  } catch {
     messages.value.push({
       role: 'assistant',
-      content: 'Dạ, em Tú Audio xin chào bác! Bác có thể gọi trực tiếp hoặc kết bạn Zalo số hotline 0984.259.898 để em tư vấn trực tiếp và gửi clip test dàn chi tiết cho bác ngay nhé ạ!',
+      content:
+        'Dạ em Tú Audio xin chào mình ạ! Hiện kết nối mạng hơi chậm, mình có thể gọi trực tiếp hoặc nhắn Zalo 0984.259.898 để em tư vấn ngay nhé ạ!',
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     })
   } finally {
@@ -330,13 +514,9 @@ const sendMessage = async () => {
 const checkStatus = async () => {
   try {
     const res = await apiRequest('/ai-chat/status')
-    if (res && res.enabled === false) {
-      isWidgetEnabled.value = false
-    } else {
-      isWidgetEnabled.value = true
-    }
+    isWidgetEnabled.value = !(res && res.enabled === false)
   } catch {
-    // Giữ mặc định nếu mạng chậm
+    // Giữ mặc định bật nếu mạng chậm
   }
 }
 
@@ -346,7 +526,7 @@ onMounted(() => {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved) {
       const parsed = JSON.parse(saved)
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && parsed.some(m => m.role === 'user')) {
         messages.value = parsed
       }
     }
@@ -359,7 +539,6 @@ onMounted(() => {
     setTimeout(() => {
       if (!isOpen.value) {
         showGreetingBubble.value = true
-        // Tự động thu gọn sau 7 giây để không che khuất nội dung website
         setTimeout(() => {
           showGreetingBubble.value = false
         }, 7000)
@@ -382,6 +561,10 @@ watch(isOpen, (val) => {
     }
   } else {
     window.removeEventListener('keydown', handleKeydown)
+    if (speechRecognition && isListening.value) {
+      speechRecognition.stop()
+      isListening.value = false
+    }
     if (typeof window !== 'undefined') {
       document.body.style.overflow = ''
     }
@@ -390,6 +573,9 @@ watch(isOpen, (val) => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  if (speechRecognition && isListening.value) {
+    speechRecognition.stop()
+  }
   if (typeof window !== 'undefined') {
     document.body.style.overflow = ''
   }
@@ -399,10 +585,10 @@ onUnmounted(() => {
 <style scoped>
 .ai-chat-root {
   position: relative;
-  font-family: var(--sans, system-ui, -apple-system, sans-serif);
+  font-family: var(--sans, 'Inter', system-ui, -apple-system, sans-serif);
 }
 
-/* Nút Trigger nổi phía dưới góc trái */
+/* ==================== LAUNCHER NỔI GÓC DƯỚI TRÁI ==================== */
 .ai-chat-launcher-wrapper {
   position: fixed;
   left: 22px;
@@ -414,41 +600,41 @@ onUnmounted(() => {
   gap: 10px;
 }
 
-/* Bong bóng chào hỏi (định vị tuyệt đối để không gây dịch chuyển bố cục CLS) */
 .ai-greeting-bubble {
   position: absolute;
   left: 0;
-  bottom: 62px;
-  width: 258px;
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  border-radius: 14px;
-  padding: 10px 30px 10px 14px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  bottom: 64px;
+  width: 274px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 12px 32px 12px 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
   cursor: pointer;
-  color: #fff;
-  transition: transform 0.25s ease, border-color 0.25s;
+  color: #0f172a;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .ai-greeting-bubble:hover {
   transform: translateY(-2px);
-  border-color: rgba(96, 165, 250, 0.7);
+  box-shadow: 0 18px 40px rgba(37, 99, 235, 0.16);
 }
 
 .greeting-text strong {
   display: block;
-  font-size: 0.82rem;
-  color: #60a5fa;
-  margin-bottom: 2px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 3px;
 }
 
 .greeting-text p {
   margin: 0;
   font-size: 0.78rem;
-  line-height: 1.35;
-  color: #cbd5e1;
+  line-height: 1.4;
+  color: #475569;
 }
 
 .bubble-close-btn {
@@ -460,84 +646,61 @@ onUnmounted(() => {
   color: #94a3b8;
   font-size: 1.1rem;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 2px 5px;
   line-height: 1;
 }
 
 .bubble-close-btn:hover {
-  color: #fff;
+  color: #0f172a;
 }
 
-/* Nút kích hoạt chính */
 .ai-chat-trigger {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  height: 50px;
-  padding: 4px 18px 4px 6px;
+  height: 52px;
+  padding: 5px 18px 5px 6px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
-  border: 1px solid rgba(147, 197, 253, 0.45);
-  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.4);
-  color: #fff;
+  background: #ffffff;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.8);
+  color: #0f172a;
   cursor: pointer;
   position: relative;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.ai-chat-trigger::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 999px;
-  border: 2px solid rgba(59, 130, 246, 0.55);
-  pointer-events: none;
-  animation: triggerPulseRing 3s ease-out infinite;
-  will-change: transform, opacity;
-}
-
-@keyframes triggerPulseRing {
-  0% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  70%, 100% {
-    transform: scale(1.12, 1.32);
-    opacity: 0;
-  }
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
 }
 
 .ai-chat-trigger:hover {
   transform: translateY(-3px) scale(1.02);
-  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.22);
 }
 
-.avatar-ring {
+.launcher-avatar {
   position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0f172a, #1e293b);
-  border: 2px solid #60a5fa;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.ai-avatar-icon {
-  font-size: 1.15rem;
+.mascot-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .live-status-dot {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: 0;
+  bottom: 0;
   width: 11px;
   height: 11px;
   border-radius: 50%;
   background: #22c55e;
-  border: 2px solid #0f172a;
+  border: 2px solid #ffffff;
 }
 
 .trigger-label {
@@ -550,13 +713,14 @@ onUnmounted(() => {
 .trigger-label strong {
   font-size: 0.88rem;
   font-weight: 800;
+  color: #0f172a;
   letter-spacing: -0.01em;
 }
 
 .trigger-label small {
   font-size: 0.7rem;
-  color: #bfdbfe;
-  font-weight: 500;
+  color: #16a34a;
+  font-weight: 600;
 }
 
 .unread-badge {
@@ -564,7 +728,7 @@ onUnmounted(() => {
   top: -4px;
   right: -4px;
   background: #ef4444;
-  color: #fff;
+  color: #ffffff;
   font-size: 0.7rem;
   font-weight: 800;
   border-radius: 999px;
@@ -574,213 +738,347 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 0 4px;
-  border: 2px solid #fff;
+  border: 2px solid #ffffff;
 }
 
-/* Cửa sổ chat */
+/* ==================== CỬA SỔ CHAT CHUẨN UI THẾ GIỚI DI ĐỘNG ==================== */
 .ai-chat-window {
   position: fixed;
   left: 22px;
-  bottom: 84px;
-  width: 380px;
-  max-width: calc(100vw - 36px);
-  height: 560px;
-  max-height: calc(100vh - 110px);
-  background: #0f172a;
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  border-radius: 20px;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  bottom: 24px;
+  width: 404px;
+  max-width: calc(100vw - 32px);
+  height: 650px;
+  max-height: calc(100vh - 48px);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.2), 0 4px 16px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   z-index: 9999;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
 }
 
-.mobile-back-btn {
-  display: none;
-}
-
-/* Header */
+/* Header trắng sáng tối giản */
 .chat-header {
-  padding: 12px 16px;
-  background: linear-gradient(135deg, #0b1329, #172554);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #eef2f6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .chat-header-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
-.avatar-wrapper {
-  position: relative;
-  width: 38px;
-  height: 38px;
+.header-avatar {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: #1e293b;
-  border: 2px solid #3b82f6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
 .header-titles {
   min-width: 0;
 }
 
-.title-row {
-  display: flex;
+.header-titles h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.header-status {
+  margin: 3px 0 0;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 500;
 }
 
-.title-row h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: #fff;
-  white-space: nowrap;
-}
-
-.online-pill {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.15);
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid rgba(34, 197, 94, 0.3);
-}
-
-.header-titles p {
-  margin: 2px 0 0;
-  font-size: 0.7rem;
-  color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.status-dot-inline {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
 }
 
 .chat-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.header-action-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+.circle-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  border: none;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 0.85rem;
-  text-decoration: none;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
-.header-action-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+.circle-icon-btn svg {
+  width: 17px;
+  height: 17px;
 }
 
-.phone-call-btn {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
+.circle-icon-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  transform: scale(1.05);
 }
 
-.phone-call-btn:hover {
-  background: rgba(245, 158, 11, 0.3);
-  color: #fff;
+/* Vùng thân chat có nền Mesh Gradient xanh trời - tím hồng pastel dịu mắt */
+.chat-body-surface {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse 90% 42% at 22% 6%, rgba(147, 197, 253, 0.65) 0%, rgba(147, 197, 253, 0) 68%),
+    radial-gradient(ellipse 70% 40% at 88% 24%, rgba(232, 197, 248, 0.6) 0%, rgba(232, 197, 248, 0) 70%),
+    linear-gradient(180deg, #eff6ff 0%, #f8fbff 52%, #ffffff 100%);
+  padding: 22px 16px 18px;
 }
 
-.close-btn {
-  font-size: 1.25rem;
-  line-height: 1;
+.chat-body-surface::-webkit-scrollbar {
+  width: 6px;
 }
 
-/* Quick chips */
-.quick-chips-wrapper {
-  background: #090e1c;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 8px 12px;
-}
-
-.quick-chips-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.quick-chips-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.chip-button {
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  color: #93c5fd;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 5px 11px;
+.chat-body-surface::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 999px;
-  white-space: nowrap;
+}
+
+/* ==================== WELCOME HUB CHUẨN TGDĐ ==================== */
+.welcome-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.welcome-hero {
+  padding: 4px 2px 6px;
+}
+
+.time-greeting {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.welcome-headline {
+  margin: 0;
+  font-size: 1.56rem;
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.gradient-accent {
+  display: block;
+  margin-top: 2px;
+  background: linear-gradient(90deg, #2563eb 0%, #9333ea 36%, #ec4899 58%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.welcome-sub {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  color: #334155;
+}
+
+/* Bento Cards */
+.bento-card {
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  font-family: inherit;
 }
 
-.chip-button:hover:not(:disabled) {
-  background: rgba(37, 99, 235, 0.35);
-  border-color: #60a5fa;
-  color: #fff;
-  transform: translateY(-1px);
+.bento-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.12);
+  border-color: rgba(147, 197, 253, 0.85);
 }
 
-.chip-button:disabled {
-  opacity: 0.5;
+.bento-card:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* Messages area */
-.chat-messages {
-  flex: 1;
-  overflow-y: auto;
+.bento-featured {
+  padding: 16px 18px;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.96) 0%, rgba(224, 242, 254, 0.88) 100%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bento-featured strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.bento-featured span {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.bento-grid-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.bento-square {
   padding: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.055);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bento-square-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.bento-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bento-icon-badge svg {
+  width: 18px;
+  height: 18px;
+}
+
+.badge-green {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.badge-amber {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.bento-arrow {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  line-height: 1;
+}
+
+.bento-square strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.bento-square span:last-child {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: #64748b;
+}
+
+/* Hỏi nhanh */
+.quick-ask-section {
+  margin-top: 6px;
+}
+
+.quick-ask-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 10px;
+}
+
+.quick-ask-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-ask-pill {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1d4ed8;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  text-align: left;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.quick-ask-pill:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  transform: translateY(-1px);
+}
+
+.quick-ask-pill.is-compact {
+  font-size: 0.74rem;
+  padding: 6px 11px;
+  border-radius: 999px;
+}
+
+/* ==================== LUỒNG HỘI THOẠI ==================== */
+.chat-thread {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: radial-gradient(circle at top, #131d38 0%, #0b1120 100%);
-}
-
-.chat-messages::-webkit-scrollbar {
-  width: 5px;
-}
-
-.chat-messages::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 999px;
 }
 
 .message-row {
   display: flex;
   gap: 8px;
-  max-width: 90%;
+  max-width: 92%;
 }
 
 .user-row {
@@ -793,84 +1091,83 @@ onUnmounted(() => {
 }
 
 .bot-avatar-tiny {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: #1e3a8a;
-  border: 1px solid #3b82f6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
   flex-shrink: 0;
-  margin-top: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .message-bubble-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .user-row .message-bubble-wrapper {
   align-items: flex-end;
 }
 
-.bot-row .message-bubble-wrapper {
-  align-items: flex-start;
-}
-
 .message-bubble {
-  padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 0.83rem;
-  line-height: 1.45;
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: 0.86rem;
+  line-height: 1.5;
   word-break: break-word;
 }
 
-.user-row .message-bubble {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
-  color: #fff;
-  border-top-right-radius: 4px;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-}
-
 .bot-row .message-bubble {
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #f1f5f9;
-  border-top-left-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-top-left-radius: 6px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
-.message-text :deep(.text-link) {
-  color: #f59e0b;
+.user-row .message-bubble {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-top-right-radius: 6px;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
+
+.message-text :deep(.chat-url-link),
+.message-text :deep(.chat-phone-link) {
+  color: #1d4ed8;
+  font-weight: 700;
   text-decoration: underline;
+  word-break: break-all;
+}
+
+.user-row .message-text :deep(.chat-url-link),
+.user-row .message-text :deep(.chat-phone-link) {
+  color: #fef08a;
 }
 
 .lead-captured-notice {
   margin-top: 8px;
-  padding: 6px 9px;
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  border-radius: 8px;
-  color: #4ade80;
-  font-size: 0.74rem;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.76rem;
   font-weight: 600;
-  line-height: 1.3;
 }
 
 .message-time {
-  font-size: 0.65rem;
-  color: #64748b;
+  font-size: 0.68rem;
+  color: #94a3b8;
   padding: 0 4px;
 }
 
-/* Typing row */
+/* Typing dots */
 .typing-bubble {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 10px 14px;
 }
 
@@ -878,167 +1175,180 @@ onUnmounted(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #60a5fa;
-  animation: typingBounce 1.2s infinite;
+  background: #2563eb;
+  animation: typingBounce 1.2s infinite ease-in-out;
 }
 
 .typing-dot:nth-child(2) {
-  animation-delay: 0.2s;
+  animation-delay: 0.16s;
 }
 
 .typing-dot:nth-child(3) {
-  animation-delay: 0.4s;
+  animation-delay: 0.32s;
+}
+
+.typing-label {
+  font-size: 0.76rem;
+  color: #64748b;
+  margin-left: 4px;
 }
 
 @keyframes typingBounce {
   0%, 80%, 100% {
     transform: translateY(0);
-    opacity: 0.4;
+    opacity: 0.35;
   }
   40% {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
     opacity: 1;
   }
 }
 
-.typing-label {
-  font-size: 0.73rem;
-  color: #94a3b8;
-  margin-left: 4px;
-}
-
-/* Direct Contact Bar inside chat */
-.direct-contact-bar {
-  background: rgba(15, 23, 42, 0.95);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 7px 14px;
+.inline-followup-chips {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.74rem;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
 }
 
-.direct-label {
-  color: #94a3b8;
-}
-
-.hotline-badge {
-  background: rgba(245, 158, 11, 0.18);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fbbf24;
-  padding: 2px 8px;
-  border-radius: 999px;
-  text-decoration: none;
-  font-weight: 700;
-  transition: background 0.2s;
-}
-
-.hotline-badge:hover {
-  background: rgba(245, 158, 11, 0.35);
-  color: #fff;
-}
-
-.zalo-badge {
-  background: rgba(14, 165, 233, 0.18);
-  border: 1px solid rgba(14, 165, 233, 0.45);
-  color: #38bdf8;
-  padding: 2px 8px;
-  border-radius: 999px;
-  text-decoration: none;
-  font-weight: 700;
-  transition: background 0.2s;
-}
-
-.zalo-badge:hover {
-  background: rgba(14, 165, 233, 0.35);
-  color: #fff;
-}
-
-/* Input Area */
+/* ==================== KHUNG NHẬP TIN NHẮN CHUẨN TGDĐ ==================== */
 .chat-input-area {
-  padding: 10px 12px;
-  background: #090e1c;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 14px;
+  background: #ffffff;
+  border-top: 1px solid #eef2f6;
+  flex-shrink: 0;
 }
 
-.chat-input-form {
+.chat-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.input-pill-box {
+  flex: 1;
+  height: 46px;
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  padding: 0 14px 0 6px;
+  background: #ffffff;
+  border: 1.5px solid #93c5fd;
   border-radius: 999px;
-  padding: 4px 6px 4px 14px;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.chat-input-form:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+.input-pill-box:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-.chat-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #fff;
-  font-size: 0.82rem;
+.input-pill-box.is-listening {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
 }
 
-.chat-input::placeholder {
-  color: #64748b;
-}
-
-.send-btn {
-  width: 36px;
-  height: 36px;
+.mic-btn {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   border: none;
-  color: #fff;
-  display: flex;
+  background: #f1f5f9;
+  color: #475569;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.2s, opacity 0.2s;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
-.send-btn:hover:not(:disabled) {
-  transform: scale(1.08);
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+.mic-btn svg {
+  width: 17px;
+  height: 17px;
 }
 
-.send-btn:disabled {
-  opacity: 0.4;
+.mic-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.input-pill-box.is-listening .mic-btn {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.9rem;
+  color: #0f172a;
+  font-family: inherit;
+}
+
+.chat-input::placeholder {
+  color: #94a3b8;
+}
+
+.send-up-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: not-allowed;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Transitions */
+.send-up-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.send-up-btn.is-ready {
+  background: #2563eb;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+
+.send-up-btn.is-ready:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px) scale(1.04);
+}
+
+/* ==================== TRANSITIONS ==================== */
 .chat-panel-enter-active,
 .chat-panel-leave-active {
-  transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chat-panel-enter-from,
 .chat-panel-leave-to {
   opacity: 0;
-  transform: translateY(20px) scale(0.95);
+  transform: translate3d(0, 18px, 0) scale(0.96);
 }
 
 .fade-pop-enter-active,
 .fade-pop-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fade-pop-enter-from,
 .fade-pop-leave-to {
   opacity: 0;
-  transform: translateY(10px) scale(0.9);
+  transform: translate3d(0, 10px, 0) scale(0.94);
 }
 
-/* Mobile responsive (Dành riêng cho màn hình điện thoại) */
+/* ==================== MOBILE FULLSCREEN APP SHEET ==================== */
 @media (max-width: 768px) {
   .ai-greeting-bubble {
     display: none !important;
@@ -1050,74 +1360,29 @@ onUnmounted(() => {
     z-index: 90;
   }
 
-  /* Cửa sổ chat toàn màn hình chuẩn App trên điện thoại */
   .ai-chat-window {
     position: fixed;
     inset: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    top: 0 !important;
-    bottom: 0 !important;
     width: 100vw !important;
     max-width: 100vw !important;
-    height: 100% !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
     border-radius: 0 !important;
     border: none !important;
-    z-index: 99999 !important; /* Đảm bảo đè lên trên tất cả mọi header/bottom bar */
+    z-index: 99999 !important;
     box-shadow: none !important;
   }
 
-  /* Header thanh thoát, hỗ trợ tai thỏ / dynamic island */
   .chat-header {
     padding: max(12px, env(safe-area-inset-top)) 14px 12px;
-    border-radius: 0;
-    background: #0b1329;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 
-  .mobile-back-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    border: none;
-    color: #fff;
-    cursor: pointer;
-    margin-right: 4px;
-    flex-shrink: 0;
-  }
-
-  .back-svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .close-btn {
-    width: 34px;
-    height: 34px;
-    font-size: 1.4rem;
-    background: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
-  }
-
-  /* Khu vực nhập tin nhắn nằm sát đáy có khoảng đệm safe-area-inset-bottom */
   .chat-input-area {
-    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
-    background: #090e1c;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .chat-input-form {
-    padding: 5px 6px 5px 14px;
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   }
 
   .chat-input {
-    font-size: 15px !important; /* Chống phóng to viewport trên iOS */
+    font-size: 16px !important;
   }
 }
 </style>
