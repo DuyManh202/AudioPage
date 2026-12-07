@@ -437,10 +437,12 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { useProductStore } from '../stores/productStore'
 import ProductCard from '../components/product/ProductCard.vue'
 import ComboOffers from '../components/home/ComboOffers.vue'
 
+const route = useRoute()
 const productStore = useProductStore()
 const selectedBrand = ref('all')
 const selectedPrice = ref('all')
@@ -507,6 +509,19 @@ const handleKeydown = (event) => {
     activeDropdown.value = null
   }
 }
+
+const applyRouteQueryFilters = () => {
+  const qCat = typeof route.query.category === 'string' ? route.query.category : ''
+  const qBrand = typeof route.query.brand === 'string' ? route.query.brand : ''
+  if (qCat) {
+    productStore.setCategory(qCat)
+  }
+  if (qBrand && ['all', 'dbacoustic', 'amek'].includes(qBrand)) {
+    selectedBrand.value = qBrand
+  }
+}
+
+watch(() => route.query, applyRouteQueryFilters, { immediate: true })
 
 onMounted(() => {
   window.addEventListener('click', handleGlobalClick)

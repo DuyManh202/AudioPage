@@ -1,30 +1,82 @@
 <template>
   <div class="home-view">
+    <!-- Tầng 1: Hero Showroom có ảnh dàn thật + chuyển nhanh 3 gói -->
     <HomeHero />
 
-    <ComboOffers />
-
-    <!-- Bằng Chứng Thực Tế Khách Hàng Lắp Đặt -->
-    <CustomerProofSection />
-
-    <!-- Khung Showcase Top Thiết Bị & Loa Bán Chạy (Chuẩn 2 cột trên Mobile) -->
-    <section class="speakers-section">
+    <!-- Tầng 2: Lối tắt Danh mục Thiết bị & 2 Thương hiệu Phân phối Chính hãng -->
+    <section class="shortcuts-section" aria-label="Danh mục thiết bị và thương hiệu">
       <div class="container">
-        <div class="hot-showcase-frame" v-reveal>
-          <div class="hot-showcase-header">
-            <div class="hot-header-titles">
-              <span class="hot-kicker">🔥 TUYỂN CHỌN BÁN CHẠY NHẤT TÚ AUDIO</span>
-              <h2 class="hot-title">TOP THIẾT BỊ &amp; LOA KARAOKE BÁN CHẠY</h2>
+        <div class="shortcuts-grid" v-reveal>
+          <router-link
+            v-for="cat in categoryShortcuts"
+            :key="cat.id"
+            :to="cat.to"
+            class="shortcut-card"
+          >
+            <span class="shortcut-icon" aria-hidden="true">{{ cat.icon }}</span>
+            <div class="shortcut-copy">
+              <strong>{{ cat.label }}</strong>
+              <span>{{ cat.count }} sản phẩm</span>
             </div>
-            <router-link to="/san-pham" class="view-all-link">
-              Xem Kho Thiết Bị &rarr;
+          </router-link>
+        </div>
+
+        <div class="brand-strip" v-reveal="70">
+          <router-link to="/san-pham?brand=dbacoustic" class="brand-banner brand-dba">
+            <div class="brand-banner-info">
+              <span class="brand-kicker">PHÂN PHỐI CHÍNH HÃNG</span>
+              <strong>Hệ sinh thái DBacoustic Premium</strong>
+              <p>{{ dbacousticCount }} thiết bị · Đã niêm yết giá bán lẻ công khai &amp; thông số đầy đủ</p>
+            </div>
+            <span class="brand-cta">Xem bảng giá →</span>
+          </router-link>
+
+          <router-link to="/san-pham?brand=amek" class="brand-banner brand-amek">
+            <div class="brand-banner-info">
+              <span class="brand-kicker">ĐỒNG BỘ CHUẨN PHÒNG HÁT</span>
+              <strong>AMEK Audio &amp; Acoustic MMG</strong>
+              <p>{{ amekCount }} thiết bị · Loa Full, Sub, Cục đẩy, Vang số chống hú chuyên sâu</p>
+            </div>
+            <span class="brand-cta">Khám phá ngay →</span>
+          </router-link>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tầng 3: Kệ Thiết Bị Nổi Bật phong cách Dark Studio Navy + 5 Tab lọc nhanh -->
+    <section class="speakers-section" aria-label="Thiết bị karaoke nổi bật">
+      <div class="container">
+        <div class="studio-showcase-frame" v-reveal>
+          <div class="studio-showcase-head">
+            <div class="studio-title-group">
+              <span class="studio-kicker">✦ CHỌN LỌC CHUẨN ÂM HỌC • GIÁ NIÊM YẾT RÕ RÀNG</span>
+              <h2 class="studio-title">Thiết Bị &amp; Loa Karaoke Nổi Bật</h2>
+            </div>
+
+            <router-link :to="activeTabLink" class="studio-view-all">
+              Xem tất cả {{ activeTabCount }} sản phẩm →
             </router-link>
+          </div>
+
+          <div class="studio-tabs" role="tablist" aria-label="Lọc nhanh thiết bị nổi bật">
+            <button
+              v-for="tab in showcaseTabs"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="activeShowcaseTab === tab.id"
+              :class="['studio-tab-btn', { active: activeShowcaseTab === tab.id }]"
+              @click="activeShowcaseTab = tab.id"
+            >
+              <span>{{ tab.label }}</span>
+            </button>
           </div>
 
           <div class="products-grid">
             <ProductCard
-              v-for="item in featuredProducts"
-              :key="item.id"
+              v-for="(item, idx) in showcaseProducts"
+              :key="`${activeShowcaseTab}-${item.id}`"
+              v-reveal="(idx % 4) * 50"
               :product="item"
             />
           </div>
@@ -32,89 +84,114 @@
       </div>
     </section>
 
-    <!-- Công Cụ Tính Âm Học Theo Phòng -->
-    <RoomCalculator />
+    <!-- Tầng 4: 5 Gói Dàn Karaoke Trọn Bộ -->
+    <ComboOffers />
 
-    <!-- Thu Cũ Đổi Mới -->
-    <section class="trade-in-section" id="thu-cu-doi-moi">
+    <!-- Tầng 5: Bento 2 Dịch Vụ Mũi Nhọn (Đặt Lịch Căn Chỉnh + Thu Cũ Đổi Mới) -->
+    <section class="services-bento-section" id="thu-cu-doi-moi" aria-label="Dịch vụ tận nhà Tú Audio">
       <div id="trade-in" aria-hidden="true"></div>
       <div class="container">
-        <div class="trade-in-box" v-reveal>
-          <div class="trade-ring-decor" aria-hidden="true"></div>
-
-          <div class="trade-in-content">
-            <span class="badge-blue">CHÍNH SÁCH ĐỘC QUYỀN</span>
-            <h2>Thu Cũ Đổi Mới — Lên Đời Dàn Không Lo Lỗ</h2>
-            <p>
-              Bác đang có đôi loa cũ, amply cũ hoặc vang cơ rè tiếng mà bỏ thì tiếc, dùng thì chán? Tú Audio hỗ trợ định giá sát giá thị trường để trừ thẳng vào tiền khi lên dàn mới hoặc nâng cấp vang số, micro!
-            </p>
-            <ul class="trade-perks">
-              <li><span class="check">✓</span> Nhận định giá nhanh qua Zalo chỉ bằng ảnh chụp thiết bị</li>
-              <li><span class="check">✓</span> Trừ tiền trực tiếp vào hóa đơn nâng cấp</li>
-              <li><span class="check">✓</span> Kỹ thuật viên mang dàn mới đến tận nhà lắp và nhận thiết bị cũ mang về</li>
+        <div class="services-bento-grid">
+          <!-- Thẻ 1: Đặt Lịch Căn Chỉnh & Thử Dàn Tận Nhà -->
+          <div class="service-card service-schedule" v-reveal="0">
+            <div class="service-top">
+              <span class="service-badge badge-gold-soft">🏠 DỊCH VỤ TẬN NHÀ 300KM</span>
+              <h2>Đặt Lịch Căn Chỉnh Chống Hú &amp; Thử Dàn Tại Nhà</h2>
+              <p>
+                Kỹ sư Tú Audio mang máy đo RTA, phần mềm căn chỉnh vang số và bộ dàn thực tế đến tận phòng khách nhà bác. Hát thử ưng ý mới thanh toán.
+              </p>
+            </div>
+            <ul class="service-points">
+              <li><span class="pt-check">✓</span> Xử lý dứt điểm hú rít, nặng mic, lệch pha loa Sub</li>
+              <li><span class="pt-check">✓</span> Xem lịch tuyến công tác theo tỉnh &amp; chọn giờ trực tiếp</li>
+              <li><span class="pt-check">✓</span> Miễn phí khảo sát và lắp đặt trong bán kính 300km</li>
             </ul>
-            <router-link to="/thu-cu-doi-moi" class="btn-primary">
-              Gửi Ảnh Dàn Cũ Để Định Giá Ngay
-            </router-link>
+            <div class="service-footer">
+              <router-link to="/lich-trinh" class="btn-primary">
+                Xem Lịch &amp; Đặt Giờ Ngay →
+              </router-link>
+            </div>
           </div>
 
-          <div class="trade-side-cards">
-            <div class="trade-stat-card">
-              <span class="ts-num">15 Phút</span>
-              <span class="ts-text">Thẩm định giá thu hồi sát thị trường qua ảnh Zalo</span>
+          <!-- Thẻ 2: Thu Cũ Đổi Mới Lên Đời -->
+          <div class="service-card service-tradein" v-reveal="90">
+            <div class="service-top">
+              <span class="service-badge badge-blue-soft">🔄 CHÍNH SÁCH ĐỘC QUYỀN</span>
+              <h2>Thu Cũ Đổi Mới — Lên Đời Dàn Không Lo Lỗ</h2>
+              <p>
+                Đang có đôi loa cũ, amply cũ hoặc vang cơ rè tiếng? Gửi ảnh qua Zalo để thẩm định giá sát thị trường trong 15 phút và trừ thẳng vào hóa đơn nâng cấp.
+              </p>
             </div>
-            <div class="trade-stat-card">
-              <span class="ts-num">300km</span>
-              <span class="ts-text">Đổi các trực tiếp tại nhà ở Hà Nội &amp; toàn Miền Bắc</span>
+            <ul class="service-points">
+              <li><span class="pt-check">✓</span> Định giá minh bạch qua ảnh Zalo chỉ trong 15 phút</li>
+              <li><span class="pt-check">✓</span> Giữ lại thiết bị nào còn tốt để tiết kiệm chi phí</li>
+              <li><span class="pt-check">✓</span> Mang dàn mới đến lắp và thu hồi đồ cũ ngay tại nhà</li>
+            </ul>
+            <div class="service-footer">
+              <router-link to="/thu-cu-doi-moi" class="btn-outline service-outline-btn">
+                Gửi Ảnh Dàn Cũ Định Giá Ngay →
+              </router-link>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Phễu Tặng Ebook Miễn Phí Toàn Quốc -->
-    <EbookLeadMagnet />
+    <!-- Tầng 6: Bằng Chứng Khách Hàng Thực Tế + Công Cụ Tính Loa Theo Phòng -->
+    <CustomerProofSection />
+    <RoomCalculator />
 
-    <!-- Nỗi Đau & Cam Kết Thật -->
-    <section class="pain-points-section">
+    <!-- Tầng 7: Kiến Thức Chỉnh Vang & Công Trình Thực Tế + Phễu Nhận Ebook -->
+    <section class="knowledge-strip-section" aria-label="Kiến thức âm thanh và công trình thực tế">
       <div class="container">
-        <div class="text-center section-head" v-reveal>
-          <span class="badge-gold">TÔN TRỌNG SỰ THẬT</span>
-          <h2 class="section-title">Tại Sao 90% Khách Hàng Tìm Đến Tú Audio?</h2>
-          <p class="section-desc">
-            Không quảng cáo hoa mỹ, không bán hàng trôi nổi. Chúng tôi giải quyết triệt để từng vấn đề mà người chơi âm thanh thường gặp phải.
-          </p>
+        <div class="kh-strip-head" v-reveal>
+          <div>
+            <span class="kh-strip-kicker">📚 CHIA SẺ TỪ KỸ SƯ ÂM THANH TÚ AUDIO</span>
+            <h2 class="kh-strip-title">Kiến Thức Chỉnh Vang &amp; Chọn Dàn Thực Tế</h2>
+          </div>
+          <router-link to="/kien-thuc" class="kh-strip-more">
+            Xem tất cả bài viết →
+          </router-link>
         </div>
 
-        <div class="pain-grid">
-          <div class="pain-card" v-reveal="0">
-            <span class="card-num">01</span>
-            <div class="pain-icon">🚫</div>
-            <h3>Sợ Hú Rít, Mic Nặng Tiếng</h3>
-            <p>Được căn chỉnh bằng phần mềm âm học chuyên sâu trên vang số K9. Cắt đúng tần số gây cộng hưởng phòng mà không làm mỏng giọng hát.</p>
-          </div>
-
-          <div class="pain-card" v-reveal="90">
-            <span class="card-num">02</span>
-            <div class="pain-icon">💸</div>
-            <h3>Sợ Mua Hớ, Phối Ghép Sai</h3>
-            <p>Rất nhiều bác ghép đẩy yếu kéo loa to dẫn đến méo tiếng, cháy treble. Tú Audio tính toán đủ Headroom công suất để loa bền bỉ 10 năm.</p>
-          </div>
-
-          <div class="pain-card" v-reveal="180">
-            <span class="card-num">03</span>
-            <div class="pain-icon">🚚</div>
-            <h3>Sợ Nghe Ở Shop Hay, Về Nhà Dở</h3>
-            <p>Âm học mỗi phòng khách một khác nhau (kính, gỗ, rèm). Tú Audio chở đồ đến tận nhà, setup theo đúng không gian thực tế của bác.</p>
-          </div>
+        <div class="kh-strip-grid">
+          <article
+            v-for="(art, idx) in latestArticles"
+            :key="art.slug"
+            v-reveal="idx * 70"
+            class="kh-strip-card"
+          >
+            <router-link :to="`/kien-thuc/${art.slug}`" class="kh-strip-thumb">
+              <img
+                :src="art.cover_image || '/images/combos/combo-29tr.webp'"
+                :alt="art.title"
+                loading="lazy"
+                decoding="async"
+                width="420"
+                height="240"
+              />
+              <span class="kh-strip-tag">{{ art.province || 'Kỹ thuật âm thanh' }}</span>
+            </router-link>
+            <div class="kh-strip-body">
+              <h3>
+                <router-link :to="`/kien-thuc/${art.slug}`">{{ art.title }}</router-link>
+              </h3>
+              <p>{{ art.excerpt }}</p>
+              <router-link :to="`/kien-thuc/${art.slug}`" class="kh-strip-read">
+                Đọc hướng dẫn chi tiết →
+              </router-link>
+            </div>
+          </article>
         </div>
       </div>
     </section>
+
+    <EbookLeadMagnet />
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent } from 'vue'
+import { ref, computed, defineAsyncComponent, onMounted } from 'vue'
 import { useProductStore } from '../stores/productStore'
 import HomeHero from '../components/home/HomeHero.vue'
 import ComboOffers from '../components/home/ComboOffers.vue'
@@ -125,333 +202,690 @@ const RoomCalculator = defineAsyncComponent(() => import('../components/home/Roo
 const EbookLeadMagnet = defineAsyncComponent(() => import('../components/home/EbookLeadMagnet.vue'))
 
 const productStore = useProductStore()
+const activeShowcaseTab = ref('featured')
+const latestArticles = ref([
+  {
+    slug: 'cach-chinh-vang-so-chong-hu-rit-hat-nhe-mic',
+    title: 'Cách Chỉnh Vang Số Chống Hú Rít & Hát Nhẹ Mic Chuẩn Phòng Hát Tại Nhà',
+    province: 'Toàn miền Bắc',
+    cover_image: '/images/combos/combo-29tr.webp',
+    excerpt: 'Nguyên nhân 60% nằm ở cách đặt loa và căn chỉnh dải tần trên vang số. Quy trình 5 bước căn chỉnh chống hú rít không làm mỏng giọng.'
+  },
+  {
+    slug: 'phong-25m2-30m2-nen-mua-dan-karaoke-loa-gi',
+    title: 'Phòng Khách 25m² – 30m² Nên Mua Dàn Karaoke Loa Bass 25 Hay Bass 30?',
+    province: 'Hà Nội',
+    cover_image: '/images/combos/combo-24tr.webp',
+    excerpt: 'Phân tích chuẩn âm học giúp bác chọn đúng loa full bass 25 hay bass 30, công suất cục đẩy và loa sub cho phòng khách gia đình 25–30m².'
+  },
+  {
+    slug: 'so-sanh-dan-karaoke-gia-dinh-19-trieu-va-29-trieu',
+    title: 'So Sánh Dàn Karaoke Gia Đình 19 Triệu Và 29 Triệu: Nhà Bác Hợp Bộ Nào?',
+    province: 'Toàn miền Bắc',
+    cover_image: '/images/combos/combo-19tr.webp',
+    excerpt: 'Đặt lên bàn cân chi tiết 2 gói dàn karaoke gia đình bán chạy nhất tại Tú Audio để chọn đúng nhu cầu mà không phải nâng cấp về sau.'
+  }
+])
 
-const featuredProducts = computed(() => {
-  return [...productStore.products]
-    .sort((a, b) => (Number(a?.price) > 0 ? 0 : 1) - (Number(b?.price) > 0 ? 0 : 1))
-    .slice(0, 6)
+onMounted(async () => {
+  try {
+    const mod = await import('../data/articles.json')
+    if (Array.isArray(mod.default) && mod.default.length > 0) {
+      latestArticles.value = mod.default.slice(0, 3)
+    }
+  } catch {
+    // Giữ sẵn 3 bài mặc định
+  }
 })
+
+const isDbacoustic = (p) => {
+  const hay = `${p?.id || ''} ${p?.name || ''} ${p?.badge || ''}`.toLowerCase()
+  return hay.includes('dbacoustic') || hay.includes('dabcoustic')
+}
+
+const sortPricedFirst = (list) => {
+  return [...list].sort((a, b) => {
+    const rankDiff = (Number(a?.price) > 0 ? 0 : 1) - (Number(b?.price) > 0 ? 0 : 1)
+    if (rankDiff !== 0) return rankDiff
+    return Number(b?.reviewsCount || 0) - Number(a?.reviewsCount || 0)
+  })
+}
+
+const dbacousticCount = computed(() => productStore.products.filter(isDbacoustic).length)
+const amekCount = computed(() => productStore.products.filter(p => !isDbacoustic(p)).length)
+
+const countByCat = (catId) => productStore.products.filter(p => p.category === catId).length
+
+const categoryShortcuts = computed(() => [
+  { id: 'loa-full', label: 'Loa Full Karaoke', icon: '🔊', count: countByCat('loa-full'), to: '/san-pham?category=loa-full' },
+  { id: 'loa-sub', label: 'Loa Sub Trầm', icon: '🥁', count: countByCat('loa-sub'), to: '/san-pham?category=loa-sub' },
+  { id: 'cuc-day', label: 'Cục Đẩy Công Suất', icon: '⚡', count: countByCat('cuc-day'), to: '/san-pham?category=cuc-day' },
+  { id: 'vang-so-micro', label: 'Vang Số & Micro', icon: '🎙️', count: countByCat('vang-so-micro'), to: '/san-pham?category=vang-so-micro' },
+  { id: 'phu-kien-nguon', label: 'Nguồn & Phụ Kiện', icon: '🔌', count: countByCat('phu-kien-nguon'), to: '/san-pham?category=phu-kien-nguon' },
+  { id: 'dan-karaoke', label: 'Dàn Trọn Bộ', icon: '🎵', count: productStore.combos.length || 5, to: '/dan-karaoke' }
+])
+
+const showcaseTabs = [
+  { id: 'featured', label: '🔥 Nổi bật nhất', link: '/san-pham' },
+  { id: 'dbacoustic', label: 'DBacoustic Premium', link: '/san-pham?brand=dbacoustic' },
+  { id: 'amek', label: 'AMEK / MMG', link: '/san-pham?brand=amek' },
+  { id: 'cuc-day', label: 'Cục Đẩy', link: '/san-pham?category=cuc-day' },
+  { id: 'vang-so-micro', label: 'Vang Số & Micro', link: '/san-pham?category=vang-so-micro' }
+]
+
+const filteredShowcasePool = computed(() => {
+  const all = productStore.products
+  if (activeShowcaseTab.value === 'dbacoustic') return all.filter(isDbacoustic)
+  if (activeShowcaseTab.value === 'amek') return all.filter(p => !isDbacoustic(p))
+  if (activeShowcaseTab.value === 'cuc-day') return all.filter(p => p.category === 'cuc-day')
+  if (activeShowcaseTab.value === 'vang-so-micro') return all.filter(p => p.category === 'vang-so-micro')
+  return all
+})
+
+const showcaseProducts = computed(() => sortPricedFirst(filteredShowcasePool.value).slice(0, 8))
+const activeTabCount = computed(() => filteredShowcasePool.value.length)
+const activeTabLink = computed(() => showcaseTabs.find(t => t.id === activeShowcaseTab.value)?.link || '/san-pham')
 </script>
 
 <style scoped>
-.speakers-section {
-  padding: 56px 0 68px;
-  background: var(--bg-page);
+/* ==================== TẦNG 2: DANH MỤC & THƯƠNG HIỆU ==================== */
+.shortcuts-section {
+  padding: 28px 0 18px;
+  background: #FFFFFF;
 }
 
-.hot-showcase-frame {
-  position: relative;
-  background: linear-gradient(180deg, #ea580c 0%, #dc2626 100%);
-  border: 1.5px solid #f97316;
-  border-radius: 22px;
-  padding: 24px 22px 26px;
-  box-shadow: 0 20px 44px -16px rgba(220, 38, 38, 0.35);
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.hot-showcase-header {
+.shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  text-decoration: none;
+  color: #0F172A;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+
+.shortcut-card:hover {
+  transform: translateY(-3px);
+  background: #FFFFFF;
+  border-color: #93C5FD;
+  box-shadow: 0 12px 24px -12px rgba(37, 99, 235, 0.25);
+}
+
+.shortcut-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.shortcut-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shortcut-copy strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shortcut-copy span {
+  font-size: 0.72rem;
+  color: #64748B;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.brand-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.brand-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  text-decoration: none;
+  border: 1px solid #E2E8F0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
 }
 
-.hot-header-titles {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.brand-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -14px rgba(15, 23, 42, 0.18);
 }
 
-.hot-kicker {
-  font-size: 0.76rem;
+.brand-dba {
+  background: linear-gradient(110deg, #0F172A 0%, #1E293B 65%, #1E3A8A 100%);
+  border-color: rgba(212, 175, 55, 0.35);
+  color: #FFFFFF;
+}
+
+.brand-amek {
+  background: linear-gradient(110deg, #FFFDF5 0%, #FEF3C7 100%);
+  border-color: #FDE68A;
+  color: #0F172A;
+}
+
+.brand-kicker {
+  display: inline-block;
+  font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #fef08a;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  margin-bottom: 4px;
 }
 
-.hot-title {
-  font-size: clamp(1.32rem, 2.5vw, 1.95rem);
+.brand-dba .brand-kicker { color: #FDE047; }
+.brand-amek .brand-kicker { color: #B45309; }
+
+.brand-banner-info strong {
+  display: block;
+  font-size: 1.02rem;
   font-weight: 900;
-  color: #ffffff;
-  letter-spacing: 0.01em;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  margin-bottom: 3px;
 }
 
-.view-all-link {
+.brand-banner-info p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.brand-dba .brand-banner-info p { color: #CBD5E1; }
+.brand-amek .brand-banner-info p { color: #475569; }
+
+.brand-cta {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.brand-dba .brand-cta {
+  background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
+  color: #0F172A;
+}
+
+.brand-amek .brand-cta {
+  background: #0F172A;
+  color: #FFFFFF;
+}
+
+/* ==================== TẦNG 3: KỆ SẢN PHẨM DARK STUDIO NAVY ==================== */
+.speakers-section {
+  padding: 28px 0 54px;
+  background: #FFFFFF;
+}
+
+.studio-showcase-frame {
+  position: relative;
+  background:
+    radial-gradient(ellipse 65% 45% at 15% 0%, rgba(37, 99, 235, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 0%, rgba(212, 175, 55, 0.16) 0%, transparent 65%),
+    linear-gradient(180deg, #0B1222 0%, #111C33 100%);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 26px;
+  padding: 28px 24px 30px;
+  box-shadow: 0 26px 56px -22px rgba(11, 18, 34, 0.45);
+}
+
+.studio-showcase-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.studio-kicker {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #FDE047;
+  margin-bottom: 6px;
+}
+
+.studio-title {
+  margin: 0;
+  font-size: clamp(1.38rem, 2.5vw, 2rem);
+  font-weight: 900;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.studio-view-all {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #080a10;
-  font-weight: 800;
-  font-size: 0.86rem;
-  padding: 9px 16px;
+  padding: 10px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #fde047 0%, #facc15 55%, #f59e0b 100%);
-  border: 1px solid #fef08a;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
   white-space: nowrap;
-  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.22);
-  transition: filter 0.2s, transform 0.2s;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
-.view-all-link:hover {
-  filter: brightness(1.05);
-  transform: translateX(3px);
+.studio-view-all:hover {
+  background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
+  border-color: #FEF08A;
+  color: #0F172A;
+  transform: translateY(-1px);
+}
+
+.studio-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 22px;
+  scrollbar-width: none;
+}
+
+.studio-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-tab-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #CBD5E1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.studio-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.studio-tab-btn.active {
+  background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
+  border-color: #FEF08A;
+  color: #0F172A;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
 }
 
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.trade-in-section {
-  padding: 58px 0;
-  background: var(--bg-page);
+/* ==================== TẦNG 5: BENTO 2 DỊCH VỤ MŨI NHỌN ==================== */
+.services-bento-section {
+  padding: 56px 0;
+  background: #F8FAFC;
+  border-top: 1px solid #E2E8F0;
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.trade-in-box {
-  position: relative;
-  overflow: hidden;
+.services-bento-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
-  gap: 36px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.service-card {
+  border-radius: 24px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.service-schedule {
+  background: linear-gradient(145deg, #0F172A 0%, #1E3A8A 100%);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #FFFFFF;
+  box-shadow: 0 22px 44px -18px rgba(15, 23, 42, 0.4);
+}
+
+.service-tradein {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  color: #0F172A;
+  box-shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.12);
+}
+
+.service-badge {
+  display: inline-flex;
   align-items: center;
-  background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
-  border: 1.5px solid #bfdbfe;
-  border-radius: var(--radius-xl);
-  padding: 42px;
-  box-shadow: var(--shadow-elevated);
-}
-
-.trade-ring-decor {
-  position: absolute;
-  right: -120px;
-  top: -120px;
-  width: 360px;
-  height: 360px;
-  border-radius: 50%;
-  border: 42px solid rgba(37, 99, 235, 0.06);
-  pointer-events: none;
-}
-
-.trade-in-content h2 {
-  font-size: clamp(1.5rem, 2.8vw, 2.05rem);
-  font-weight: 900;
-  color: #0f172a;
-  margin: 12px 0 12px;
-}
-
-.trade-in-content p {
-  color: #334155;
-  font-size: 0.96rem;
-  line-height: 1.65;
-  margin-bottom: 18px;
-}
-
-.trade-perks {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  margin-bottom: 24px;
-  font-size: 0.9rem;
-  color: #1e293b;
-}
-
-.trade-perks li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.trade-perks .check {
-  color: #16a34a;
-  font-weight: 900;
-}
-
-.trade-side-cards {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.trade-stat-card {
-  background: #ffffff;
-  border: 1px solid #dce4f0;
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  box-shadow: var(--shadow-card);
-}
-
-.ts-num {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #1d4ed8;
-  margin-bottom: 4px;
-}
-
-.ts-text {
-  font-size: 0.86rem;
-  color: #334155;
-  line-height: 1.45;
-}
-
-.pain-points-section {
-  padding: 68px 0 44px;
-  background: #eaf1fb;
-  border-top: 1px solid #dbe6f5;
-}
-
-.text-center {
-  text-align: center;
-}
-
-.section-head {
-  max-width: 700px;
-  margin: 0 auto 40px;
-}
-
-.section-title {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  font-weight: 900;
-  color: #0f172a;
-  margin: 12px 0 8px;
-}
-
-.section-desc {
-  color: #475569;
-  font-size: 0.95rem;
-  margin-top: 8px;
-}
-
-.pain-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-
-.pain-card {
-  position: relative;
-  overflow: hidden;
-  background: #ffffff;
-  border: 1px solid #dce4f0;
-  border-radius: var(--radius-lg);
-  padding: 28px 24px;
-  box-shadow: var(--shadow-card);
-  transition: transform 0.3s var(--ease-spring), border-color 0.25s, box-shadow 0.25s;
-}
-
-.pain-card:hover {
-  transform: translateY(-5px);
-  border-color: #93c5fd;
-  box-shadow: var(--shadow-elevated);
-}
-
-.card-num {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  font-family: var(--font-display);
-  font-size: 2.3rem;
-  font-weight: 700;
-  color: rgba(15, 23, 42, 0.06);
-  line-height: 1;
-}
-
-.pain-icon {
-  font-size: 2rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
   margin-bottom: 14px;
 }
 
-.pain-card h3 {
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin-bottom: 10px;
+.badge-gold-soft {
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #FEF08A;
 }
 
-.pain-card p {
+.badge-blue-soft {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+}
+
+.service-card h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.28rem, 2.2vw, 1.6rem);
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.service-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.service-schedule p { color: #CBD5E1; }
+.service-tradein p { color: #475569; }
+
+.service-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.service-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
   font-size: 0.88rem;
-  color: #475569;
-  line-height: 1.65;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
-@media (max-width: 1100px) {
+.pt-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.service-schedule .pt-check {
+  background: rgba(74, 222, 128, 0.2);
+  color: #4ADE80;
+}
+
+.service-tradein .pt-check {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.service-footer {
+  padding-top: 4px;
+}
+
+.service-outline-btn {
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: #0F172A !important;
+}
+
+.service-outline-btn:hover {
+  background: #1E3A8A !important;
+  border-color: #1E3A8A !important;
+}
+
+/* ==================== TẦNG 7: KIẾN THỨC & CÔNG TRÌNH ==================== */
+.knowledge-strip-section {
+  padding: 58px 0 44px;
+  background: #FFFFFF;
+}
+
+.kh-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kh-strip-kicker {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #1D4ED8;
+  margin-bottom: 6px;
+}
+
+.kh-strip-title {
+  margin: 0;
+  font-size: clamp(1.36rem, 2.4vw, 1.9rem);
+  font-weight: 900;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.kh-strip-more {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #1D4ED8;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kh-strip-more:hover {
+  text-decoration: underline;
+}
+
+.kh-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.kh-strip-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 26px -16px rgba(15, 23, 42, 0.14);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.kh-strip-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 36px -16px rgba(37, 99, 235, 0.2);
+}
+
+.kh-strip-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0F172A;
+}
+
+.kh-strip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s ease;
+}
+
+.kh-strip-card:hover .kh-strip-thumb img {
+  transform: scale(1.04);
+}
+
+.kh-strip-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #FEF08A;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.kh-strip-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.kh-strip-body h3 {
+  margin: 0 0 8px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.38;
+}
+
+.kh-strip-body h3 a {
+  color: #0F172A;
+  text-decoration: none;
+}
+
+.kh-strip-body h3 a:hover {
+  color: #1D4ED8;
+}
+
+.kh-strip-body p {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  line-height: 1.52;
+  color: #64748B;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+.kh-strip-read {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1D4ED8;
+  text-decoration: none;
+}
+
+.kh-strip-read:hover {
+  text-decoration: underline;
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 1120px) {
+  .shortcuts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .products-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 992px) {
-  .pain-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 900px) {
+  .brand-strip,
+  .services-bento-grid,
+  .kh-strip-grid {
+    grid-template-columns: 1fr;
   }
 
-  .trade-in-box {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .speakers-section {
-    padding: 36px 0 44px;
-  }
-
-  .speakers-section .container {
-    padding: 0 10px;
-  }
-
-  .hot-showcase-frame {
-    padding: 16px 10px 16px;
-    border-radius: 16px;
-  }
-
-  .hot-showcase-header {
+  .studio-showcase-head,
+  .kh-strip-head {
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 10px;
-    margin-bottom: 14px;
-    padding-bottom: 12px;
+    align-items: flex-start;
   }
+}
 
-  .hot-title {
-    font-size: 1.18rem;
-  }
-
-  .view-all-link {
-    font-size: 0.78rem;
-    padding: 7px 14px;
-  }
-
-  .products-grid {
+@media (max-width: 680px) {
+  .shortcuts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  .pain-grid {
-    grid-template-columns: 1fr;
+  .shortcut-card {
+    padding: 10px;
+    gap: 8px;
   }
 
-  .trade-in-box {
-    padding: 24px 18px;
-    gap: 22px;
+  .shortcut-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
   }
 
-  .trade-in-content .btn-primary {
-    width: 100%;
+  .brand-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 16px;
   }
 
-  .pain-points-section {
-    padding: 44px 0 24px;
+  .studio-showcase-frame {
+    padding: 18px 14px 20px;
+    border-radius: 20px;
+  }
+
+  .products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .service-card {
+    padding: 22px 18px;
   }
 }
 </style>
