@@ -3,8 +3,6 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
-  "trailingSlash": false,
   "headers": [
     {
       "source": "/index.html",
@@ -63,9 +61,19 @@
     { "source": "/lich-trinh", "destination": "/lich-trinh/index.html" },
     { "source": "/lich-trinh/", "destination": "/lich-trinh/index.html" },
     { "source": "/dan-karaoke", "destination": "/dan-karaoke/index.html" },
+    { "source": "/dan-karaoke/", "destination": "/dan-karaoke/index.html" },
     { "source": "/san-pham", "destination": "/san-pham/index.html" },
+    { "source": "/san-pham/", "destination": "/san-pham/index.html" },
     { "source": "/thu-cu-doi-moi", "destination": "/thu-cu-doi-moi/index.html" },
+    { "source": "/thu-cu-doi-moi/", "destination": "/thu-cu-doi-moi/index.html" },
     { "source": "/kien-thuc", "destination": "/kien-thuc/index.html" },
+    { "source": "/kien-thuc/", "destination": "/kien-thuc/index.html" },
+    { "source": "/kien-thuc/cach-chinh-vang-so-chong-hu-rit-hat-nhe-mic", "destination": "/kien-thuc/cach-chinh-vang-so-chong-hu-rit-hat-nhe-mic/index.html" },
+    { "source": "/kien-thuc/phong-25m2-30m2-nen-mua-dan-karaoke-loa-gi", "destination": "/kien-thuc/phong-25m2-30m2-nen-mua-dan-karaoke-loa-gi/index.html" },
+    { "source": "/kien-thuc/so-sanh-dan-karaoke-gia-dinh-19-trieu-va-29-trieu", "destination": "/kien-thuc/so-sanh-dan-karaoke-gia-dinh-19-trieu-va-29-trieu/index.html" },
+    { "source": "/kien-thuc/co-nen-ghep-vang-so-voi-amply-cu-khong", "destination": "/kien-thuc/co-nen-ghep-vang-so-voi-amply-cu-khong/index.html" },
+    { "source": "/kien-thuc/cong-trinh-doi-bo-cu-len-dan-29-trieu-anh-ngoc-vinh-phuc", "destination": "/kien-thuc/cong-trinh-doi-bo-cu-len-dan-29-trieu-anh-ngoc-vinh-phuc/index.html" },
+    { "source": "/kien-thuc/cong-trinh-lap-dan-karaoke-19-5-trieu-co-hong-phu-tho", "destination": "/kien-thuc/cong-trinh-lap-dan-karaoke-19-5-trieu-co-hong-phu-tho/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
