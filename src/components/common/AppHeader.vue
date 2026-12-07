@@ -27,6 +27,20 @@
           </span>
         </div>
       </div>
+
+      <!-- Dây đèn LED Giáng Sinh nhấp nháy treo tinh tế ngay mép dưới thanh thông báo -->
+      <div
+        v-if="festiveStore.shouldShowDecor && festiveStore.effectiveTheme === 'noel'"
+        class="noel-lights-strand"
+        aria-hidden="true"
+      >
+        <span
+          v-for="idx in 28"
+          :key="idx"
+          class="noel-bulb"
+          :class="`bulb-c-${idx % 4}`"
+        ></span>
+      </div>
     </div>
 
     <div class="main-nav">
@@ -401,6 +415,7 @@ const scrollToEbook = () => {
 }
 
 .top-announcement {
+  position: relative;
   background: linear-gradient(90deg, #1E3A8A 0%, #1D4ED8 52%, #1E3A8A 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
@@ -415,8 +430,87 @@ const scrollToEbook = () => {
 }
 
 .top-announcement.festive-noel {
-  background: linear-gradient(90deg, #14532d 0%, #1e3a8a 50%, #14532d 100%);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.3);
+  background: linear-gradient(90deg, #0f5132 0%, #991b1b 50%, #0f5132 100%);
+  border-bottom: 2px solid rgba(250, 204, 21, 0.6);
+}
+
+/* Dây đèn LED Giáng Sinh lung linh treo dưới mép thanh thông báo */
+.noel-lights-strand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 16px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 0 12px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+
+.noel-bulb {
+  position: relative;
+  width: 8px;
+  height: 11px;
+  margin-top: 2px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  flex-shrink: 0;
+  animation: noelBulbGlow 2.4s ease-in-out infinite;
+}
+
+.noel-bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 3px;
+  border-radius: 1px;
+  background: #14532d;
+}
+
+.noel-bulb.bulb-c-0 {
+  background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+  box-shadow: 0 0 8px 2px rgba(245, 158, 11, 0.65);
+  animation-delay: 0s;
+}
+
+.noel-bulb.bulb-c-1 {
+  background: radial-gradient(circle at 35% 35%, #fecaca, #ef4444);
+  box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.65);
+  animation-delay: 0.6s;
+}
+
+.noel-bulb.bulb-c-2 {
+  background: radial-gradient(circle at 35% 35%, #bae6fd, #0ea5e9);
+  box-shadow: 0 0 8px 2px rgba(14, 165, 233, 0.65);
+  animation-delay: 1.2s;
+}
+
+.noel-bulb.bulb-c-3 {
+  background: radial-gradient(circle at 35% 35%, #bbf7d0, #10b981);
+  box-shadow: 0 0 8px 2px rgba(16, 185, 129, 0.65);
+  animation-delay: 1.8s;
+}
+
+@keyframes noelBulbGlow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (max-width: 768px) {
+  .noel-bulb:nth-child(even) {
+    display: none;
+  }
 }
 
 .top-announcement.festive-sale {
