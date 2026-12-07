@@ -633,18 +633,32 @@ const displayProducts = computed(() => {
     list = list.filter(p => Boolean(p.videoUrl && p.videoUrl.trim()))
   }
 
+  const hasPrice = (item) => (Number(item?.price) > 0 ? 0 : 1)
+
   if (sortBy.value === 'price_asc') {
     list.sort((a, b) => {
-      const pa = Number(a.price) > 0 ? Number(a.price) : Number.MAX_SAFE_INTEGER
-      const pb = Number(b.price) > 0 ? Number(b.price) : Number.MAX_SAFE_INTEGER
-      return pa - pb
+      const rankDiff = hasPrice(a) - hasPrice(b)
+      if (rankDiff !== 0) return rankDiff
+      return Number(a.price || 0) - Number(b.price || 0)
     })
   } else if (sortBy.value === 'price_desc') {
-    list.sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
+    list.sort((a, b) => {
+      const rankDiff = hasPrice(a) - hasPrice(b)
+      if (rankDiff !== 0) return rankDiff
+      return Number(b.price || 0) - Number(a.price || 0)
+    })
   } else if (sortBy.value === 'discount_desc') {
-    list.sort((a, b) => getDiscountRate(b) - getDiscountRate(a))
+    list.sort((a, b) => {
+      const rankDiff = hasPrice(a) - hasPrice(b)
+      if (rankDiff !== 0) return rankDiff
+      return getDiscountRate(b) - getDiscountRate(a)
+    })
   } else {
-    list.sort((a, b) => Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0))
+    list.sort((a, b) => {
+      const rankDiff = hasPrice(a) - hasPrice(b)
+      if (rankDiff !== 0) return rankDiff
+      return Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0)
+    })
   }
 
   return list
@@ -678,7 +692,11 @@ const showTopShowcase = computed(() => {
 
 const topBestSellers = computed(() => {
   return [...productStore.products]
-    .sort((a, b) => Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0))
+    .sort((a, b) => {
+      const rankDiff = (Number(a?.price) > 0 ? 0 : 1) - (Number(b?.price) > 0 ? 0 : 1)
+      if (rankDiff !== 0) return rankDiff
+      return Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0)
+    })
     .slice(0, 4)
 })
 

@@ -583,25 +583,27 @@ const resetFilters = () => {
 
 const filteredProducts = computed(() => {
   const kw = searchQuery.value.toLowerCase().trim()
-  return adminStore.products.filter(p => {
-    const matchesSearch =
-      !kw ||
-      p.name?.toLowerCase().includes(kw) ||
-      p.bassSize?.toLowerCase().includes(kw) ||
-      p.badge?.toLowerCase().includes(kw) ||
-      p.category?.toLowerCase().includes(kw)
+  return adminStore.products
+    .filter(p => {
+      const matchesSearch =
+        !kw ||
+        p.name?.toLowerCase().includes(kw) ||
+        p.bassSize?.toLowerCase().includes(kw) ||
+        p.badge?.toLowerCase().includes(kw) ||
+        p.category?.toLowerCase().includes(kw)
 
-    if (!matchesSearch) return false
-    if (categoryFilter.value !== 'ALL' && p.category !== categoryFilter.value) return false
+      if (!matchesSearch) return false
+      if (categoryFilter.value !== 'ALL' && p.category !== categoryFilter.value) return false
 
-    const disc = getProductDiscount(p)
-    if (saleFilter.value === 'ON_SALE') return disc > 0
-    if (saleFilter.value === 'NO_SALE') return disc === 0
-    if (saleFilter.value === 'WARN') {
-      return p.inStock === false || (Number(p.originalPrice || 0) > 0 && Number(p.originalPrice) < Number(p.price))
-    }
-    return true
-  })
+      const disc = getProductDiscount(p)
+      if (saleFilter.value === 'ON_SALE') return disc > 0
+      if (saleFilter.value === 'NO_SALE') return disc === 0
+      if (saleFilter.value === 'WARN') {
+        return p.inStock === false || (Number(p.originalPrice || 0) > 0 && Number(p.originalPrice) < Number(p.price))
+      }
+      return true
+    })
+    .sort((a, b) => (Number(a?.price) > 0 ? 0 : 1) - (Number(b?.price) > 0 ? 0 : 1))
 })
 
 const getCategoryName = (slug) => {

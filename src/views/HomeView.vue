@@ -126,7 +126,11 @@ const EbookLeadMagnet = defineAsyncComponent(() => import('../components/home/Eb
 
 const productStore = useProductStore()
 
-const featuredProducts = computed(() => productStore.products.slice(0, 6))
+const featuredProducts = computed(() => {
+  return [...productStore.products]
+    .sort((a, b) => (Number(a?.price) > 0 ? 0 : 1) - (Number(b?.price) > 0 ? 0 : 1))
+    .slice(0, 6)
+})
 </script>
 
 <style scoped>

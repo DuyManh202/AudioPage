@@ -2069,7 +2069,7 @@ app.get('/api/v1/products', async (req, res) => {
       sql += ` AND (LOWER(name) LIKE $${params.length} OR LOWER(short_desc) LIKE $${params.length})`
     }
 
-    sql += ' ORDER BY created_at DESC'
+    sql += ' ORDER BY CASE WHEN COALESCE(price, 0) > 0 THEN 0 ELSE 1 END ASC, created_at DESC'
     const result = await query(sql, params)
     let data = result.rows.map(mapProductRow)
 
