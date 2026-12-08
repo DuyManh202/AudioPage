@@ -4,7 +4,8 @@
       'app-header',
       {
         'is-scrolled': isScrolled,
-        'is-compact': isHeaderCompact
+        'is-compact': isHeaderCompact,
+        'is-search-open': isSearchOpen
       }
     ]"
   >
@@ -77,8 +78,15 @@
         </router-link>
 
         <div class="search-wrapper">
-          <!-- Backdrop đóng dropdown khi nhấn ra ngoài -->
-          <div v-if="isSearchOpen" class="search-backdrop" @click="closeSearchDropdown"></div>
+          <!-- Backdrop phủ mờ toàn trang bên dưới Header (Teleport ra body để không bị kẹt trong stacking context của header, giữ phần trên sáng rõ như TGDĐ cả Desktop lẫn Mobile) -->
+          <Teleport to="body">
+            <div
+              v-if="isSearchOpen"
+              class="search-overlay-backdrop"
+              aria-hidden="true"
+              @click="closeSearchDropdown"
+            ></div>
+          </Teleport>
 
           <div class="search-box" :class="{ 'is-active': isSearchOpen }">
             <span class="search-icon" aria-hidden="true" @click="executeSearch" title="Tìm kiếm">
@@ -566,6 +574,13 @@ const scrollToEbook = () => {
   transform: translate3d(0, -34px, 0);
 }
 
+.app-header.is-search-open {
+  z-index: 120 !important;
+  background: #FFFFFF !important;
+  transform: translate3d(0, 0, 0) !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+}
+
 .scroll-progress-track {
   position: absolute;
   left: 0;
@@ -856,17 +871,9 @@ const scrollToEbook = () => {
 
 .search-wrapper {
   flex: 1;
-  max-width: 500px;
+  max-width: 520px;
   position: relative;
-  z-index: 105;
-}
-
-.search-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(2px);
-  z-index: 104;
+  z-index: 125;
 }
 
 .search-box {
@@ -972,16 +979,16 @@ const scrollToEbook = () => {
    ========================================================================== */
 .search-dropdown-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   left: 0;
   right: 0;
-  min-width: 520px;
+  min-width: 560px;
   background: #FFFFFF;
   border: 1px solid #DCE4F0;
   border-radius: 18px;
-  box-shadow: 0 20px 48px -10px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 24px 56px -10px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.04);
   padding: 16px;
-  z-index: 106;
+  z-index: 126;
   max-height: 480px;
   overflow-y: auto;
   animation: searchDrop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1078,17 +1085,18 @@ const scrollToEbook = () => {
 .trending-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .trending-item {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  border-radius: 10px;
-  padding: 8px 10px;
+  border-radius: 11px;
+  padding: 9px 11px;
   text-align: left;
   cursor: pointer;
   transition: all 0.2s;
@@ -1105,18 +1113,16 @@ const scrollToEbook = () => {
   font-weight: 800;
   background: #FEF3C7;
   color: #B45309;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
   white-space: nowrap;
 }
 
 .trend-text {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  color: #1E293B;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #0F172A;
+  line-height: 1.3;
 }
 
 /* Danh sách kết quả gợi ý trực tiếp */
@@ -1776,6 +1782,28 @@ const scrollToEbook = () => {
     min-height: 38px;
     padding: 0 9px;
     font-size: 0.74rem;
+  }
+}
+</style>
+
+<style>
+/* Backdrop toàn màn hình khi mở ô tìm kiếm (Teleport ra body -> nằm dưới Header z-120, phủ mờ toàn bộ phần nội dung phía dưới giống TGDĐ trên cả Desktop & Mobile) */
+.search-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 115;
+  animation: searchBackdropFade 0.2s ease;
+}
+
+@keyframes searchBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 </style>
