@@ -38,9 +38,9 @@
     </div>
     <p class="address-help">Cứ nhập theo cách khách thường nhắn, ví dụ “Đc: Lam Sơn, Tích Sơn, Vĩnh Yên, Vĩnh Phúc”. Không cần ghim bản đồ; nhân viên sẽ gọi hỏi thêm nếu cần số nhà hoặc ngõ.</p>
 
-    <div v-if="coords && distanceKm !== null" :class="['distance-hint', distanceKm <= 300 ? 'in-zone' : 'out-zone']">
-      <span v-if="distanceKm <= 300">
-        ✓ Cách Showroom Tú Audio ~{{ distanceKm }} km (Trong vùng 300km lắp đặt &amp; căn chỉnh tận nhà)
+    <div v-if="coords && distanceKm !== null" :class="['distance-hint', distanceKm <= 50 ? 'in-zone' : 'out-zone']">
+      <span v-if="distanceKm <= 50">
+        ✓ Cách Showroom Tú Audio ~{{ distanceKm }} km (Trong vùng 50km lắp đặt &amp; căn chỉnh tận nhà)
       </span>
       <span v-else>
         ℹ️ Cách Showroom ~{{ distanceKm }} km (Hỗ trợ gửi thiết bị &amp; căn chỉnh từ xa)
@@ -572,7 +572,7 @@ const mountLeafletMap = () => {
 
   applyLeafletStyle(mapStyle.value)
 
-  // Showroom badge + 300km circle
+  // Showroom badge + 50km circle
   const showroomIcon = L.divIcon({
     className: 'gmap-showroom-wrap',
     html: createShowroomPinHtml(),
@@ -587,7 +587,7 @@ const mountLeafletMap = () => {
     .addTo(leafletMap)
 
   L.circle([SHOWROOM_COORDS.lat, SHOWROOM_COORDS.lng], {
-    radius: 300000,
+    radius: 50000,
     color: '#1A73E8',
     weight: 1.3,
     opacity: 0.45,

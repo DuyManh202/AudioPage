@@ -14,7 +14,7 @@
             <span class="kh-kicker">CHIA SẺ TỪ KỸ SƯ ÂM THANH TÚ AUDIO</span>
             <h1 class="kh-title">Kiến Thức Chỉnh Vang Số, Chọn Loa &amp; Công Trình Lắp Đặt Thực Tế</h1>
             <p class="kh-sub">
-              Tổng hợp kinh nghiệm xử lý hú rít, chọn cấu hình dàn karaoke chuẩn diện tích phòng và nhật ký bàn giao thực tế tận nhà khách hàng bán kính 300km.
+              Tổng hợp kinh nghiệm xử lý hú rít, chọn cấu hình dàn karaoke chuẩn diện tích phòng và nhật ký bàn giao thực tế tận nhà khách hàng bán kính 50km.
             </p>
           </div>
           <div class="kh-hero-cta">
@@ -110,7 +110,7 @@
           <div class="kh-cta-text">
             <h2>Cần Kỹ Sư Tư Vấn Cấu Hình Hoặc Căn Chỉnh Chống Hú Tại Nhà?</h2>
             <p>
-              Tú Audio nhận căn chỉnh vang số, nâng cấp thu cũ đổi mới và mang dàn tới hát thử miễn phí trong bán kính 300km quanh Hà Nội &amp; Vĩnh Phúc.
+              Tú Audio nhận căn chỉnh vang số, nâng cấp thu cũ đổi mới và mang dàn tới hát thử miễn phí trong bán kính 50km quanh Hà Nội &amp; Vĩnh Phúc.
             </p>
           </div>
           <div class="kh-cta-btns">

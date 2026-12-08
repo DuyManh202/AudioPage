@@ -202,7 +202,7 @@ router.beforeEach((to, from, next) => {
 const ROUTE_SEO_DEFAULTS = {
   '/': {
     title: 'Tú Audio — Dàn Karaoke Gia Đình & Bộ Dàn Chuẩn Âm Phòng Hát',
-    description: 'Chuyên 5 gói dàn karaoke át chủ bài từ 14.5tr đến 39.5tr, loa full 30, sub 40, vang số chống hú rít. Kỹ sư Tú Audio vận chuyển, lắp đặt và căn chỉnh âm học tận nhà miễn phí bán kính 300km.'
+    description: 'Chuyên 5 gói dàn karaoke át chủ bài từ 14.5tr đến 39.5tr, loa full 30, sub 40, vang số chống hú rít. Kỹ sư Tú Audio vận chuyển, lắp đặt và căn chỉnh âm học tận nhà miễn phí bán kính 50km.'
   },
   '/dan-karaoke': {
     title: '5 Gói Dàn Karaoke Gia Đình Trọn Bộ (14.5tr – 39.5tr) — Tú Audio',
@@ -214,7 +214,7 @@ const ROUTE_SEO_DEFAULTS = {
   },
   '/thu-cu-doi-moi': {
     title: 'Thu Cũ Đổi Mới Dàn Karaoke — Định Giá Nhanh 15 Phút — Tú Audio',
-    description: 'Hỗ trợ thu lại loa cũ, amply cũ, vang cũ giá cao sát thị trường trừ thẳng hóa đơn lên đời dàn karaoke mới tại nhà bán kính 300km.'
+    description: 'Hỗ trợ thu lại loa cũ, amply cũ, vang cũ giá cao sát thị trường trừ thẳng hóa đơn lên đời dàn karaoke mới tại nhà bán kính 50km.'
   }
 }
 

@@ -10,7 +10,7 @@
 ### 1.1. Định vị mô hình kinh doanh
 - **Thương hiệu:** Tú Audio — Chuyên gia âm thanh karaoke gia đình.
 - **Mô hình:** B2C (Bán trực tiếp cho người dùng cuối là gia đình và cá nhân đam mê ca hát/nghe nhạc).
-- **Phạm vi phục vụ lắp đặt trực tiếp:** Bán kính **~300km** quanh trụ sở tại Phố Nguyễn Danh Phương, Phường Vĩnh Yên, Tỉnh Phú Thọ (bao phủ Hà Nội và hầu hết khu vực miền Bắc).
+- **Phạm vi phục vụ lắp đặt trực tiếp:** Bán kính **~50km** quanh trụ sở tại Phố Nguyễn Danh Phương, Phường Vĩnh Yên, Tỉnh Phú Thọ (bao phủ Hà Nội và hầu hết khu vực miền Bắc).
 - **Nhận diện thương hiệu:**
   - Vàng Gold/Cam (`#FCB728`): Màu chủ đạo tạo điểm nhấn ưu đãi, nút kêu gọi hành động (CTA).
   - Xanh Electric Blue (`#2837FC`): Điểm nhấn công nghệ, nút tư vấn kỹ thuật.
@@ -71,8 +71,8 @@ flowchart LR
 ### 3.1. Khối Định Vị & Trang Chủ (`HomeView.vue`, `HomeHero.vue`)
 - **Mục tiêu nghiệp vụ:** Giải tỏa nghi ngờ trong 5 giây đầu tiên bằng thông điệp giải quyết đúng nỗi đau (*"Hát Nhẹ - Sạch Tiếng - Tuyệt Đối Không Hú Rít"*).
 - **Thành phần chức năng:**
-  - Thanh thông báo cam kết lắp đặt & cân chỉnh tận nhà bán kính 300km, hiển thị Hotline kỹ thuật trực tiếp.
-  - Khối Hero giới thiệu nhanh Gói 29 triệu và 3 chỉ số thực chứng (`300km`, `100% trị hú rít`, `24 tháng bảo hành`).
+  - Thanh thông báo cam kết lắp đặt & cân chỉnh tận nhà bán kính 50km, hiển thị Hotline kỹ thuật trực tiếp.
+  - Khối Hero giới thiệu nhanh Gói 29 triệu và 3 chỉ số thực chứng (`50km`, `100% trị hú rít`, `24 tháng bảo hành`).
   - Khối "Tại sao 90% khách hàng tìm đến Tú Audio": Phân tích 3 nỗi đau phổ biến (Sợ hú rít/mic nặng, Sợ phối ghép sai gây cháy treble, Sợ nghe ở shop hay về nhà dở).
 
 ### 3.2. Trưng Bày 2 Gói Dàn Trọn Bộ Át Chủ Bài (`ComboOffers.vue`)

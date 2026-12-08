@@ -37,7 +37,7 @@
         </div>
 
         <div class="trade-note">
-          💡 <strong>Lưu ý:</strong> Áp dụng thu hồi đổi mới trong bán kính 300km quanh Phú Thọ - Hà Nội &amp; Các tỉnh Miền Bắc.
+          💡 <strong>Lưu ý:</strong> Áp dụng thu hồi đổi mới trong bán kính 50km quanh Phú Thọ - Hà Nội &amp; Các tỉnh Miền Bắc.
         </div>
       </div>
 

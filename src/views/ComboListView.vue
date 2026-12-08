@@ -5,7 +5,7 @@
         <span class="badge-gold">CẤU HÌNH ĐỒNG BỘ CHUẨN KỸ THUẬT</span>
         <h1>Các Gói Dàn Karaoke Trọn Bộ Chuyên Nghiệp</h1>
         <p>
-          Cam kết thiết bị chính hãng, công suất đồng bộ, không hú rít, giao và căn chỉnh trực tiếp tại nhà trong phạm vi 300km.
+          Cam kết thiết bị chính hãng, công suất đồng bộ, không hú rít, giao và căn chỉnh trực tiếp tại nhà trong phạm vi 50km.
         </p>
       </div>
     </div>

@@ -56,13 +56,13 @@ export const useFestiveStore = defineStore('festive', {
       }
       switch (this.effectiveTheme) {
         case 'tet':
-          return '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 300km'
+          return '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 50km'
         case 'noel':
-          return '🎄 Mừng Giáng Sinh & Năm Mới — Dàn Karaoke Ấm Áp Gia Đình — Miễn Phí Lắp Đặt & Cân Chỉnh 300km'
+          return '🎄 Mừng Giáng Sinh & Năm Mới — Dàn Karaoke Ấm Áp Gia Đình — Miễn Phí Lắp Đặt & Cân Chỉnh 50km'
         case 'sale':
           return '⚡ ĐẠI TIỆC SIÊU SALE ÂM THANH — Giảm Sốc Đến 10 Triệu/Bộ — Thử Dàn Tận Nhà Ưng Ý Mới Thanh Toán'
         default:
-          return 'Lắp đặt & Cân chỉnh tận nhà miễn phí bán kính 300km quanh Hà Nội - Phú Thọ'
+          return 'Lắp đặt & Cân chỉnh tận nhà miễn phí bán kính 50km quanh Hà Nội - Phú Thọ'
       }
     },
 

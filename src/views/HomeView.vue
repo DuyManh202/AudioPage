@@ -95,7 +95,7 @@
           <!-- Thẻ 1: Đặt Lịch Căn Chỉnh & Thử Dàn Tận Nhà -->
           <div class="service-card service-schedule" v-reveal="0">
             <div class="service-top">
-              <span class="service-badge badge-gold-soft">🏠 DỊCH VỤ TẬN NHÀ 300KM</span>
+              <span class="service-badge badge-gold-soft">🏠 DỊCH VỤ TẬN NHÀ 50KM</span>
               <h2>Đặt Lịch Căn Chỉnh Chống Hú &amp; Thử Dàn Tại Nhà</h2>
               <p>
                 Kỹ sư Tú Audio mang máy đo RTA, phần mềm căn chỉnh vang số và bộ dàn thực tế đến tận phòng khách nhà bác. Hát thử ưng ý mới thanh toán.
@@ -104,7 +104,7 @@
             <ul class="service-points">
               <li><span class="pt-check">✓</span> Xử lý dứt điểm hú rít, nặng mic, lệch pha loa Sub</li>
               <li><span class="pt-check">✓</span> Xem lịch tuyến công tác theo tỉnh &amp; chọn giờ trực tiếp</li>
-              <li><span class="pt-check">✓</span> Miễn phí khảo sát và lắp đặt trong bán kính 300km</li>
+              <li><span class="pt-check">✓</span> Miễn phí khảo sát và lắp đặt trong bán kính 50km</li>
             </ul>
             <div class="service-footer">
               <router-link to="/lich-trinh" class="btn-primary">

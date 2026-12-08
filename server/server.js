@@ -6366,7 +6366,7 @@ const ensureDatabaseSchema = async () => {
             '10m Dây loa bọc giáp đồng nguyên chất + Bộ jack Neutrik',
             'Bộ pin sạc dung lượng cao cho Micro (dùng 2-3 năm không cần mua pin tiểu)',
             'Setup căn chỉnh trực tiếp 1 lần tại nhà & hỗ trợ từ xa suốt đời',
-            'Miễn phí vận chuyển tận nhà trong bán kính 300km'
+            'Miễn phí vận chuyển tận nhà trong bán kính 50km'
           ]
         },
         {
@@ -6395,7 +6395,7 @@ const ensureDatabaseSchema = async () => {
             'Dây loa + Toàn bộ jack canon phụ kiện đi kèm',
             'Bộ pin sạc micro chuyên dụng',
             'Setup căn chỉnh trực tiếp 1 lần tại nhà & hỗ trợ từ xa',
-            'Miễn phí vận chuyển tận nhà trong bán kính 300km'
+            'Miễn phí vận chuyển tận nhà trong bán kính 50km'
           ]
         },
         {
@@ -6425,7 +6425,7 @@ const ensureDatabaseSchema = async () => {
             '10m Dây loa bọc giáp đồng nguyên chất + Bộ jack cắm chuyên dụng',
             'Bộ pin sạc dung lượng cao cho Micro (dùng 2-3 năm)',
             'Căn chỉnh âm học trực tiếp 1 lần tại nhà & hỗ trợ từ xa suốt đời',
-            'Miễn phí vận chuyển và lắp đặt tận nhà trong 300km'
+            'Miễn phí vận chuyển và lắp đặt tận nhà trong 50km'
           ]
         },
         {
@@ -6484,7 +6484,7 @@ const ensureDatabaseSchema = async () => {
             'Dây quang Optical chính hãng kết nối trực tiếp Smart TV',
             '10m Dây loa bọc giáp đồng chống nhiễu',
             'Setup cài đặt âm học chuẩn phòng chung cư tận nơi',
-            'Miễn phí vận chuyển tận nhà trong bán kính 300km'
+            'Miễn phí vận chuyển tận nhà trong bán kính 50km'
           ]
         }
       ]

@@ -22,7 +22,7 @@
         </h1>
 
         <p class="hero-sub">
-          Tú Audio trực tiếp đo đạc âm học phòng khách, phối ghép đồng bộ và mang dàn tới nhà hát thử miễn phí trong bán kính <strong>300km</strong>. Không hay hoàn 100% tiền.
+          Tú Audio trực tiếp đo đạc âm học phòng khách, phối ghép đồng bộ và mang dàn tới nhà hát thử miễn phí trong bán kính <strong>50km</strong>. Không hay hoàn 100% tiền.
         </p>
 
         <div class="hero-ctas">
@@ -37,7 +37,7 @@
 
         <div class="hero-stats">
           <div class="stat-item">
-            <span class="stat-num">300km</span>
+            <span class="stat-num">50km</span>
             <span class="stat-label">Lắp &amp; thử dàn tận nhà</span>
           </div>
           <div class="stat-divider" aria-hidden="true"></div>

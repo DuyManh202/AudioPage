@@ -90,7 +90,7 @@
           <div class="ad-conversion-card">
             <div>
               <strong>Cần anh Tú Audio tư vấn trực tiếp cho phòng khách nhà bác?</strong>
-              <p>Đặt lịch tuyến hỗ trợ tận nhà (bán kính 300km quanh Hà Nội &amp; Vĩnh Phúc) hoặc nhắn Zalo gửi ảnh phòng để nhận cấu hình chuẩn.</p>
+              <p>Đặt lịch tuyến hỗ trợ tận nhà (bán kính 50km quanh Hà Nội &amp; Vĩnh Phúc) hoặc nhắn Zalo gửi ảnh phòng để nhận cấu hình chuẩn.</p>
             </div>
             <div class="ad-conv-btns">
               <router-link to="/lich-trinh" class="btn-primary">🏠 Đặt Lịch Tận Nhà</router-link>

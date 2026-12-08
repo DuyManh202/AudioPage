@@ -92,7 +92,7 @@
           <div class="sim-hero-content">
             <div class="sim-tag">⭐ Chuyên Gia Dàn Karaoke Chuẩn Phòng Hát</div>
             <h2>Hát Nhẹ — Sạch Tiếng — Tuyệt Đối Không Hú Rít</h2>
-            <p>Căn chỉnh tận nhà miễn phí bán kính 300km quanh Hà Nội - Phú Thọ</p>
+            <p>Căn chỉnh tận nhà miễn phí bán kính 50km quanh Hà Nội - Phú Thọ</p>
           </div>
         </div>
       </div>
@@ -275,14 +275,14 @@
             <button
               type="button"
               class="btn-template-chip"
-              @click="form.customTicker = '🎄 Mừng Giáng Sinh & Năm Mới — Trọn Bộ Dàn Hát Ấm Áp Gia Đình — Miễn Phí Cân Chỉnh 300km'"
+              @click="form.customTicker = '🎄 Mừng Giáng Sinh & Năm Mới — Trọn Bộ Dàn Hát Ấm Áp Gia Đình — Miễn Phí Cân Chỉnh 50km'"
             >
               🎄 Câu chúc Noel ấm áp
             </button>
             <button
               type="button"
               class="btn-template-chip"
-              @click="form.customTicker = '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 300km'"
+              @click="form.customTicker = '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 50km'"
             >
               🌸 Câu chúc Tết tài lộc
             </button>
@@ -361,10 +361,10 @@ const previewThemeTitle = computed(() => {
 const simTickerMessage = computed(() => {
   if (form.customTicker && form.customTicker.trim()) return form.customTicker.trim()
   switch (simEffectiveTheme.value) {
-    case 'noel': return '🎄 Mừng Giáng Sinh & Năm Mới — Trọn Bộ Dàn Hát Ấm Áp Gia Đình — Miễn Phí Lắp Đặt & Cân Chỉnh 300km'
-    case 'tet': return '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 300km'
+    case 'noel': return '🎄 Mừng Giáng Sinh & Năm Mới — Trọn Bộ Dàn Hát Ấm Áp Gia Đình — Miễn Phí Lắp Đặt & Cân Chỉnh 50km'
+    case 'tet': return '🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt & Cân Chỉnh Âm Học Tận Nhà Miễn Phí 50km'
     case 'sale': return '⚡ ĐẠI TIỆC SIÊU SALE ÂM THANH — Giảm Sốc Đến 10 Triệu/Bộ — Thử Dàn Tận Nhà'
-    default: return 'Lắp đặt & Cân chỉnh tận nhà miễn phí bán kính 300km quanh Hà Nội - Phú Thọ'
+    default: return 'Lắp đặt & Cân chỉnh tận nhà miễn phí bán kính 50km quanh Hà Nội - Phú Thọ'
   }
 })
 

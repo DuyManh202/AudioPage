@@ -145,7 +145,7 @@ function routeSeoPrerenderPlugin() {
       path: 'thu-cu-doi-moi',
       url: `${SITE_URL}/thu-cu-doi-moi`,
       title: 'Thu Cũ Đổi Mới Dàn Karaoke — Định Giá Nhanh 15 Phút — Tú Audio',
-      description: 'Hỗ trợ thu lại loa cũ, amply cũ, vang cũ giá cao sát thị trường trừ thẳng hóa đơn lên đời dàn karaoke mới tại nhà bán kính 300km.',
+      description: 'Hỗ trợ thu lại loa cũ, amply cũ, vang cũ giá cao sát thị trường trừ thẳng hóa đơn lên đời dàn karaoke mới tại nhà bán kính 50km.',
       image: `${SITE_URL}/images/combos/combo-19tr.png`,
       imageAlt: 'Thu Cũ Đổi Mới Dàn Karaoke Tú Audio',
       priority: '0.8',
@@ -263,7 +263,7 @@ function routeSeoPrerenderPlugin() {
         const html = buildRouteHtml(baseHtml, {
           url,
           title: `${p.name}${priceTxt} | Tú Audio`,
-          description: p.shortDesc || `${p.name} chính hãng tại Tú Audio. Hỗ trợ phối ghép, lắp đặt & căn chỉnh tận nhà bán kính 300km. Hotline/Zalo: 0984.259.898.`,
+          description: p.shortDesc || `${p.name} chính hãng tại Tú Audio. Hỗ trợ phối ghép, lắp đặt & căn chỉnh tận nhà bán kính 50km. Hotline/Zalo: 0984.259.898.`,
           image: absImg,
           imageAlt: p.name,
           ogType: 'product'

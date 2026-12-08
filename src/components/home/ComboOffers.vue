@@ -301,7 +301,7 @@
 
         <div class="tgdd-modal-foot">
           <div class="foot-guarantee">
-            ✓ <strong>Cam kết Tú Audio:</strong> Vận chuyển lắp đặt tận nơi trong bán kính 300km, hát thử tại nhà không hay không lấy tiền!
+            ✓ <strong>Cam kết Tú Audio:</strong> Vận chuyển lắp đặt tận nơi trong bán kính 50km, hát thử tại nhà không hay không lấy tiền!
           </div>
           <button
             type="button"

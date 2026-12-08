@@ -784,7 +784,7 @@ const openCreateModal = () => {
       'Dây quang chất lượng cao truyền tải âm thanh sạch',
       '10m Dây loa bọc giáp đồng nguyên chất + Bộ jack cắm',
       'Setup căn chỉnh trực tiếp 1 lần tại nhà & hỗ trợ từ xa suốt đời',
-      'Miễn phí vận chuyển tận nhà trong bán kính 300km'
+      'Miễn phí vận chuyển tận nhà trong bán kính 50km'
     ]
   })
   isModalOpen.value = true

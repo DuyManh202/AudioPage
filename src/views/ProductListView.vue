@@ -28,7 +28,7 @@
           <div class="trust-divider" aria-hidden="true"></div>
           <div class="trust-item">
             <span class="trust-icon" aria-hidden="true">🚚</span>
-            <span>Miễn Phí Vận Chuyển Bán Kính 300km</span>
+            <span>Miễn Phí Vận Chuyển Bán Kính 50km</span>
           </div>
         </div>
       </div>

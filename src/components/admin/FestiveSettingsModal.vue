@@ -113,7 +113,7 @@
               placeholder="Để trống sẽ tự động dùng câu chúc chuẩn của từng dịp lễ..."
             />
             <div class="input-hint">
-              Ví dụ: <em>🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt &amp; Cân Chỉnh Miễn Phí 300km</em>
+              Ví dụ: <em>🌸 Chúc Mừng Năm Mới — Rộn Ràng Hát Ca — Lắp Đặt &amp; Cân Chỉnh Miễn Phí 50km</em>
             </div>
           </div>
         </div>

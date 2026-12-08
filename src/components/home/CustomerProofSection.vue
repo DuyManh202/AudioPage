@@ -78,7 +78,7 @@
             <div class="g-icon">🛡️</div>
             <div class="g-text">
               <strong>Cam Kết Bảo Toàn Rủi Ro 100%</strong>
-              <p>Kỹ sư chở dàn đến lắp đặt &amp; cân chỉnh tại nhà Bác (bán kính 300km). Hát thử không hay hơn quán hoặc không ưng ý: hoàn tiền 100%, vui vẻ chở về không mất 1 đồng phí.</p>
+              <p>Kỹ sư chở dàn đến lắp đặt &amp; cân chỉnh tại nhà Bác (bán kính 50km). Hát thử không hay hơn quán hoặc không ưng ý: hoàn tiền 100%, vui vẻ chở về không mất 1 đồng phí.</p>
             </div>
           </div>
 

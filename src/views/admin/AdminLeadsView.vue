@@ -66,7 +66,7 @@
         <div class="adm-kpi-info">
           <span class="adm-kpi-label">Lịch Hẹn Thử Tại Nhà</span>
           <span class="adm-kpi-value">{{ adminStore.trialScheduledCount }} lịch hẹn</span>
-          <span class="adm-kpi-meta">Phạm vi lắp đặt 300km</span>
+          <span class="adm-kpi-meta">Phạm vi lắp đặt 50km</span>
         </div>
         <div class="adm-kpi-icon tone-purple">
           <AdminIcon name="calendar" :size="20" />

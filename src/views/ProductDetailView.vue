@@ -119,7 +119,7 @@
 
           <div class="guarantees-grid">
             <div class="g-item">🛡️ Bảo hành 24 tháng</div>
-            <div class="g-item">🚚 Ship tận nhà 300km</div>
+            <div class="g-item">🚚 Ship tận nhà 50km</div>
             <div class="g-item">🎧 Thử âm học tại chỗ</div>
           </div>
         </div>

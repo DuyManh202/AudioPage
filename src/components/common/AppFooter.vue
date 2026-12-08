@@ -35,7 +35,7 @@
         <ul>
           <li>Chính sách thử loa 7 ngày tại nhà</li>
           <li>Bảo hành chính hãng 24 tháng đổi mới lỗi nhà sản xuất</li>
-          <li>Quy trình lắp đặt chuẩn bán kính 300km</li>
+          <li>Quy trình lắp đặt chuẩn bán kính 50km</li>
           <li>Hướng dẫn tự cân chỉnh vang số &amp; micro</li>
         </ul>
       </div>
@@ -49,7 +49,7 @@
               Phố Nguyễn Danh Phương, P. Vĩnh Yên, Phú Thọ
             </a>
           </p>
-          <p>🚚 <strong>Phạm vi phục vụ:</strong> Hà Nội &amp; Toàn bộ các tỉnh Miền Bắc (bán kính 300km)</p>
+          <p>🚚 <strong>Phạm vi phục vụ:</strong> Hà Nội &amp; Toàn bộ các tỉnh Miền Bắc (bán kính 50km)</p>
           <p>
             📞 <strong>Hotline / Zalo:</strong>
             <a :href="CONTACT_INFO.phoneHref" class="footer-phone">{{ CONTACT_INFO.phone }}</a>
