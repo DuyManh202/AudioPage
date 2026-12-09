@@ -73,43 +73,59 @@
             <div class="cal-day-events">
               <!-- Ngày có tuyến anh Tú đi -->
               <template v-if="cell.ownerTrips.length > 0">
-                <div
-                  v-for="ev in cell.ownerTrips.slice(0, 2)"
-                  :key="ev.id"
-                  class="cal-event-pill pill-owner-confirmed"
-                  :title="`${ev.province}${ev.district ? ' - ' + ev.district : ''}`"
-                >
-                  <span class="pill-label">{{ ev.province }}</span>
+                <!-- Desktop: hiện 1 tỉnh đầu + nhãn +N nếu nhiều tuyến (giữ chiều cao 7 ô đều nhau) -->
+                <div class="cal-events-desktop">
+                  <div
+                    class="cal-event-pill pill-owner-confirmed"
+                    :title="cell.ownerTrips.map(t => `${t.province} (${t.startTime}-${t.endTime})`).join(', ')"
+                  >
+                    <span class="pill-label">{{ cell.ownerTrips[0].province }}</span>
+                  </div>
+                  <div v-if="cell.ownerTrips.length > 1" class="cal-more-count">
+                    +{{ cell.ownerTrips.length - 1 }} tuyến nữa
+                  </div>
+                </div>
+
+                <!-- Mobile: hiện số lượng tuyến gọn sắc nét thay vì cắt cụt chữ "Hưn..." / "Thái..." -->
+                <div class="cal-events-mobile">
+                  <span class="mobile-trip-badge">{{ cell.ownerTrips.length }} tuyến</span>
                 </div>
               </template>
 
               <!-- Ngày có khách đã đặt (nhưng không có tuyến cố định) -->
               <template v-else-if="cell.customerBookings.length > 0">
-                <div
-                  v-for="ev in cell.customerBookings.slice(0, 2)"
-                  :key="ev.id"
-                  :class="['cal-event-pill', ev.isConfirmed ? 'pill-owner-confirmed' : 'pill-customer-pending']"
-                >
-                  <span class="pill-label">{{ ev.province }}</span>
+                <div class="cal-events-desktop">
+                  <div
+                    :class="['cal-event-pill', cell.customerBookings[0].isConfirmed ? 'pill-owner-confirmed' : 'pill-customer-pending']"
+                  >
+                    <span class="pill-label">{{ cell.customerBookings[0].province }}</span>
+                  </div>
+                  <div v-if="cell.customerBookings.length > 1" class="cal-more-count">
+                    +{{ cell.customerBookings.length - 1 }} lịch
+                  </div>
+                </div>
+                <div class="cal-events-mobile">
+                  <span class="mobile-booking-badge">{{ cell.customerBookings.length }} lịch</span>
                 </div>
               </template>
 
-              <!-- Ngày từ hôm nay trở đi còn trống -> HIỂN THỊ RÕ "Nhận lịch" ĐỂ KHÁCH KHÔNG TƯỞNG BẬN -->
+              <!-- Ngày từ hôm nay trở đi còn trống -> HIỂN THỊ RÕ "Nhận lịch" -->
               <div v-else-if="!cell.isPast" class="cal-open-badge">
                 <span class="open-dot"></span>
-                <span>Nhận lịch</span>
+                <span class="open-text-desktop">Nhận lịch</span>
+                <span class="open-text-mobile">Trống</span>
               </div>
             </div>
           </button>
         </div>
 
-        <!-- CHI TIẾT NGÀY ĐANG CHỌN — RÕ RÀNG, 1 CHẠM ĐẶT NGAY -->
+        <!-- CHI TIẾT NGÀY ĐANG CHỌN — DẠNG TIMELINE GỌN GÀNG (1 HAY 10 LỊCH ĐỀU XEM ĐẸP) -->
         <div class="selected-day-detail">
           <template v-if="selectedDateStr < todayDate">
             <div class="open-day-box muted-box">
               <div class="open-day-info">
                 <strong>{{ formatDateWithWeekdayVN(selectedDateStr) }} đã qua</strong>
-                <p>Anh/chị bấm chọn từ hôm nay hoặc các ngày có chữ "Nhận lịch" để hẹn anh Tú qua nhà.</p>
+                <p>Anh/chị bấm chọn từ hôm nay hoặc các ngày còn trống để hẹn anh Tú qua nhà.</p>
               </div>
               <button type="button" class="btn-day-action secondary" @click="goToToday">
                 Về hôm nay
@@ -117,44 +133,72 @@
             </div>
           </template>
 
-          <!-- TRƯỜNG HỢP 1: NGÀY ĐANG CHỌN CÓ TUYẾN ANH TÚ ĐI (VD: BẮC NINH) -->
+          <!-- TRƯỜNG HỢP 1: NGÀY ĐANG CHỌN CÓ TUYẾN ANH TÚ ĐI (GOM CHUNG VÀO 1 BẢNG TIMELINE DUY NHẤT) -->
           <template v-else-if="selectedDayOwnerTrips.length > 0">
-            <div
-              v-for="trip in selectedDayOwnerTrips"
-              :key="trip.id"
-              class="trip-day-action-card"
-            >
-              <div class="trip-day-header">
-                <span class="status-pill badge-confirmed">🚗 Tuyến {{ formatDateWithWeekdayVN(selectedDateStr) }}</span>
-                <span class="time-pill">🕒 {{ trip.startTime }} - {{ trip.endTime }}</span>
+            <div class="day-agenda-panel">
+              <!-- Header chung hiển thị 1 lần duy nhất cho cả ngày -->
+              <div class="agenda-panel-head">
+                <div class="agenda-head-left">
+                  <strong class="agenda-date-title">{{ formatDateWithWeekdayVN(selectedDateStr) }}</strong>
+                  <span class="agenda-count-chip">{{ selectedDayOwnerTrips.length }} tuyến công tác</span>
+                </div>
+                <span class="agenda-head-hint">Chọn khung giờ phù hợp để đặt</span>
               </div>
-              <div class="trip-day-loc">
-                <strong>{{ trip.province }}</strong>
-                <span v-if="trip.district"> — {{ trip.district }}</span>
-              </div>
-              <p v-if="trip.note" class="trip-day-note">{{ trip.note }}</p>
 
-              <!-- 2 LỰA CHỌN RÕ RÀNG: GHÉP TUYẾN TỈNH NÀY HOẶC ĐẶT TỈNH KHÁC / NGÀY KHÁC -->
-              <div class="trip-dual-actions">
-                <button type="button" class="btn-day-action primary" @click="prefillFromTrip(trip)">
-                  📅 Đặt tại {{ trip.province }} ({{ formatDateShort(selectedDateStr) }})
-                </button>
-                <button type="button" class="btn-day-action outline" @click="openOtherProvinceModal()">
-                  Tôi ở tỉnh khác / Hẹn ngày khác
-                </button>
-              </div>
-            </div>
+              <!-- Danh sách từng tuyến dạng Timeline gọn, xếp theo giờ sáng → chiều -->
+              <div class="agenda-timeline-list">
+                <div
+                  v-for="trip in sortedSelectedDayOwnerTrips"
+                  :key="trip.id"
+                  class="agenda-trip-row"
+                >
+                  <div class="agenda-time-col">
+                    <span class="agenda-time-start">{{ trip.startTime }}</span>
+                    <span class="agenda-time-end">{{ trip.endTime }}</span>
+                  </div>
 
-            <!-- Hiện thêm các lịch khách đã đặt trong ngày đó nếu có -->
-            <div v-if="selectedDayCustomerBookings.length > 0" class="day-bookings-mini">
-              <div
-                v-for="bk in selectedDayCustomerBookings"
-                :key="bk.id"
-                :class="['mini-booking-row', bk.isConfirmed ? 'is-ok' : 'is-wait']"
-              >
-                <span>{{ bk.isConfirmed ? '✅ Đã xác nhận' : '⏳ Chờ xác nhận' }}</span>
-                <strong>{{ bk.province }}<span v-if="bk.district"> — {{ bk.district }}</span></strong>
-                <span>({{ bk.startTime }})</span>
+                  <div class="agenda-accent-bar" aria-hidden="true"></div>
+
+                  <div class="agenda-info-col">
+                    <div class="agenda-loc-line">
+                      <strong class="agenda-province">{{ trip.province }}</strong>
+                      <span v-if="trip.district" class="agenda-district">{{ trip.district }}</span>
+                    </div>
+                    <p v-if="trip.note" class="agenda-note">{{ trip.note }}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="agenda-book-btn"
+                    @click="prefillFromTrip(trip)"
+                  >
+                    Đặt lịch
+                  </button>
+                </div>
+              </div>
+
+              <!-- Các lịch khách đã đặt trong ngày đó (nếu có) -->
+              <div v-if="selectedDayCustomerBookings.length > 0" class="agenda-bookings-wrap">
+                <div class="agenda-sub-label">Lịch khách đã đặt trong ngày ({{ selectedDayCustomerBookings.length }})</div>
+                <div class="day-bookings-mini">
+                  <div
+                    v-for="bk in selectedDayCustomerBookings"
+                    :key="bk.id"
+                    :class="['mini-booking-row', bk.isConfirmed ? 'is-ok' : 'is-wait']"
+                  >
+                    <span>{{ bk.isConfirmed ? '✅ Đã chốt' : '⏳ Chờ duyệt' }}</span>
+                    <strong>{{ bk.province }}<span v-if="bk.district"> — {{ bk.district }}</span></strong>
+                    <span>({{ bk.startTime }})</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Nút đặt tỉnh khác chỉ hiển thị 1 lần duy nhất ở đáy bảng -->
+              <div class="agenda-panel-footer">
+                <span class="agenda-other-text">Không có tỉnh của anh/chị?</span>
+                <button type="button" class="btn-other-inline" @click="openOtherProvinceModal()">
+                  + Đặt tỉnh khác / Hẹn ngày khác
+                </button>
               </div>
             </div>
           </template>
@@ -627,6 +671,12 @@ const selectedDayEvents = computed(() => {
 
 const selectedDayOwnerTrips = computed(() => {
   return selectedDayEvents.value.filter(ev => ev.entryType === 'OWNER_TRIP')
+})
+
+const sortedSelectedDayOwnerTrips = computed(() => {
+  return [...selectedDayOwnerTrips.value].sort((a, b) =>
+    String(a.startTime || '').localeCompare(String(b.startTime || ''))
+  )
 })
 
 const selectedDayCustomerBookings = computed(() => {
@@ -1128,6 +1178,28 @@ onUnmounted(() => {
   gap: 3px;
 }
 
+.cal-events-desktop {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cal-events-mobile {
+  display: none;
+}
+
+.cal-more-count {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #1d4ed8;
+  padding-left: 3px;
+  white-space: nowrap;
+}
+
+.open-text-mobile {
+  display: none;
+}
+
 .cal-event-pill {
   display: flex;
   align-items: center;
@@ -1232,58 +1304,218 @@ onUnmounted(() => {
   line-height: 1.45;
 }
 
-.trip-day-action-card {
-  background: #eff6ff;
-  border: 1.5px solid #93c5fd;
-  border-radius: 16px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* BẢNG TIMELINE NGÀY ĐANG CHỌN — GỌN SẮC NÉT KHI CÓ 1 HAY NHIỀU LỊCH */
+.day-agenda-panel {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.14);
 }
 
-.trip-day-header {
+.agenda-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agenda-head-left {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.status-pill.badge-confirmed {
-  font-size: 0.78rem;
+.agenda-date-title {
+  font-size: 0.96rem;
   font-weight: 800;
-  background: #007aff;
-  color: #ffffff;
-  padding: 3px 10px;
-  border-radius: 999px;
+  color: #0f172a;
 }
 
-.time-pill {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #0369a1;
-  background: #ffffff;
+.agenda-count-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: #2563eb;
   padding: 3px 9px;
   border-radius: 999px;
 }
 
-.trip-day-loc {
-  font-size: 1.05rem;
+.agenda-head-hint {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.agenda-timeline-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.agenda-trip-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.16s ease;
+}
+
+.agenda-trip-row:last-child {
+  border-bottom: none;
+}
+
+.agenda-trip-row:hover {
+  background: #f8fbff;
+}
+
+.agenda-time-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 46px;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.agenda-time-start {
+  font-size: 0.84rem;
+  font-weight: 800;
   color: #0f172a;
 }
 
-.trip-day-note {
-  margin: 0;
-  font-size: 0.88rem;
-  color: #334155;
-  line-height: 1.45;
+.agenda-time-end {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
 }
 
-.trip-dual-actions {
+.agenda-accent-bar {
+  width: 3.5px;
+  align-self: stretch;
+  min-height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2563eb 0%, #60a5fa 100%);
+  flex-shrink: 0;
+}
+
+.agenda-info-col {
+  flex: 1;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.agenda-loc-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agenda-province {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.agenda-district {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.agenda-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.agenda-book-btn {
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -4px rgba(37, 99, 235, 0.5);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.agenda-book-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.agenda-bookings-wrap {
+  padding: 10px 16px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agenda-sub-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.agenda-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  padding: 10px 16px;
+  background: #fffbeb;
+  border-top: 1px solid #fde68a;
+}
+
+.agenda-other-text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.btn-other-inline {
+  border: 1.5px solid #f59e0b;
+  background: #ffffff;
+  color: #b45309;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease;
+}
+
+.btn-other-inline:hover {
+  background: #fef3c7;
 }
 
 .btn-day-action {
@@ -1835,7 +2067,7 @@ onUnmounted(() => {
 
 @media (max-width: 640px) {
   .schedule-page {
-    padding: 10px 10px 120px;
+    padding: 10px 10px 150px;
     gap: 12px;
   }
 
@@ -1884,23 +2116,66 @@ onUnmounted(() => {
   }
 
   .cal-day-cell {
-    min-height: 62px;
-    padding: 5px 3px;
-    border-radius: 9px;
+    min-height: 58px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    align-items: center;
+  }
+
+  .cal-day-num-row {
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .today-mini-tag {
+    display: none;
   }
 
   .cal-day-num {
-    font-size: 0.86rem;
+    font-size: 0.88rem;
   }
 
-  .cal-event-pill {
-    font-size: 0.6rem;
-    padding: 2px 3px;
+  .cal-events-desktop,
+  .open-text-desktop {
+    display: none;
+  }
+
+  .cal-events-mobile {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .mobile-trip-badge {
+    font-size: 0.58rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: #2563eb;
+    padding: 2px 4px;
+    border-radius: 999px;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .mobile-booking-badge {
+    font-size: 0.58rem;
+    font-weight: 800;
+    color: #92400e;
+    background: #fef3c7;
+    padding: 2px 4px;
+    border-radius: 999px;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .open-text-mobile {
+    display: inline;
   }
 
   .cal-open-badge {
     font-size: 0.58rem;
     gap: 2px;
+    justify-content: center;
   }
 
   .open-dot {
@@ -1908,8 +2183,54 @@ onUnmounted(() => {
     height: 5px;
   }
 
-  .open-day-box,
-  .trip-day-action-card {
+  .agenda-panel-head {
+    padding: 10px 12px;
+  }
+
+  .agenda-head-hint {
+    display: none;
+  }
+
+  .agenda-trip-row {
+    padding: 10px 12px;
+    gap: 9px;
+  }
+
+  .agenda-time-col {
+    min-width: 40px;
+  }
+
+  .agenda-time-start {
+    font-size: 0.78rem;
+  }
+
+  .agenda-time-end {
+    font-size: 0.68rem;
+  }
+
+  .agenda-province {
+    font-size: 0.9rem;
+  }
+
+  .agenda-book-btn {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    min-height: 34px;
+  }
+
+  .agenda-panel-footer {
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .btn-other-inline {
+    width: 100%;
+    text-align: center;
+  }
+
+  .open-day-box {
     padding: 12px;
   }
 
