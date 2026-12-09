@@ -455,107 +455,187 @@
     <!-- MODAL 1: ĐĂNG / SỬA LỊCH ĐI TỈNH CỦA ANH TÚ -->
     <Teleport to="body">
       <Transition name="adm-modal-fade">
-        <div v-if="isTripModalOpen" class="adm-modal-backdrop" @click.self="closeTripModal">
-          <div class="adm-modal-card">
-            <button type="button" class="adm-modal-close" aria-label="Đóng" @click="closeTripModal">&times;</button>
-            <div class="adm-modal-head">
-              <span class="modal-pill-blue">{{ editingTripId ? 'CẬP NHẬT TUYẾN ĐI TỈNH' : 'ĐĂNG LỊCH CÔNG TÁC MỚI' }}</span>
-              <h3>{{ editingTripId ? 'Sửa Lịch Nhận Hỗ Trợ' : 'Đăng Lịch Đi Tỉnh / Nhận Hỗ Trợ' }}</h3>
-              <p>Lịch này hiển thị công khai màu <strong>Xanh Dương</strong> trên trang khách và tự đồng bộ Google Calendar.</p>
+        <div v-if="isTripModalOpen" class="trip-modal-backdrop" @click.self="closeTripModal">
+          <div class="trip-modal-card" role="dialog" aria-modal="true" aria-label="Đăng lịch đi tỉnh">
+            <!-- Header sạch, xếp dọc chuẩn không xung đột CSS global -->
+            <div class="trip-modal-header">
+              <div class="trip-modal-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </div>
+              <div class="trip-modal-heading">
+                <span class="trip-modal-badge">
+                  {{ editingTripId ? 'CẬP NHẬT TUYẾN ĐI TỈNH' : 'ĐĂNG LỊCH CÔNG TÁC MỚI' }}
+                </span>
+                <h3>{{ editingTripId ? 'Sửa Lịch Nhận Hỗ Trợ' : 'Đăng Lịch Đi Tỉnh / Nhận Hỗ Trợ' }}</h3>
+                <p>Hiển thị công khai màu <strong>Xanh Dương</strong> trên trang khách và tự đồng bộ Google Calendar.</p>
+              </div>
+              <button type="button" class="trip-modal-close" aria-label="Đóng" @click="closeTripModal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
 
-            <form @submit.prevent="submitOwnerTrip" class="modal-form">
-              <div class="field-group">
-                <label>Tỉnh / Thành phố nhận hỗ trợ <span class="req">*</span></label>
-                <select
-                  v-model="ownerForm.province"
-                  class="adm-input adm-select"
-                  required
-                  @change="onOwnerProvinceChange"
-                >
-                  <option value="" disabled>
-                    {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
-                  </option>
-                  <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
-                    {{ loc.name }}
-                  </option>
-                </select>
+            <form @submit.prevent="submitOwnerTrip" class="trip-modal-form">
+              <div class="trip-modal-body">
+                <!-- Nhóm 1: Địa điểm & Tuyến đường -->
+                <div class="form-section-box">
+                  <div class="form-section-title">📍 Khu vực &amp; Tuyến đường</div>
+
+                  <div class="field-group">
+                    <label>Tỉnh / Thành phố nhận hỗ trợ <span class="req">*</span></label>
+                    <select
+                      v-model="ownerForm.province"
+                      class="adm-input adm-select"
+                      required
+                      @change="onOwnerProvinceChange"
+                    >
+                      <option value="" disabled>
+                        {{ loadingLocations ? 'Đang tải danh sách Tỉnh / Thành phố...' : '-- Chọn Tỉnh / Thành phố --' }}
+                      </option>
+                      <option v-for="loc in provinceOptions" :key="loc.name" :value="loc.name">
+                        {{ loc.name }}
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="field-group">
+                    <div class="field-label-row">
+                      <label>Quận / Huyện / Tuyến đường</label>
+                      <button v-if="ownerForm.district" type="button" class="btn-clear-field" @click="ownerForm.district = ''">
+                        Xóa nhanh
+                      </button>
+                    </div>
+                    <input
+                      v-model="ownerForm.district"
+                      type="text"
+                      class="adm-input"
+                      placeholder="Chọn nhanh bên dưới hoặc gõ tuyến đường..."
+                    />
+                    <div v-if="ownerForm.province && loadingOwnerDistricts" class="field-hint">
+                      Đang tải danh sách Quận / Huyện...
+                    </div>
+                    <div v-else-if="ownerDistricts.length > 0" class="district-chips">
+                      <button
+                        type="button"
+                        :class="['d-chip', { active: ownerForm.district === 'Toàn tỉnh' }]"
+                        @click="ownerForm.district = ownerForm.district === 'Toàn tỉnh' ? '' : 'Toàn tỉnh'"
+                      >
+                        Toàn tỉnh
+                      </button>
+                      <button
+                        v-for="d in ownerDistricts"
+                        :key="d"
+                        type="button"
+                        :class="['d-chip', { active: isOwnerDistrictSelected(d) }]"
+                        @click="toggleOwnerDistrict(d)"
+                      >
+                        {{ d }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nhóm 2: Thời gian công tác -->
+                <div class="form-section-box">
+                  <div class="form-section-head">
+                    <span class="form-section-title">🗓️ Lịch trình &amp; Khung giờ</span>
+                    <div class="quick-preset-row">
+                      <button
+                        type="button"
+                        class="preset-chip"
+                        :class="{ active: ownerForm.startTime === '08:00' && ownerForm.endTime === '18:00' }"
+                        @click="ownerForm.startTime = '08:00'; ownerForm.endTime = '18:00'"
+                      >
+                        Cả ngày
+                      </button>
+                      <button
+                        type="button"
+                        class="preset-chip"
+                        :class="{ active: ownerForm.startTime === '08:00' && ownerForm.endTime === '12:00' }"
+                        @click="ownerForm.startTime = '08:00'; ownerForm.endTime = '12:00'"
+                      >
+                        Sáng
+                      </button>
+                      <button
+                        type="button"
+                        class="preset-chip"
+                        :class="{ active: ownerForm.startTime === '13:30' && ownerForm.endTime === '18:00' }"
+                        @click="ownerForm.startTime = '13:30'; ownerForm.endTime = '18:00'"
+                      >
+                        Chiều
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field-row-2">
+                    <div class="field-group">
+                      <label>Từ ngày <span class="req">*</span></label>
+                      <input v-model="ownerForm.startDate" type="date" class="adm-input" required @change="syncOwnerEndDate" />
+                    </div>
+                    <div class="field-group">
+                      <label>Đến ngày (cả đợt)</label>
+                      <input v-model="ownerForm.endDate" type="date" class="adm-input" :min="ownerForm.startDate" required />
+                    </div>
+                  </div>
+
+                  <div class="field-row-2">
+                    <div class="field-group">
+                      <label>Từ giờ</label>
+                      <input v-model="ownerForm.startTime" type="time" class="adm-input" required />
+                    </div>
+                    <div class="field-group">
+                      <label>Đến giờ</label>
+                      <input v-model="ownerForm.endTime" type="time" class="adm-input" required />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nhóm 3: Ghi chú công khai -->
+                <div class="form-section-box">
+                  <div class="form-section-title">📝 Ghi chú công khai (hiển thị cho khách)</div>
+                  <div class="quick-note-chips">
+                    <button
+                      type="button"
+                      class="note-chip"
+                      @click="ownerForm.note = 'Nhận lắp đặt dàn karaoke, căn chỉnh vang số chống hú tận nhà'"
+                    >
+                      + Lắp dàn &amp; Căn chỉnh
+                    </button>
+                    <button
+                      type="button"
+                      class="note-chip"
+                      @click="ownerForm.note = 'Hỗ trợ căn chỉnh vang số, xử lý hú rít, đồng pha loa Sub tận nhà'"
+                    >
+                      + Chỉnh vang chống hú
+                    </button>
+                    <button
+                      type="button"
+                      class="note-chip"
+                      @click="ownerForm.note = 'Nhận thu cũ đổi mới loa, amply, nâng cấp vang số tận nơi'"
+                    >
+                      + Thu cũ đổi mới
+                    </button>
+                  </div>
+                  <textarea
+                    v-model="ownerForm.note"
+                    rows="2"
+                    class="adm-input adm-textarea"
+                    placeholder="VD: Nhận lắp đặt, căn chỉnh vang số, thu cũ đổi mới dàn karaoke..."
+                  ></textarea>
+                </div>
+
+                <div v-if="ownerFeedback.message" :class="['modal-alert', ownerFeedback.type]">
+                  {{ ownerFeedback.message }}
+                </div>
               </div>
 
-              <div class="field-group">
-                <div class="field-label-row">
-                  <label>Quận / Huyện / Tuyến đường</label>
-                  <button v-if="ownerForm.district" type="button" class="btn-clear-field" @click="ownerForm.district = ''">
-                    Xóa nhanh
-                  </button>
-                </div>
-                <input
-                  v-model="ownerForm.district"
-                  type="text"
-                  class="adm-input"
-                  placeholder="Chọn nhanh bên dưới hoặc gõ tuyến đường..."
-                />
-                <div v-if="ownerForm.province && loadingOwnerDistricts" class="field-hint">
-                  Đang tải danh sách Quận / Huyện...
-                </div>
-                <div v-else-if="ownerDistricts.length > 0" class="district-chips">
-                  <button
-                    type="button"
-                    :class="['d-chip', { active: ownerForm.district === 'Toàn tỉnh' }]"
-                    @click="ownerForm.district = ownerForm.district === 'Toàn tỉnh' ? '' : 'Toàn tỉnh'"
-                  >
-                    Toàn tỉnh
-                  </button>
-                  <button
-                    v-for="d in ownerDistricts"
-                    :key="d"
-                    type="button"
-                    :class="['d-chip', { active: isOwnerDistrictSelected(d) }]"
-                    @click="toggleOwnerDistrict(d)"
-                  >
-                    {{ d }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label>Từ ngày <span class="req">*</span></label>
-                  <input v-model="ownerForm.startDate" type="date" class="adm-input" required @change="syncOwnerEndDate" />
-                </div>
-                <div class="field-group">
-                  <label>Đến ngày (cả đợt)</label>
-                  <input v-model="ownerForm.endDate" type="date" class="adm-input" :min="ownerForm.startDate" required />
-                </div>
-              </div>
-
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label>Từ giờ</label>
-                  <input v-model="ownerForm.startTime" type="time" class="adm-input" required />
-                </div>
-                <div class="field-group">
-                  <label>Đến giờ</label>
-                  <input v-model="ownerForm.endTime" type="time" class="adm-input" required />
-                </div>
-              </div>
-
-              <div class="field-group">
-                <label>Ghi chú công khai (hiển thị cho khách)</label>
-                <textarea
-                  v-model="ownerForm.note"
-                  rows="2"
-                  class="adm-input adm-textarea"
-                  placeholder="VD: Nhận lắp đặt, căn chỉnh vang số, thu cũ đổi mới dàn karaoke..."
-                ></textarea>
-              </div>
-
-              <div v-if="ownerFeedback.message" :class="['modal-alert', ownerFeedback.type]">
-                {{ ownerFeedback.message }}
-              </div>
-
-              <div class="modal-footer-btns">
-                <button type="button" class="btn-act neutral" @click="closeTripModal">Đóng</button>
+              <div class="trip-modal-footer">
+                <button type="button" class="btn-modal-cancel" @click="closeTripModal">Hủy bỏ</button>
                 <button type="submit" class="btn-submit-blue" :disabled="submittingOwner">
                   {{ submittingOwner ? 'Đang lưu...' : (editingTripId ? '💾 Lưu Thay Đổi' : '🚗 Đăng Lịch Công Tác') }}
                 </button>
@@ -566,67 +646,87 @@
       </Transition>
     </Teleport>
 
-    <!-- MODAL 2: CÀI ĐẶT GOOGLE CALENDAR (GỌN GÀNG, KHÔNG CHIẾM MÀN HÌNH CHÍNH) -->
+    <!-- MODAL 2: CÀI ĐẶT GOOGLE CALENDAR (GỌN GÀNG, ĐỒNG BỘ PHONG CÁCH) -->
     <Teleport to="body">
       <Transition name="adm-modal-fade">
-        <div v-if="isSettingsModalOpen" class="adm-modal-backdrop" @click.self="closeSettingsModal">
-          <div class="adm-modal-card">
-            <button type="button" class="adm-modal-close" aria-label="Đóng" @click="closeSettingsModal">&times;</button>
-            <div class="adm-modal-head">
-              <span class="modal-pill-blue">ĐỒNG BỘ GOOGLE CALENDAR</span>
-              <h3>Cài Đặt Kết Nối Google Calendar</h3>
+        <div v-if="isSettingsModalOpen" class="trip-modal-backdrop" @click.self="closeSettingsModal">
+          <div class="trip-modal-card" role="dialog" aria-modal="true" aria-label="Cài đặt kết nối Google Calendar">
+            <div class="trip-modal-header">
+              <div class="trip-modal-icon is-emerald" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </div>
+              <div class="trip-modal-heading">
+                <span class="trip-modal-badge">ĐỒNG BỘ GOOGLE CALENDAR</span>
+                <h3>Cài Đặt Kết Nối Google Calendar</h3>
+                <p>Tự động đẩy lịch công tác &amp; lịch khách đặt 2 chiều sang lịch điện thoại.</p>
+              </div>
+              <button type="button" class="trip-modal-close" aria-label="Đóng" @click="closeSettingsModal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
 
-            <form @submit.prevent="saveScheduleSettings" class="modal-form">
-              <div class="modal-alert" :class="googleCalendar.autoSyncEnabled ? 'success' : 'warn'">
-                {{
-                  googleCalendar.hasServiceAccount
-                    ? '✅ Đã kết nối Google Calendar API v3 (Service Account) — Tự đẩy lịch & đổi màu 2 chiều.'
-                    : googleCalendar.embedUrl
-                      ? 'ℹ️ Đã nhúng lịch xem. Nạp file JSON Service Account bên dưới nếu muốn tự đẩy lịch 2 chiều.'
-                      : '⚠️ Chưa cấu hình Google Calendar.'
-                }}
-              </div>
-
-              <div class="ics-copy-row">
-                <div class="ics-text">
-                  <strong>Link đồng bộ điện thoại (.ics):</strong>
-                  <code>{{ googleCalendar.icsFeedUrl }}</code>
+            <form @submit.prevent="saveScheduleSettings" class="trip-modal-form">
+              <div class="trip-modal-body">
+                <div class="modal-alert" :class="googleCalendar.autoSyncEnabled ? 'success' : 'warn'">
+                  {{
+                    googleCalendar.hasServiceAccount
+                      ? '✅ Đã kết nối Google Calendar API v3 (Service Account) — Tự đẩy lịch & đổi màu 2 chiều.'
+                      : googleCalendar.embedUrl
+                        ? 'ℹ️ Đã nhúng lịch xem. Nạp file JSON Service Account bên dưới nếu muốn tự đẩy lịch 2 chiều.'
+                        : '⚠️ Chưa cấu hình Google Calendar.'
+                  }}
                 </div>
-                <button type="button" class="btn-act blue-outline" @click="copyText(googleCalendar.icsFeedUrl, 'Đã copy link .ics!')">
-                  Copy .ics
-                </button>
+
+                <div class="ics-copy-row">
+                  <div class="ics-text">
+                    <strong>Link đồng bộ điện thoại (.ics):</strong>
+                    <code>{{ googleCalendar.icsFeedUrl }}</code>
+                  </div>
+                  <button type="button" class="btn-act blue-outline" @click="copyText(googleCalendar.icsFeedUrl, 'Đã copy link .ics!')">
+                    Copy .ics
+                  </button>
+                </div>
+
+                <div class="form-section-box">
+                  <div class="field-group">
+                    <label>Google Calendar ID (hoặc Gmail lịch công tác)</label>
+                    <input v-model="settingsForm.calendarId" type="text" class="adm-input" placeholder="VD: ...@group.calendar.google.com" />
+                  </div>
+
+                  <div class="field-group">
+                    <label>Link nhúng Google Calendar (Embed URL)</label>
+                    <input v-model="settingsForm.embedUrl" type="text" class="adm-input" placeholder="Dán link embed hoặc để trống tự tạo từ Calendar ID" />
+                  </div>
+
+                  <div class="field-group">
+                    <label>Nạp file khóa Google Service Account (.json)</label>
+                    <input type="file" accept=".json,application/json" class="adm-input" @change="onServiceAccountFileChange" />
+                    <span v-if="settingsForm.serviceAccountFileName" class="field-hint">
+                      Đã chọn: <strong>{{ settingsForm.serviceAccountFileName }}</strong>
+                    </span>
+                  </div>
+
+                  <div class="field-group">
+                    <label>Đổi mã bí mật dự phòng (để trống nếu giữ nguyên)</label>
+                    <input v-model="settingsForm.newSecret" type="password" class="adm-input" placeholder="Tối thiểu 4 ký tự..." autocomplete="new-password" />
+                  </div>
+                </div>
+
+                <div v-if="settingsFeedback.message" :class="['modal-alert', settingsFeedback.type]">
+                  {{ settingsFeedback.message }}
+                </div>
               </div>
 
-              <div class="field-group">
-                <label>Google Calendar ID (hoặc Gmail lịch công tác)</label>
-                <input v-model="settingsForm.calendarId" type="text" class="adm-input" placeholder="VD: ...@group.calendar.google.com" />
-              </div>
-
-              <div class="field-group">
-                <label>Link nhúng Google Calendar (Embed URL)</label>
-                <input v-model="settingsForm.embedUrl" type="text" class="adm-input" placeholder="Dán link embed hoặc để trống tự tạo từ Calendar ID" />
-              </div>
-
-              <div class="field-group">
-                <label>Nạp file khóa Google Service Account (.json)</label>
-                <input type="file" accept=".json,application/json" class="adm-input" @change="onServiceAccountFileChange" />
-                <span v-if="settingsForm.serviceAccountFileName" class="field-hint">
-                  Đã chọn: <strong>{{ settingsForm.serviceAccountFileName }}</strong>
-                </span>
-              </div>
-
-              <div class="field-group">
-                <label>Đổi mã bí mật dự phòng (để trống nếu giữ nguyên)</label>
-                <input v-model="settingsForm.newSecret" type="password" class="adm-input" placeholder="Tối thiểu 4 ký tự..." autocomplete="new-password" />
-              </div>
-
-              <div v-if="settingsFeedback.message" :class="['modal-alert', settingsFeedback.type]">
-                {{ settingsFeedback.message }}
-              </div>
-
-              <div class="modal-footer-btns">
-                <button type="button" class="btn-act neutral" @click="closeSettingsModal">Đóng</button>
+              <div class="trip-modal-footer">
+                <button type="button" class="btn-modal-cancel" @click="closeSettingsModal">Đóng</button>
                 <button type="submit" class="btn-submit-blue" :disabled="savingSettings">
                   {{ savingSettings ? 'Đang lưu...' : '💾 Lưu Cài Đặt' }}
                 </button>
@@ -1951,94 +2051,226 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-/* MODALS */
-.adm-modal-backdrop {
+/* MODALS HIỆN ĐẠI — TÁCH BIỆT HOÀN TOÀN KHỎI GLOBAL admin.css */
+.trip-modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: 16px;
   z-index: 2500;
   box-sizing: border-box;
 }
 
-.adm-modal-card {
+.trip-modal-card {
   background: #ffffff;
-  border-radius: 20px;
-  max-width: 540px;
+  border: 1px solid #e2e8f0;
+  border-radius: 22px;
+  max-width: 580px;
   width: 100%;
   max-height: 92dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   position: relative;
   box-sizing: border-box;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.32), 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
-.adm-modal-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 10px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 1.4rem;
-  cursor: pointer;
+.trip-modal-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 54px 18px 22px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 60%, #ffffff 100%);
+  border-bottom: 1px solid #e2e8f0;
+  position: relative;
+  flex-shrink: 0;
 }
 
-.adm-modal-head {
-  margin-bottom: 14px;
+.trip-modal-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.5);
 }
 
-.modal-pill-blue {
-  display: inline-block;
-  font-size: 0.7rem;
+.trip-modal-icon.is-emerald {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 8px 18px -6px rgba(5, 150, 105, 0.45);
+}
+
+.trip-modal-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.trip-modal-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.trip-modal-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  white-space: nowrap;
+  font-size: 0.68rem;
   font-weight: 800;
+  letter-spacing: 0.05em;
   color: #1d4ed8;
-  background: #eff6ff;
+  background: #dbeafe;
   border: 1px solid #bfdbfe;
   padding: 3px 10px;
   border-radius: 999px;
+  line-height: 1.3;
 }
 
-.adm-modal-head h3 {
-  margin: 8px 0 4px;
+.trip-modal-heading h3 {
+  margin: 0;
   font-size: 1.18rem;
   font-weight: 800;
   color: #0f172a;
-  padding-right: 36px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
-.adm-modal-head p {
+.trip-modal-heading p {
   margin: 0;
-  font-size: 0.84rem;
-  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #475569;
 }
 
-.modal-form {
+.trip-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.trip-modal-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.trip-modal-close:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  transform: rotate(90deg);
+}
+
+.trip-modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.trip-modal-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.form-section-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.form-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.form-section-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e293b;
+  letter-spacing: -0.01em;
+}
+
+.quick-preset-row,
+.quick-note-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-chip,
+.note-chip {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  font-family: inherit;
+}
+
+.preset-chip:hover,
+.note-chip:hover {
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.preset-chip.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }
 
 .field-group {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .field-group label {
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #334155;
 }
 
 .field-label-row {
@@ -2050,8 +2282,8 @@ onUnmounted(() => {
 .btn-clear-field {
   border: none;
   background: transparent;
-  color: #007aff;
-  font-size: 0.76rem;
+  color: #2563eb;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2061,35 +2293,38 @@ onUnmounted(() => {
 .field-row-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .adm-input {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 42px;
-  padding: 9px 11px;
-  border-radius: 10px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 12px;
   border: 1.5px solid #cbd5e1;
-  background: #f8fafc;
+  background: #ffffff;
   color: #0f172a;
-  font-size: 16px;
+  font-size: 0.92rem;
+  font-weight: 500;
   outline: none;
   box-sizing: border-box;
   -webkit-appearance: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .adm-input:focus {
   background: #ffffff;
-  border-color: #007aff;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.14);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.14);
 }
 
 .adm-textarea {
-  min-height: 68px;
+  min-height: 76px;
   resize: vertical;
   font-family: inherit;
+  line-height: 1.5;
 }
 
 .adm-select {
@@ -2097,37 +2332,43 @@ onUnmounted(() => {
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 11px center;
-  padding-right: 32px;
+  background-position: right 12px center;
+  padding-right: 34px;
 }
 
 .district-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   max-height: 112px;
   overflow-y: auto;
-  padding: 6px;
-  border-radius: 10px;
-  background: #f8fafc;
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffffff;
   border: 1px solid #e2e8f0;
 }
 
 .d-chip {
   border: 1px solid #cbd5e1;
-  background: #ffffff;
+  background: #f8fafc;
   color: #334155;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 4px 11px;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.d-chip:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
 }
 
 .d-chip.active {
-  background: #007aff;
+  background: #2563eb;
   color: #ffffff;
-  border-color: #007aff;
+  border-color: #2563eb;
 }
 
 .field-hint {
@@ -2136,8 +2377,8 @@ onUnmounted(() => {
 }
 
 .modal-alert {
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
@@ -2154,8 +2395,8 @@ onUnmounted(() => {
   gap: 8px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 9px 11px;
+  border-radius: 12px;
+  padding: 10px 12px;
   flex-wrap: wrap;
 }
 
@@ -2168,37 +2409,80 @@ onUnmounted(() => {
   word-break: break-all;
 }
 
-.ics-text code { color: #007aff; font-weight: 700; }
+.ics-text code { color: #2563eb; font-weight: 700; }
 
-.modal-footer-btns {
+.trip-modal-footer {
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.btn-modal-cancel {
+  min-width: 104px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  font-family: inherit;
+}
+
+.btn-modal-cancel:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .btn-submit-blue {
   flex: 1;
   min-height: 44px;
-  background: #007aff;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
   border: none;
-  border-radius: 11px;
-  padding: 10px 16px;
+  border-radius: 12px;
+  padding: 10px 20px;
   font-size: 0.92rem;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.5);
+  transition: filter 0.18s ease, transform 0.18s ease;
+  font-family: inherit;
+}
+
+.btn-submit-blue:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
 
 .btn-submit-blue:disabled { opacity: 0.65; cursor: not-allowed; }
 
 .adm-modal-fade-enter-active,
 .adm-modal-fade-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity 0.2s ease;
+}
+
+.adm-modal-fade-enter-active .trip-modal-card,
+.adm-modal-fade-leave-active .trip-modal-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .adm-modal-fade-enter-from,
 .adm-modal-fade-leave-to {
   opacity: 0;
+}
+
+.adm-modal-fade-enter-from .trip-modal-card,
+.adm-modal-fade-leave-to .trip-modal-card {
+  transform: translateY(14px) scale(0.97);
 }
 
 /* RESPONSIVE TABLET & MOBILE */
@@ -2290,13 +2574,35 @@ onUnmounted(() => {
     padding: 1px 3px;
   }
 
-  .adm-modal-backdrop {
+  .trip-modal-backdrop {
     padding: 10px;
   }
 
-  .adm-modal-card {
-    padding: 18px 15px;
-    border-radius: 16px;
+  .trip-modal-card {
+    border-radius: 18px;
+  }
+
+  .trip-modal-header {
+    padding: 16px 48px 14px 16px;
+    gap: 10px;
+  }
+
+  .trip-modal-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .trip-modal-body {
+    padding: 14px 16px;
+  }
+
+  .trip-modal-footer {
+    padding: 12px 16px;
+  }
+
+  .adm-input {
+    font-size: 16px;
   }
 
   .field-row-2,
