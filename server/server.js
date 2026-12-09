@@ -1495,6 +1495,16 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       let fastCandidate = ''
 
       if (
+        normText.includes('day nghe') || normText.includes('hoc nghe') || normText.includes('dao tao') ||
+        normText.includes('khoa hoc') || normText.includes('hoc vien') || normText.includes('theo hoc') ||
+        normText.includes('hoc chinh vang') || normText.includes('day chinh vang') ||
+        normText.includes('hoc am thanh') || normText.includes('day am thanh') ||
+        normText.includes('hoc sua') || normText.includes('nhan hoc')
+      ) {
+        fastCandidate = hasKnownPhone
+          ? 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi với bác chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi hoặc nhắn trực tiếp Zalo anh Tú 0984.259.898 để trao đổi cụ thể nhé!'
+          : 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi/nhắn Zalo trực tiếp anh Tú 0984.259.898 hoặc nhắn em xin số Zalo để anh Tú liên hệ lại nhé!'
+      } else if (
         normText.includes('nang tieng') &&
         (normText.includes('thu tu') || normText.includes('ket noi') || normText.includes('dau noi') || normText.includes('cach dau') || normText.includes('cach cam') || (normText.includes('vang') && (normText.includes('day') || normText.includes('mic'))))
       ) {

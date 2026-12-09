@@ -55,6 +55,19 @@ export const checkDeterministicAiResponse = (message) => {
     }
   }
 
+  // 0.2 Khách hỏi dạy nghề / đào tạo / khóa học âm thanh -> Khẳng định CÓ nhận đào tạo, không tư vấn khóa học, chuyển thẳng liên hệ anh Tú
+  if (
+    norm.includes('day nghe') || norm.includes('hoc nghe') || norm.includes('dao tao') ||
+    norm.includes('khoa hoc') || norm.includes('hoc vien') || norm.includes('theo hoc') ||
+    norm.includes('hoc chinh vang') || norm.includes('day chinh vang') ||
+    norm.includes('hoc am thanh') || norm.includes('day am thanh') || norm.includes('nhan hoc')
+  ) {
+    return {
+      type: 'TRAINING_HANDOFF',
+      reply: 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi hoặc kết bạn Zalo trực tiếp anh Tú 0984.259.898 (hoặc nhắn em xin số Zalo để anh Tú liên hệ lại) nhé!'
+    }
+  }
+
   // 1. Vang số CM x16+ và PF K9
   if (
     norm.includes('cm x16') || norm.includes('cmx16') || norm.includes('x16+') || norm.includes('x16') ||
@@ -426,6 +439,7 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
    - THU MUA DÀN CŨ, NÂNG CẤP ĐỒ CŨ & THU CŨ ĐỔI MỚI: Khẳng định bên em CÓ nhận thu mua dàn âm thanh cũ và thu cũ đổi mới (cấm từ chối). Bắt buộc gửi kèm link đăng ký định giá trực tiếp https://www.amek.io.vn/thu-cu-doi-moi và mở lối xin số Zalo gửi ảnh bộ dàn cho khách ngại điền web, đồng thời luôn ưu tiên giữ lại món đồ nào còn tốt để tiết kiệm tiền cho khách.
    - ĐÃ CÓ VANG SỐ THÌ KHÔNG CẦN LỌC XÌ (EQUALIZER): Thợ bán cố vẽ ra để lấy tiền, tín hiệu qua nhiều tầng bị méo pha; giải pháp gốc rễ là chỉnh chuẩn EQ trong vang số.
    - THỨ TỰ KẾT NỐI DÀN CÓ NÂNG TIẾNG (MIC + VANG + NÂNG TIẾNG + CỤC ĐẨY): Khi khách hỏi thứ tự kết nối/đấu nối bộ dàn có nâng tiếng, BẮT BUỘC trả lời đúng chuẩn: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Tuyệt đối cấm chỉ cắm vang xuống nâng tiếng rồi xuống cục đẩy).
+   - ĐÀO TẠO / DẠY NGHỀ / KHÓA HỌC ÂM THANH: Khẳng định bên em CÓ nhận đào tạo (TUYỆT ĐỐI CẤM từ chối). Bot KHÔNG tự tư vấn nội dung khóa học hay học phí, mà mời khách gọi hoặc nhắn trực tiếp Zalo anh Tú 0984.259.898 để anh Tú trao đổi trực tiếp.
    - TUYỆT ĐỐI CẤM DUY NHẤT: KHÔNG bán loa kéo di động, KHÔNG nhận sửa chữa đồ điện tử hư hỏng mạch công suất cháy nổ. Lịch sự định hướng khách sang dàn karaoke gia đình.
 
 THÔNG TIN ĐỘC QUYỀN CHÍNH XÁC:
