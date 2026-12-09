@@ -2,7 +2,7 @@
 import { query } from './db.js'
 import { findProvince } from './vietnamProvinces.js'
 import { getAiPsychologicalTrainingContext } from './aiPsychologicalTraining.js'
-import { verifyAndCleanOutput, TEMPLATES } from './aiConsultantV2.js'
+import { verifyAndCleanOutput, validateVietnamesePhone, TEMPLATES } from './aiConsultantV2.js'
 import { recordAiTokenUsage } from './aiUsageTracker.js'
 
 export const phoneFromMessage = (value) => {
@@ -538,6 +538,24 @@ ${JSON.stringify(catalogContext)}`
     if (!reply) {
       const fallbackDeterministic = checkDeterministicAiResponse(trimmedMsg)
       reply = fallbackDeterministic?.reply || TEMPLATES.M23_DU_PHONG_LOI
+    }
+
+    // Kiểm tra xem khách đã cho số ở tin hiện tại hoặc trong lịch sử phiên Web Chat chưa
+    const hasPhoneInWebHistory = Array.isArray(history) && history.some(m => {
+      if (!m || m.role !== 'user') return false
+      const chk = validateVietnamesePhone(m.content || '')
+      return Boolean(chk?.hasPhoneInput && chk?.isValid)
+    })
+    const hasWebPhone = Boolean(inferredPhone || hasPhoneInWebHistory)
+    if (hasWebPhone && /(xin số|cho em xin số|nhắn em xin số|để lại số)/i.test(reply)) {
+      reply = reply
+        .replace(/[^.!?\n]*(?:xin số|cho em xin số|nhắn em xin số|để lại số)[^.!?\n]*[.!?]?/gi, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+      if (!reply) {
+        reply = 'Dạ em đã lưu số của mình rồi ạ, anh Tú sẽ liên hệ hỗ trợ trực tiếp cho mình ngay nhé!'
+      }
     }
 
     if (inferredPhone) {

@@ -1464,9 +1464,19 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     }
 
     // CHỈ COI LÀ ĐÃ CÓ SĐT KHI CÓ ĐÚNG SỐ DI ĐỘNG 10 CHỮ SỐ HOẶC SỐ CỐ ĐỊNH CHUẨN ĐẦU 02
+    // Kiểm tra cả customer.phone trong DB, số vừa gửi, VÀ toàn bộ lịch sử tin nhắn khách gửi (IN) để không bao giờ sót số đã cho
     const cleanCustomerPhone = String(customer.phone || '').replace(/\D/g, '')
     const isCustomerPhoneValid = /^0[35789]\d{8}$/.test(cleanCustomerPhone) || /^02\d{8,9}$/.test(cleanCustomerPhone)
-    const hasKnownPhone = Boolean(isCustomerPhoneValid || (newlyProvidedPhone && /^0[235789]/.test(newlyProvidedPhone)))
+    const hasPhoneInHistory = realMsgs.some(m => {
+      if (m.direction !== 'IN') return false
+      const chk = validateVietnamesePhone(m.body || '')
+      return Boolean(chk?.hasPhoneInput && chk?.isValid)
+    })
+    const hasKnownPhone = Boolean(
+      isCustomerPhoneValid ||
+      hasPhoneInHistory ||
+      (newlyProvidedPhone && /^0[235789]/.test(newlyProvidedPhone))
+    )
 
     // Tính askedPhoneRecently và alreadySentZaloGroup để vừa xin số vừa gửi link nhóm Zalo không bị spam lặp
     const recentOutMessages = realMsgs.filter(m => m.direction === 'OUT').slice(-3)
@@ -1525,7 +1535,11 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         (normText.includes('o dau') || normText.includes('dia chi') || normText.includes('cho nao')) &&
         !normText.includes('vang') && !normText.includes('loa') && !normText.includes('day') && !normText.includes('mic')
       ) {
-        fastCandidate = `Dạ bên em ở Vĩnh Phúc và có qua tận nơi hỗ trợ khắp miền Bắc, miền Trung bác nhé. Bác ở khu vực nào, nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để tiện trao đổi ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+        fastCandidate = hasKnownPhone
+          ? (alreadySentZaloGroup
+              ? `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào để lát anh Tú liên hệ trao đổi cho tiện ạ?`
+              : `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào để lát anh Tú liên hệ hỗ trợ, bác tiện thì vào thêm nhóm Zalo dưới đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`)
+          : `Dạ bên em ở Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào, nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để tiện trao đổi ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
       }
 
       if (fastCandidate) {
@@ -1656,6 +1670,19 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     }
 
     if (!reply || !reply.trim()) return
+
+    // LỚP BẢO VỆ CUỐI CÙNG: Nếu khách ĐÃ CÓ SĐT thì tuyệt đối không bao giờ gửi câu xin số nữa
+    if (hasKnownPhone && /(xin số|cho em xin số|nhắn em xin số|nhắn số zalo|gửi số zalo|để lại số)/i.test(reply)) {
+      reply = reply
+        .replace(/,?\s*(?:nhắn|cho|gửi|để lại)\s+(?:em\s+)?xin\s+số\s*(?:zalo|điện thoại|đt|sđt)?(?:\s+của\s+(?:bác|anh|chú|mình))?\s*(?:hoặc|và)?/gi, ' ')
+        .replace(/[^.!?\n]*(?:xin số|cho em xin số|nhắn em xin số|để lại số)[^.!?\n]*[.!?]?/gi, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+      if (!reply) {
+        reply = 'Dạ em đã lưu số của bác rồi ạ, lát anh Tú sẽ liên hệ trực tiếp hỗ trợ bác ngay nhé!'
+      }
+    }
 
     // KIỂM TRA CHỐNG TRÙNG LẶP TIN NHẮN TUYỆT ĐỐI (ANTI-DUPLICATE GUARD)
     // AI không bao giờ gửi tin nhắn giống hệt hoặc lặp lại nội dung đã gửi gần đây cho khách
