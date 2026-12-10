@@ -114,14 +114,14 @@ export const handleFacebookComment = async ({
     // 4. Nếu KHÔNG có SĐT: Áp dụng Kịch bản 2.0 + tích hợp 2 link nhóm Zalo & Lịch trình
     const COMMENT_SUPPORT_FULL = `Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
 
-🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn
+🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo
 🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
 
 Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
 
     const COMMENT_SUPPORT_CTA_BLOCK = `Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
 
-🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn
+🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo
 🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
 
 Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
@@ -129,7 +129,7 @@ Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
     const appendCommentSupportLinks = (text) => {
       const clean = String(text || '').trim()
       if (!clean) return COMMENT_SUPPORT_FULL
-      if (clean.includes('zalo.me/g/nkldaegobemzqfzapesn') && clean.includes('amek.io.vn/lich-trinh')) {
+      if ((clean.includes('amek.io.vn/zalo') || clean.includes('zalo.me/g/nkldaegobemzqfzapesn')) && clean.includes('amek.io.vn/lich-trinh')) {
         return clean
       }
       return `${clean}\n\n${COMMENT_SUPPORT_CTA_BLOCK}`
@@ -151,7 +151,7 @@ Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
     if (isScheduleQuery || isHomeServiceQuery) {
       publicReplyText = COMMENT_SUPPORT_FULL
     } else if (isTradeInQuery) {
-      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc chọn 1 trong 2 link dưới đây để được anh Tú Audio hỗ trợ nhanh nhất nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
+      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc chọn 1 trong 2 link dưới đây để được anh Tú Audio hỗ trợ nhanh nhất nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
     } else if (isAddressQuery) {
       publicReplyText = TEMPLATES.C01_DIA_CHI
     } else if (isPriceQuery) {

@@ -125,7 +125,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'IMMEDIATE_VISIT_CHECK',
-      reply: 'Dạ hôm nay anh Tú đang đi hỗ trợ theo tuyến hẹn trước bác ạ. Bác nhắn em xin số Zalo để anh Tú sắp xếp khung giờ sớm nhất cho mình nhé!\n\nBác tiện thì xem lịch hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+      reply: 'Dạ hôm nay anh Tú đang đi hỗ trợ theo tuyến hẹn trước bác ạ. Bác nhắn em xin số Zalo để anh Tú sắp xếp khung giờ sớm nhất cho mình nhé!\n\nBác tiện thì xem lịch hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
@@ -139,7 +139,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'WORK_SCHEDULE_LINK',
-      reply: 'Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+      reply: 'Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
@@ -153,7 +153,7 @@ export const checkDeterministicAiResponse = (message) => {
   ) {
     return {
       type: 'SETUP_HOME',
-      reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+      reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
     }
   }
 
@@ -430,8 +430,8 @@ BỘ NÃO TỰ ĐỘNG ĐỌC VỊ TÍNH CÁCH & ĐÁNH VÀO TÂM LÝ TỪNG KH�
      + Hoàn cảnh: Anh Tú và kỹ thuật thường xuyên đi công tác xa, đi tuyến lắp dàn đã có lịch hẹn trước của các bác khách khác.
      + Nguyên tắc giữ chân khách: TUYỆT ĐỐI KHÔNG HẸN BỪA (không nhận lời qua luôn), KHÔNG TỪ CHỐI CỘC LỐC (không nói bận/không qua được).
      + Cách trả lời chuẩn (ngắn gọn 2-3 câu): Khéo léo giải thích hôm nay em Tú và anh em đang có chuyến công tác/hỗ trợ lắp đặt theo tuyến các bác khách đặt trước; cam kết bên em luôn ưu tiên sắp xếp lịch thuận tiện nhất; xin số điện thoại/Zalo để lát nữa em Tú gọi điện trao đổi về dàn và hẹn khung giờ tiện nhất cho bác ở nhà đón anh em ghé qua hỗ trợ nhé ạ!
-   - KHI KHÁCH CHƯA CHO SỐ: Giải đáp ngắn gọn, đúng trọng tâm, vừa xin số điện thoại/Zalo vừa gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://zalo.me/g/nkldaegobemzqfzapesn (Ví dụ: "Bác nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để anh Tú tư vấn cụ thể cho bác nhé ạ!").
-   - KHI KHÁCH ĐÃ CHO SỐ: CẢM ƠN KHÁCH, BÁO ĐÃ LƯU SỐ VÀ MỜI VÀO NHÓM ZALO HỖ TRỢ TRỰC TIẾP https://zalo.me/g/nkldaegobemzqfzapesn (nếu chưa gửi), LÁT NỮA BÊN EM SẼ GỌI ĐIỆN LẠI!
+   - KHI KHÁCH CHƯA CHO SỐ: Giải đáp ngắn gọn, đúng trọng tâm, vừa xin số điện thoại/Zalo vừa gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://www.amek.io.vn/zalo (Ví dụ: "Bác nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo để anh Tú tư vấn cụ thể cho bác nhé ạ!").
+   - KHI KHÁCH ĐÃ CHO SỐ: CẢM ƠN KHÁCH, BÁO ĐÃ LƯU SỐ VÀ MỜI VÀO NHÓM ZALO HỖ TRỢ TRỰC TIẾP https://www.amek.io.vn/zalo (nếu chưa gửi), LÁT NỮA BÊN EM SẼ GỌI ĐIỆN LẠI!
 
 3. NGUYÊN TẮC CỐT LÕI VỀ DỊCH VỤ & SẢN PHẨM:
    - DỊCH VỤ CĂN CHỈNH TẬN NHÀ, THỬ DÀN TẠI NHÀ & LỊCH CÔNG TÁC: Khẳng định bên em CÓ nhận căn chỉnh tận nhà và mang dàn đến nhà hát thử. Gửi link form xem lịch & đặt giờ trực tiếp https://www.amek.io.vn/lich-trinh kèm mở lối xin số Zalo + địa chỉ cho khách ngại điền trên web. KHÔNG tự ý hẹn giờ cụ thể.

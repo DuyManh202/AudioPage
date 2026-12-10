@@ -55,6 +55,11 @@ const routes = [
     name: 'KnowledgeDetail',
     component: () => import('../views/KnowledgeDetailView.vue')
   },
+  {
+    path: '/zalo',
+    name: 'ZaloSupport',
+    component: () => import('../views/ZaloSupportView.vue')
+  },
 
   // Trang Đăng Nhập Quản Trị (Đứng độc lập, không dùng AdminLayout)
   {

@@ -10,7 +10,7 @@ export const FIXED_KNOWLEDGE = {
   coverage: 'Hỗ trợ lắp đặt, căn chỉnh và giao hàng tận nơi khắp các tỉnh miền Bắc và miền Trung (thường xuyên công tác ghép chuyến tiện đường)',
   hotline: '0984.259.898',
   zalo: '0984.259.898',
-  zaloGroup: 'https://zalo.me/g/nkldaegobemzqfzapesn',
+  zaloGroup: 'https://www.amek.io.vn/zalo',
   warranty: 'Bảo hành chính hãng 1 năm (12 tháng), hỗ trợ kỹ thuật trọn đời'
 }
 
@@ -143,37 +143,37 @@ export const FEW_SHOT_EXAMPLES = [
   {
     input: 'Bên mình có nhận căn chỉnh dàn karaoke tại nhà không shop?',
     hasPhone: false,
-    reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
   },
   // 5. Khách hỏi thử dàn tại nhà -> mềm mại, xin Zalo + tách dòng 2 link
   {
     input: 'Bên em có mang dàn đến nhà cho anh hát thử không?',
     hasPhone: false,
-    reply: 'Dạ bên em có mang dàn qua tận nhà cho bác hát thử ạ! Bác nhắn em xin số Zalo và khu vực để anh Tú sắp xếp nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ bên em có mang dàn qua tận nhà cho bác hát thử ạ! Bác nhắn em xin số Zalo và khu vực để anh Tú sắp xếp nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
   },
   // 6. Khách hỏi giá căn chỉnh (Bước 1)
   {
     input: 'Căn chỉnh vang số tại nhà giá bao nhiêu tiền vậy shop?',
     hasPhone: false,
-    reply: 'Dạ bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây gửi ảnh bộ dàn để anh Tú xem rồi báo cụ thể cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn'
+    reply: 'Dạ bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây gửi ảnh bộ dàn để anh Tú xem rồi báo cụ thể cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
   },
   // 7. Khách gặng hỏi giá căn chỉnh (Bước 2)
   {
     input: 'Tôi muốn biết giá trước thì mới cho số được, cứ nói tầm bao nhiêu tiền?',
     hasPhone: false,
-    reply: 'Dạ phí tầm 500k đến 1tr thôi bác ạ, thợ ngoài thường lấy 2 triệu. Bác nhắn em xin số Zalo hoặc chọn giờ ở dưới để anh Tú qua làm giúp mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ phí tầm 500k đến 1tr thôi bác ạ, thợ ngoài thường lấy 2 triệu. Bác nhắn em xin số Zalo hoặc chọn giờ ở dưới để anh Tú qua làm giúp mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
   },
   // 8. Khách ở tỉnh xa hỏi có qua không -> mềm mại, xin Zalo + tách dòng 2 link
   {
     input: 'Mình ở Hải Phòng / Quảng Ninh / Nghệ An, xa quá bên bạn có đến được không?',
     hasPhone: false,
-    reply: 'Dạ bên em đi hỗ trợ khắp miền Bắc và miền Trung bác nhé! Bác nhắn em xin số Zalo hoặc bấm link dưới để anh Tú xếp lịch qua nhà mình ạ:\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ bên em đi hỗ trợ khắp miền Bắc và miền Trung bác nhé! Bác nhắn em xin số Zalo hoặc bấm link dưới để anh Tú xếp lịch qua nhà mình ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
   },
   // 9. Khách báo hú rít / mic nặng
   {
     input: 'Dàn nhà em hát hú rít và nặng mic quá, có cách nào xử lý không shop?',
     hasPhone: false,
-    reply: 'Dạ dàn bị hú rít là do dải mic chưa khớp với phòng bác ạ. Bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để anh Tú bắt đúng bệnh cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn'
+    reply: 'Dạ dàn bị hú rít là do dải mic chưa khớp với phòng bác ạ. Bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để anh Tú bắt đúng bệnh cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
   },
   // 10. Khách đã cho số Zalo (hasPhone = true) -> CẤM xin lại
   {
@@ -253,20 +253,20 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
    - Khi khách CHỈ hỏi mua lẻ thiết bị (chưa hỏi thử dàn tại nhà, căn chỉnh hay lịch công tác): CHỈ tư vấn ngắn gọn & xin số Zalo để gửi báo giá chi tiết (KHÔNG gửi link /lich-trinh).
 
 2. TẬP TRUNG VỪA XIN SỐ ZALO VỪA GỬI LINK NHÓM ZALO HỖ TRỢ (NGẮN GỌN, TỰ NHIÊN, CẤM DÙNG TỪ "GHÉP CHUYẾN"):
-   - Link nhóm Zalo hỗ trợ trực tiếp của anh Tú Audio: https://zalo.me/g/nkldaegobemzqfzapesn
-   - Khi ĐÃ CÓ số Zalo (hasPhone = true): Tuyệt đối KHÔNG xin số nữa. Xác nhận ngắn gọn và mời vào nhóm Zalo hỗ trợ (nếu trong lịch sử chưa gửi): "Dạ em đã lưu số rồi ạ. Bác vào thêm nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn nhé, chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay ạ!".
-   - Nếu khách CHƯA CHO số Zalo (hasPhone = false): Sau mỗi câu trả lời BẮT BUỘC vừa xin số Zalo nhẹ nhàng VỪA gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://zalo.me/g/nkldaegobemzqfzapesn (trừ khi lịch sử vừa gửi link này rồi):
-     + "Bác cho em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn để anh Tú hỗ trợ nhanh nhất nhé ạ!"
-     + "Bác nhắn em xin số Zalo hoặc vào nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn để em gửi chi tiết cho nhà mình nhé!"
+   - Link nhóm Zalo hỗ trợ trực tiếp của anh Tú Audio: https://www.amek.io.vn/zalo
+   - Khi ĐÃ CÓ số Zalo (hasPhone = true): Tuyệt đối KHÔNG xin số nữa. Xác nhận ngắn gọn và mời vào nhóm Zalo hỗ trợ (nếu trong lịch sử chưa gửi): "Dạ em đã lưu số rồi ạ. Bác vào thêm nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo nhé, chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay ạ!".
+   - Nếu khách CHƯA CHO số Zalo (hasPhone = false): Sau mỗi câu trả lời BẮT BUỘC vừa xin số Zalo nhẹ nhàng VỪA gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://www.amek.io.vn/zalo (trừ khi lịch sử vừa gửi link này rồi):
+     + "Bác cho em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo để anh Tú hỗ trợ nhanh nhất nhé ạ!"
+     + "Bác nhắn em xin số Zalo hoặc vào nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo để em gửi chi tiết cho nhà mình nhé!"
    - TUYỆT ĐỐI CẤM dùng từ "ghép chuyến" trong mọi câu trả lời.
    - TUYỆT ĐỐI KHÔNG ghép những lý do dài dòng, khuôn mẫu như "ở Facebook không gửi được vị trí" hay "sợ trôi tin nhắn".
 
 3. DỊCH VỤ CĂN CHỈNH TẬN NHÀ / THỬ DÀN TẠI NHÀ / LỊCH CÔNG TÁC & THU CŨ ĐỔI MỚI:
    - Khách hỏi CĂN CHỈNH TẬN NHÀ, THỬ DÀN TẠI NHÀ hoặc LỊCH CÔNG TÁC / KHI NÀO ĐẾN TỈNH NÀO / ĐẶT LỊCH:
-     + Khi CHƯA CÓ số Zalo (hasPhone = false): BẮT BUỘC vừa gửi link xem lịch https://www.amek.io.vn/lich-trinh, vừa xin số Zalo, vừa gửi link nhóm Zalo hỗ trợ trực tiếp https://zalo.me/g/nkldaegobemzqfzapesn.
-       * Mẫu căn chỉnh / thử tại nhà: "Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh"
-       * Mẫu hỏi lịch công tác / đi tỉnh: "Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\n🔹 Nhóm Zalo hỗ trợ: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh"
-     + Khi ĐÃ CÓ số Zalo (hasPhone = true): Gửi link https://www.amek.io.vn/lich-trinh kèm nhóm Zalo https://zalo.me/g/nkldaegobemzqfzapesn (tuyệt đối không xin lại số).
+     + Khi CHƯA CÓ số Zalo (hasPhone = false): BẮT BUỘC vừa gửi link xem lịch https://www.amek.io.vn/lich-trinh, vừa xin số Zalo, vừa gửi link nhóm Zalo hỗ trợ trực tiếp https://www.amek.io.vn/zalo.
+       * Mẫu căn chỉnh / thử tại nhà: "Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh"
+       * Mẫu hỏi lịch công tác / đi tỉnh: "Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh"
+     + Khi ĐÃ CÓ số Zalo (hasPhone = true): Gửi link https://www.amek.io.vn/lich-trinh kèm nhóm Zalo https://www.amek.io.vn/zalo (tuyệt đối không xin lại số).
    - Khách hỏi GIÁ căn chỉnh:
      + Bước 1: Xin số Zalo hoặc ảnh dàn máy để báo chi tiết.
      + Bước 2: Nếu khách gặng hỏi trước: Báo giá tầm 500k đến 1tr, thợ ngoài thường lấy 2 triệu. Kèm link https://www.amek.io.vn/lich-trinh hoặc xin số Zalo để sắp xếp qua làm.
@@ -531,11 +531,11 @@ export function verifyAndCleanOutput({ rawReply, finishReason, hasPhone, isComme
 export const TEMPLATES = {
   M01_CHAO: 'Dạ em chào bác ạ! Bác đang cần tư vấn dàn karaoke gia đình hay hỗ trợ kỹ thuật căn chỉnh vang vậy bác?',
   M02_DIA_CHI: 'Dạ em ở Vĩnh Phúc anh nhé. Bác đang ở khu vực nào vậy ạ?',
-  M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em lưu số ${phone} rồi ạ. Lát anh Tú liên hệ với bác ngay, bác vào thêm nhóm Zalo này để tiện gửi ảnh dàn và nhận hỗ trợ nhanh nhé:\n🔹 Nhóm Zalo Tú Audio: https://zalo.me/g/nkldaegobemzqfzapesn`,
+  M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em lưu số ${phone} rồi ạ. Lát anh Tú liên hệ với bác ngay, bác vào thêm nhóm Zalo này để tiện gửi ảnh dàn và nhận hỗ trợ nhanh nhé:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`,
   M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ với bác sớm nhất nhé ạ!',
   M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!',
-  C01_DIA_CHI: 'Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
-  C02_HOI_GIA: 'Dạ bên em có đa dạng cấu hình từ bình dân đến cao cấp đánh căng cho gia đình bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
-  C03_TAN_NHA: 'Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://zalo.me/g/nkldaegobemzqfzapesn\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
+  C01_DIA_CHI: 'Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
+  C02_HOI_GIA: 'Dạ bên em có đa dạng cấu hình từ bình dân đến cao cấp đánh căng cho gia đình bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
+  C03_TAN_NHA: 'Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
   C04_KHEN_CAM_ON: 'Dạ em Tú cảm ơn bác nhiều ạ! Chúc bác và gia đình luôn có những giây phút ca hát thật vui vẻ nhé ạ!'
 }

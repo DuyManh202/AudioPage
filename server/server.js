@@ -1101,7 +1101,7 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
           }
           const pageReplies = [...pageRepliesMap.values()]
           if (pageReplies.length > 1) {
-            const withLinks = pageReplies.find(r => (r.message || '').includes('zalo.me/g/nkldaegobemzqfzapesn'))
+            const withLinks = pageReplies.find(r => /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(r.message || ''))
             const keepReply = withLinks || pageReplies[pageReplies.length - 1]
             for (const dup of pageReplies) {
               if (dup.id !== keepReply.id) {
@@ -1181,17 +1181,96 @@ const fetchMetaAdDetails = async (adId) => {
   }
 }
 
+const buildMessengerButtonPayload = (rawText) => {
+  const text = String(rawText || '').trim()
+  if (!text) return null
+
+  const buttons = []
+  const addBtn = (title, url) => {
+    if (buttons.length >= 3 || buttons.some(b => b.url === url)) return
+    buttons.push({ type: 'web_url', url, title })
+  }
+
+  if (/(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(text)) {
+    addBtn('💬 Nhóm Zalo Tú Audio', 'https://www.amek.io.vn/zalo')
+  }
+  if (/amek\.io\.vn\/lich-trinh/i.test(text)) {
+    addBtn('📅 Xem Lịch Căn Chỉnh', 'https://www.amek.io.vn/lich-trinh')
+  }
+  if (/amek\.io\.vn\/thu-cu-doi-moi/i.test(text)) {
+    addBtn('🔄 Định Giá Thu Cũ', 'https://www.amek.io.vn/thu-cu-doi-moi')
+  }
+
+  if (buttons.length === 0) return null
+
+  // Loại bỏ dòng bullet chỉ chứa link thô để nội dung tin nhắn tự nhiên, không lộ chuỗi URL dài
+  const cleanedLines = text
+    .split('\n')
+    .map(line => line
+      .replace(/🔹\s*[^:\n]*:\s*https?:\/\/\S+/gi, '')
+      .replace(/https?:\/\/(?:www\.)?(?:amek\.io\.vn\/(?:zalo|lich-trinh|thu-cu-doi-moi)|zalo\.me\/g\/nkldaegobemzqfzapesn)\S*/gi, '')
+      .replace(/:\s*$/, '')
+      .trim()
+    )
+    .filter(Boolean)
+
+  let cleanText = cleanedLines.join('\n').replace(/\s{2,}/g, ' ').trim()
+  if (!cleanText || cleanText.length > 620) return null
+
+  // Thêm nhắc nhẹ số Zalo chính chủ 0984.259.898 để khách yên tâm bấm nút hoặc tự tìm Zalo
+  if (!cleanText.includes('0984.259.898') && !cleanText.includes('0984259898') && cleanText.length < 520) {
+    cleanText += '\n(Hoặc bác tự tìm Zalo 0984.259.898 - Tú Audio cho yên tâm ạ)'
+  }
+
+  return {
+    attachment: {
+      type: 'template',
+      payload: {
+        template_type: 'button',
+        text: cleanText,
+        buttons
+      }
+    }
+  }
+}
+
 const sendFacebookText = async (psid, text, tag = null) => {
   const pageToken = await getMetaPageAccessToken()
   const { META_PAGE_ID: pageId, META_GRAPH_VERSION: graphVersion } = process.env
   if (!pageToken || !pageId) throw new Error('Chưa cấu hình Meta Page Token hoặc Page ID trên backend.')
+  const endpoint = `https://graph.facebook.com/${graphVersion || 'v19.0'}/${pageId}/messages`
+
+  // Ưu tiên gửi dạng Nút Bấm chính chủ Facebook Messenger khi tin nhắn có link (trông chuyên nghiệp, không lộ link lạ gây nghi ngờ)
+  const buttonMessage = !tag ? buildMessengerButtonPayload(text) : null
+  if (buttonMessage) {
+    try {
+      const btnRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pageToken}` },
+        body: JSON.stringify({
+          recipient: { id: psid },
+          messaging_type: 'RESPONSE',
+          message: buttonMessage
+        }),
+        signal: AbortSignal.timeout(20000)
+      })
+      const btnPayload = await btnRes.json().catch(() => ({}))
+      if (btnRes.ok) return btnPayload
+      console.warn('[Meta Button Template Fallback]:', btnPayload.error?.message || `HTTP ${btnRes.status}`)
+    } catch (btnErr) {
+      console.warn('[Meta Button Template Fallback]:', btnErr.message)
+    }
+  }
+
+  // Fallback text sạch dùng link chính chủ amek.io.vn/zalo
+  const safeText = String(text || '').replace(/https?:\/\/zalo\.me\/g\/nkldaegobemzqfzapesn/gi, 'https://www.amek.io.vn/zalo')
   const body = {
     recipient: { id: psid },
     messaging_type: tag ? 'MESSAGE_TAG' : 'RESPONSE',
-    message: { text }
+    message: { text: safeText }
   }
   if (tag) body.tag = tag
-  const response = await fetch(`https://graph.facebook.com/${graphVersion || 'v19.0'}/${pageId}/messages`, {
+  const response = await fetch(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pageToken}` },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20000)
@@ -1449,11 +1528,11 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         }
 
         const hasZaloGroupInHistory = realMsgs.some(
-          m => m.direction === 'OUT' && /zalo\.me\/g\/nkldaegobemzqfzapesn/i.test(m.body || '')
+          m => m.direction === 'OUT' && /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(m.body || '')
         )
         reply = hasZaloGroupInHistory
           ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Bác chờ chút anh Tú sẽ liên hệ trực tiếp với bác ngay nhé!`
-          : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Lát anh Tú liên hệ với bác ngay, bác vào thêm nhóm Zalo này để tiện gửi ảnh dàn và nhận hỗ trợ nhanh nhé:\n🔹 Nhóm Zalo Tú Audio: https://zalo.me/g/nkldaegobemzqfzapesn`
+          : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Lát anh Tú sẽ gọi trao đổi trực tiếp, bác bấm nút bên dưới để vào nhóm Zalo kỹ thuật Tú Audio gửi ảnh dàn trước cũng được ạ:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`
       }
     } else if (isHumanStaffActive) {
       // Nhân viên thật đang chat -> Nhường quyền hoàn toàn
@@ -1484,9 +1563,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       /(xin số|cho em xin số|xin sđt|số zalo|số điện thoại|nhắn số)/i.test(m.body || '')
     )
     const alreadySentZaloGroup = realMsgs.some(
-      m => m.direction === 'OUT' && /zalo\.me\/g\/nkldaegobemzqfzapesn/i.test(m.body || '')
+      m => m.direction === 'OUT' && /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(m.body || '')
     )
-    const ZALO_GROUP_URL = 'https://zalo.me/g/nkldaegobemzqfzapesn'
+    const ZALO_GROUP_URL = 'https://www.amek.io.vn/zalo'
 
     // 2.5 FAST-PATH MESSENGER (0 lượt gọi Gemini, phản hồi < 0.2s cho các câu hỏi rõ ý định & bảo vệ quota Free Tier)
     if (!reply && latestText && !latestText.startsWith('[Khách gửi')) {
@@ -1655,10 +1734,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
 
           if (aiResult.ok) {
             reply = aiResult.reply
-            // Đảm bảo khi AI xin số Zalo lần đầu tiên luôn kèm link nhóm Zalo hỗ trợ trực tiếp (không gửi lặp nếu đã gửi trước đó)
+            // Đảm bảo khi AI xin số Zalo lần đầu tiên luôn kèm nút Nhóm Zalo chính chủ (không gửi lặp nếu đã gửi trước đó)
             if (
               !alreadySentZaloGroup &&
-              !reply.includes('zalo.me/g/nkldaegobemzqfzapesn') &&
+              !/(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(reply) &&
               /(xin số|số zalo|số điện thoại|nhắn số|điện thoại)/i.test(reply)
             ) {
               reply = `${reply}\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: ${ZALO_GROUP_URL}`
