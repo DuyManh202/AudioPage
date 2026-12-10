@@ -166,7 +166,8 @@ function routeSeoPrerenderPlugin() {
       url: `${SITE_URL}/zalo`,
       title: 'Nhóm Zalo Hỗ Trợ Kỹ Thuật Chính Chủ — Tú Audio (0984.259.898)',
       description: 'Kênh hỗ trợ kỹ thuật chính chủ của anh Phùng Văn Tú (Tú Audio Vĩnh Yên). Mở trực tiếp ứng dụng Zalo, không yêu cầu mật khẩu hay OTP.',
-      image: `${SITE_URL}/images/og-lich-trinh.jpg`,
+      image: `${SITE_URL}/images/og-zalo.jpg?v=1`,
+      imageType: 'image/jpeg',
       imageAlt: 'Nhóm Zalo Hỗ Trợ Kỹ Thuật Chính Chủ Tú Audio 0984.259.898',
       priority: '0.7',
       changefreq: 'monthly'
