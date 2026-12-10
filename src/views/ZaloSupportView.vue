@@ -90,11 +90,16 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { CONTACT_INFO } from '../config/contact'
 
 const ZALO_GROUP_URL = 'https://zalo.me/g/nkldaegobemzqfzapesn'
 const copied = ref(false)
+
+onMounted(() => {
+  // Tự động mở thẳng nhóm Zalo ngay lập tức cho người dùng thật (Facebook crawler không chạy JS nên vẫn giữ nguyên thẻ preview chính chủ Tú Audio)
+  window.location.replace(ZALO_GROUP_URL)
+})
 
 const copyZaloPhone = async () => {
   try {

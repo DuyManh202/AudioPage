@@ -1192,7 +1192,8 @@ const buildMessengerButtonPayload = (rawText) => {
   }
 
   if (/(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(text)) {
-    addBtn('💬 Nhóm Zalo Tú Audio', 'https://www.amek.io.vn/zalo')
+    // Trỏ thẳng vào link nhóm Zalo để khách bấm nút trên Messenger là mở thẳng app Zalo (không phải bấm thêm trang trung gian)
+    addBtn('💬 Nhóm Zalo Tú Audio', 'https://zalo.me/g/nkldaegobemzqfzapesn')
   }
   if (/amek\.io\.vn\/lich-trinh/i.test(text)) {
     addBtn('📅 Xem Lịch Căn Chỉnh', 'https://www.amek.io.vn/lich-trinh')
