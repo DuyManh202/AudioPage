@@ -1181,9 +1181,16 @@ const fetchMetaAdDetails = async (adId) => {
   }
 }
 
-const buildMessengerButtonPayload = (rawText) => {
+const MESSENGER_ZALO_POSTER_URL = 'https://www.amek.io.vn/images/og-zalo.jpg?v=1'
+const MESSENGER_ZALO_DIRECT_URL = 'https://zalo.me/g/nkldaegobemzqfzapesn'
+
+const buildMessengerRichMessages = (rawText) => {
   const text = String(rawText || '').trim()
   if (!text) return null
+
+  const hasZaloLink = /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(text)
+  const hasScheduleLink = /amek\.io\.vn\/lich-trinh/i.test(text)
+  const hasTradeInLink = /amek\.io\.vn\/thu-cu-doi-moi/i.test(text)
 
   const buttons = []
   const addBtn = (title, url) => {
@@ -1191,14 +1198,14 @@ const buildMessengerButtonPayload = (rawText) => {
     buttons.push({ type: 'web_url', url, title })
   }
 
-  if (/(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(text)) {
-    // Trỏ thẳng vào link nhóm Zalo để khách bấm nút trên Messenger là mở thẳng app Zalo (không phải bấm thêm trang trung gian)
-    addBtn('💬 Nhóm Zalo Tú Audio', 'https://zalo.me/g/nkldaegobemzqfzapesn')
+  if (hasZaloLink) {
+    // Trỏ thẳng vào link nhóm Zalo để khách bấm nút/ảnh trên Messenger là mở thẳng app Zalo (không qua trang trung gian)
+    addBtn('💬 Vào Nhóm Zalo', MESSENGER_ZALO_DIRECT_URL)
   }
-  if (/amek\.io\.vn\/lich-trinh/i.test(text)) {
-    addBtn('📅 Xem Lịch Căn Chỉnh', 'https://www.amek.io.vn/lich-trinh')
+  if (hasScheduleLink) {
+    addBtn('📅 Xem Lịch Tại Nhà', 'https://www.amek.io.vn/lich-trinh')
   }
-  if (/amek\.io\.vn\/thu-cu-doi-moi/i.test(text)) {
+  if (hasTradeInLink) {
     addBtn('🔄 Định Giá Thu Cũ', 'https://www.amek.io.vn/thu-cu-doi-moi')
   }
 
@@ -1218,18 +1225,63 @@ const buildMessengerButtonPayload = (rawText) => {
   let cleanText = cleanedLines.join('\n').replace(/\s{2,}/g, ' ').trim()
   if (!cleanText || cleanText.length > 620) return null
 
-  // Thêm nhắc nhẹ số Zalo chính chủ 0984.259.898 để khách yên tâm bấm nút hoặc tự tìm Zalo
+  // Thêm nhắc nhẹ số Zalo chính chủ 0984.259.898 để khách yên tâm bấm thẻ/quét QR hoặc tự tìm Zalo
   if (!cleanText.includes('0984.259.898') && !cleanText.includes('0984259898') && cleanText.length < 520) {
-    cleanText += '\n(Hoặc bác tự tìm Zalo 0984.259.898 - Tú Audio cho yên tâm ạ)'
+    cleanText += '\n(Bác bấm thẻ bên dưới, quét mã QR hoặc tự tìm Zalo 0984.259.898 - Tú Audio đều được ạ)'
   }
 
+  // Nếu có mời vào nhóm Zalo: gửi tin nhắn trả lời tự nhiên + thẻ Poster anh Tú (Generic Template 1.91:1 có ảnh QR thật & nút vào thẳng Zalo)
+  if (hasZaloLink) {
+    return {
+      mode: 'text_plus_card',
+      cleanText,
+      cardMessage: {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'generic',
+            image_aspect_ratio: 'horizontal',
+            elements: [
+              {
+                title: 'Nhóm Zalo Hỗ Trợ Kỹ Thuật — Tú Audio',
+                subtitle: 'Anh Phùng Văn Tú trực tiếp hỗ trợ chỉnh vang số, chống hú • 0984.259.898',
+                image_url: MESSENGER_ZALO_POSTER_URL,
+                default_action: {
+                  type: 'web_url',
+                  url: MESSENGER_ZALO_DIRECT_URL,
+                  webview_height_ratio: 'full'
+                },
+                buttons
+              }
+            ]
+          }
+        }
+      },
+      buttonFallback: {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'button',
+            text: cleanText,
+            buttons
+          }
+        }
+      }
+    }
+  }
+
+  // Các trường hợp chỉ có link Lịch trình / Thu cũ đổi mới: gửi 1 tin nhắn Button Template gọn gàng
   return {
-    attachment: {
-      type: 'template',
-      payload: {
-        template_type: 'button',
-        text: cleanText,
-        buttons
+    mode: 'button_only',
+    cleanText,
+    buttonFallback: {
+      attachment: {
+        type: 'template',
+        payload: {
+          template_type: 'button',
+          text: cleanText,
+          buttons
+        }
       }
     }
   }
@@ -1241,25 +1293,54 @@ const sendFacebookText = async (psid, text, tag = null) => {
   if (!pageToken || !pageId) throw new Error('Chưa cấu hình Meta Page Token hoặc Page ID trên backend.')
   const endpoint = `https://graph.facebook.com/${graphVersion || 'v19.0'}/${pageId}/messages`
 
-  // Ưu tiên gửi dạng Nút Bấm chính chủ Facebook Messenger khi tin nhắn có link (trông chuyên nghiệp, không lộ link lạ gây nghi ngờ)
-  const buttonMessage = !tag ? buildMessengerButtonPayload(text) : null
-  if (buttonMessage) {
-    try {
-      const btnRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pageToken}` },
-        body: JSON.stringify({
-          recipient: { id: psid },
-          messaging_type: 'RESPONSE',
-          message: buttonMessage
-        }),
-        signal: AbortSignal.timeout(20000)
-      })
-      const btnPayload = await btnRes.json().catch(() => ({}))
-      if (btnRes.ok) return btnPayload
-      console.warn('[Meta Button Template Fallback]:', btnPayload.error?.message || `HTTP ${btnRes.status}`)
-    } catch (btnErr) {
-      console.warn('[Meta Button Template Fallback]:', btnErr.message)
+  const postMetaMessage = async (messageObj) => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pageToken}` },
+      body: JSON.stringify({
+        recipient: { id: psid },
+        messaging_type: 'RESPONSE',
+        message: messageObj
+      }),
+      signal: AbortSignal.timeout(20000)
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`)
+    return data
+  }
+
+  // Ưu tiên gửi dạng Thẻ Poster + Nút Bấm chính chủ Facebook Messenger khi tin nhắn có mời vào nhóm Zalo / link dịch vụ
+  const rich = !tag ? buildMessengerRichMessages(text) : null
+  if (rich) {
+    if (rich.mode === 'text_plus_card') {
+      try {
+        const textPayload = await postMetaMessage({ text: rich.cleanText })
+        try {
+          await postMetaMessage(rich.cardMessage)
+        } catch (cardErr) {
+          console.warn('[Meta Zalo Poster Card Fallback]:', cardErr.message)
+          // Nếu thẻ ảnh lỗi, vẫn gửi kèm nút bấm trực tiếp để khách vào nhóm được ngay
+          await postMetaMessage({
+            attachment: {
+              type: 'template',
+              payload: {
+                template_type: 'button',
+                text: 'Bác bấm nút dưới đây để vào thẳng nhóm Zalo hỗ trợ của Tú Audio ạ:',
+                buttons: rich.cardMessage.attachment.payload.elements[0].buttons
+              }
+            }
+          }).catch(() => {})
+        }
+        return textPayload
+      } catch (err) {
+        console.warn('[Meta Text+Card Fallback]:', err.message)
+      }
+    } else if (rich.buttonFallback) {
+      try {
+        return await postMetaMessage(rich.buttonFallback)
+      } catch (btnErr) {
+        console.warn('[Meta Button Template Fallback]:', btnErr.message)
+      }
     }
   }
 
