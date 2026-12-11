@@ -1,7 +1,7 @@
 <template>
   <div class="adm-page">
-    <!-- Đầu trang Đơn Đặt Mua Lẻ -->
-    <div class="adm-page-head">
+    <!-- Đầu trang Đơn Đặt Mua Lẻ (Desktop) -->
+    <div class="adm-page-head adm-hide-mobile">
       <div>
         <h1 class="adm-page-title">Quản Lý Đơn Đặt Mua Lẻ (Giỏ Hàng)</h1>
         <p class="adm-page-sub">
@@ -19,8 +19,8 @@
       </div>
     </div>
 
-    <!-- 4 Chỉ Số KPI Đơn Hàng -->
-    <div class="adm-kpi-grid">
+    <!-- 4 Chỉ Số KPI Đơn Hàng (Desktop) -->
+    <div class="adm-kpi-grid adm-hide-mobile">
       <div
         :class="['adm-kpi-card clickable', { 'active-kpi': statusFilter === 'ALL' }]"
         @click="statusFilter = 'ALL'"
@@ -80,7 +80,35 @@
 
     <!-- Bảng Đơn Hàng & Bộ Lọc -->
     <div class="adm-card">
-      <div class="adm-toolbar">
+      <!-- Thanh tìm kiếm & lọc siêu gọn cho Mobile -->
+      <div class="xsm-list-bar mobile-only">
+        <div class="xsm-list-search-row">
+          <div class="adm-search-box">
+            <AdminIcon name="search" :size="16" class="search-ico" />
+            <input type="search" v-model="searchQuery" placeholder="Tìm mã đơn, tên khách, SĐT..." />
+          </div>
+          <button type="button" class="xsm-add-circle-btn" :disabled="ordersRefreshing" @click="refreshOrders(false)" aria-label="Làm mới đơn">
+            <AdminIcon name="sync" :size="18" />
+          </button>
+        </div>
+
+        <div class="xsm-filter-pills">
+          <button type="button" :class="['xsm-fpill', { active: statusFilter === 'ALL' }]" @click="statusFilter = 'ALL'">
+            Tất cả <b>{{ adminStore.orders.length }}</b>
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: statusFilter === 'MOI' }]" @click="statusFilter = 'MOI'">
+            Đơn mới <b>{{ adminStore.newOrdersCount }}</b>
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: statusFilter === 'DANG_GIAO' }]" @click="statusFilter = 'DANG_GIAO'">
+            Đang giao <b>{{ shippingCount }}</b>
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: statusFilter === 'HOAN_THANH' }]" @click="statusFilter = 'HOAN_THANH'">
+            Hoàn tất <b>{{ adminStore.completedOrdersCount }}</b>
+          </button>
+        </div>
+      </div>
+
+      <div class="adm-toolbar desktop-only">
         <div class="adm-toolbar-row">
           <div class="adm-search-box">
             <AdminIcon name="search" :size="16" class="search-ico" />

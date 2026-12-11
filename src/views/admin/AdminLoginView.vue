@@ -1203,7 +1203,7 @@ const handleRegister = async () => {
 @media (max-width: 768px) {
   .login-shell {
     background: linear-gradient(180deg, #e6f8f7 0%, #f2f5f8 42%, #f2f5f8 100%) !important;
-    padding: 20px 16px;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
   .login-card {

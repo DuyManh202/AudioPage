@@ -1,7 +1,7 @@
 <template>
   <div class="adm-page">
-    <!-- Đầu trang Kho Loa & Chiến Dịch Sale -->
-    <div class="adm-page-head">
+    <!-- Đầu trang Kho Loa & Chiến Dịch Sale (Desktop) -->
+    <div class="adm-page-head adm-hide-mobile">
       <div>
         <h1 class="adm-page-title">Kho Loa &amp; Chiến Dịch Chạy Sale</h1>
         <p class="adm-page-sub">
@@ -24,8 +24,8 @@
       </div>
     </div>
 
-    <!-- 4 Thẻ Thống Kê & Lọc Nhanh Kho Thiết Bị -->
-    <div class="adm-kpi-grid">
+    <!-- 4 Thẻ Thống Kê & Lọc Nhanh Kho Thiết Bị (Desktop) -->
+    <div class="adm-kpi-grid adm-hide-mobile">
       <div
         :class="['adm-kpi-card clickable', { 'active-kpi': saleFilter === 'ALL' && categoryFilter === 'ALL' }]"
         @click="resetFilters"
@@ -87,7 +87,41 @@
 
     <!-- Khung Bảng & Thanh Lọc Hợp Nhất -->
     <div class="adm-card">
-      <div class="adm-toolbar">
+      <!-- Thanh tìm kiếm & lọc siêu gọn cho Mobile -->
+      <div class="xsm-list-bar mobile-only">
+        <div class="xsm-list-search-row">
+          <div class="adm-search-box">
+            <AdminIcon name="search" :size="16" class="search-ico" />
+            <input type="search" v-model="searchQuery" placeholder="Tìm tên loa, bass, mã thiết bị..." />
+          </div>
+          <button type="button" class="xsm-add-circle-btn" @click="openAddModal" aria-label="Thêm thiết bị mới">
+            <AdminIcon name="plus" :size="20" />
+          </button>
+        </div>
+
+        <div class="xsm-filter-pills">
+          <button type="button" :class="['xsm-fpill', { active: saleFilter === 'ALL' && categoryFilter === 'ALL' }]" @click="resetFilters">
+            Tất cả <b>{{ adminStore.products.length }}</b>
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: saleFilter === 'ON_SALE' }]" @click="saleFilter = 'ON_SALE'">
+            Đang Sale <b>{{ saleProductsCount }}</b>
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: categoryFilter === 'loa-full' }]" @click="categoryFilter = categoryFilter === 'loa-full' ? 'ALL' : 'loa-full'">
+            Loa Full
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: categoryFilter === 'loa-sub' }]" @click="categoryFilter = categoryFilter === 'loa-sub' ? 'ALL' : 'loa-sub'">
+            Loa Sub
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: categoryFilter === 'cuc-day' }]" @click="categoryFilter = categoryFilter === 'cuc-day' ? 'ALL' : 'cuc-day'">
+            Cục Đẩy
+          </button>
+          <button type="button" :class="['xsm-fpill', { active: categoryFilter === 'vang-so-micro' }]" @click="categoryFilter = categoryFilter === 'vang-so-micro' ? 'ALL' : 'vang-so-micro'">
+            Vang / Mic
+          </button>
+        </div>
+      </div>
+
+      <div class="adm-toolbar desktop-only">
         <div class="adm-toolbar-row">
           <div class="adm-search-box">
             <AdminIcon name="search" :size="16" class="search-ico" />

@@ -1652,6 +1652,90 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
     background: #e6f8f7;
     color: #00827c;
   }
+
+  /* ========================================================================
+     XANH SM COMPACT MOBILE LIST HEADER (Ẩn 4 ô KPI & nút CSV rườm rà trên điện thoại)
+     ======================================================================== */
+  .adm-hide-mobile {
+    display: none !important;
+  }
+
+  .xsm-list-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 12px 10px;
+    background: #ffffff;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .xsm-list-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .xsm-list-search-row .adm-search-box {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+
+  .xsm-add-circle-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #00c2b9 0%, #00918a 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 5px 14px rgba(0, 177, 169, 0.3);
+    cursor: pointer;
+  }
+
+  .xsm-filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .xsm-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .xsm-fpill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: #f2f5f8;
+    border: none;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 750;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .xsm-fpill b {
+    font-weight: 800;
+    opacity: 0.85;
+  }
+
+  .xsm-fpill.active {
+    background: #00b1a9;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 177, 169, 0.28);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

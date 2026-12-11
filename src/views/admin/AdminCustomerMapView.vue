@@ -541,14 +541,13 @@
           <!-- TRẠNG THÁI 1: THU GỌN (PEEK) - Chạm để xem danh sách -->
           <div v-if="sheetState === 'peek'" class="xanhsm-peek-content" @click="sheetState = 'expanded'">
             <div class="peek-left">
-              <div class="peek-badge-car">🚗 Bản Đồ Khách Hàng</div>
-              <strong class="peek-title">{{ visibleCustomers.length }} điểm hiển thị trên bản đồ</strong>
+              <strong class="peek-title">{{ visibleCustomers.length }} điểm khách hàng</strong>
               <small class="peek-sub">
                 Gần nhất: {{ visibleCustomers[0] ? `${visibleCustomers[0].customerName} (~${distanceFromStore(visibleCustomers[0])} km)` : 'Không có' }}
               </small>
             </div>
             <button type="button" class="peek-open-btn">
-              Xem danh sách ▲
+              Danh sách ▲
             </button>
           </div>
 
@@ -3660,7 +3659,7 @@ onBeforeUnmount(() => {
   @media (max-width: 768px) {
     .customer-map-page.mobile-app-mode {
       top: 0 !important;
-      bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+      bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
     }
   }
 
@@ -3680,10 +3679,10 @@ onBeforeUnmount(() => {
     z-index: 1;
   }
 
-  /* Khối tìm kiếm nổi trên đỉnh bản đồ (Top Floating Bar) */
+  /* Khối tìm kiếm nổi trên đỉnh bản đồ (Top Floating Bar + Safe Area iPhone/Android) */
   .xanhsm-top-bar {
     position: absolute;
-    top: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
     left: 14px;
     right: 14px;
     z-index: 400;

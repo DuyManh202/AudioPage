@@ -1,7 +1,7 @@
 <template>
   <div class="adm-page">
-    <!-- Đầu trang CRM Khách Hàng -->
-    <div class="adm-page-head">
+    <!-- Đầu trang CRM Khách Hàng (Desktop) -->
+    <div class="adm-page-head adm-hide-mobile">
       <div>
         <div class="title-with-badge">
           <h1 class="adm-page-title">Khách Tư Vấn &amp; Lịch Hẹn Thử Dàn</h1>
@@ -29,8 +29,8 @@
       </div>
     </div>
 
-    <!-- 4 Chỉ số KPI Lọc Nhanh -->
-    <div class="adm-kpi-grid">
+    <!-- 4 Chỉ số KPI Lọc Nhanh (Desktop) -->
+    <div class="adm-kpi-grid adm-hide-mobile">
       <div
         :class="['adm-kpi-card clickable', { 'active-kpi': adminStore.leadFilterStatus === 'ALL' }]"
         @click="adminStore.leadFilterStatus = 'ALL'"
@@ -90,7 +90,88 @@
 
     <!-- Khung Bảng & Bộ Lọc -->
     <div class="adm-card leads-card">
-      <div class="adm-toolbar">
+      <!-- Thanh tìm kiếm & lọc siêu gọn cho Mobile (hiện khách ngay lập tức) -->
+      <div class="xsm-list-bar mobile-only">
+        <div class="xsm-list-search-row">
+          <div class="adm-search-box">
+            <AdminIcon name="search" :size="16" class="search-ico" />
+            <input
+              type="search"
+              v-model="adminStore.leadSearchKeyword"
+              placeholder="Tìm tên khách, SĐT, khu vực..."
+            />
+            <button
+              v-if="adminStore.leadSearchKeyword"
+              type="button"
+              class="clear-search-btn"
+              @click="adminStore.leadSearchKeyword = ''"
+              title="Xóa tìm kiếm"
+            >
+              ✕
+            </button>
+          </div>
+          <button type="button" class="xsm-add-circle-btn" @click="openCreateModal" aria-label="Thêm khách mới">
+            <AdminIcon name="plus" :size="20" />
+          </button>
+        </div>
+
+        <div class="xsm-filter-pills">
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'ALL' }]"
+            @click="adminStore.leadFilterStatus = 'ALL'"
+          >
+            Tất cả <b>{{ adminStore.totalLeadsCount }}</b>
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'MOI' }]"
+            @click="adminStore.leadFilterStatus = 'MOI'"
+          >
+            Chờ gọi <b>{{ adminStore.newLeadsCount }}</b>
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'DA_GOI' }]"
+            @click="adminStore.leadFilterStatus = 'DA_GOI'"
+          >
+            Đã gọi
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'HEN_THU_TAI_NHA' }]"
+            @click="adminStore.leadFilterStatus = 'HEN_THU_TAI_NHA'"
+          >
+            Hẹn thử <b>{{ adminStore.trialScheduledCount }}</b>
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'DA_CHOT' }]"
+            @click="adminStore.leadFilterStatus = 'DA_CHOT'"
+          >
+            Đã chốt <b>{{ adminStore.closedDealsCount }}</b>
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: showMobileDateFilter || isDateActive }]"
+            @click="showMobileDateFilter = !showMobileDateFilter"
+          >
+            <AdminIcon name="calendar" :size="13" />
+            <span>Ngày</span>
+          </button>
+        </div>
+
+        <div v-if="showMobileDateFilter" class="adm-date-filter">
+          <label><span>Từ ngày</span><input v-model="fromDate" type="date" /></label>
+          <label><span>Đến ngày</span><input v-model="toDate" type="date" /></label>
+          <button type="button" class="adm-date-clear" :disabled="!isDateActive" @click="clearDates">Xóa lọc ngày</button>
+        </div>
+        <p v-if="isDateLoading || dateError" :class="['adm-date-status', { error: dateError }]">
+          {{ dateError || 'Đang tải danh sách theo ngày từ máy chủ…' }}
+        </p>
+      </div>
+
+      <div class="adm-toolbar desktop-only">
         <div class="adm-toolbar-row">
           <div class="adm-search-box">
             <AdminIcon name="search" :size="16" class="search-ico" />
@@ -820,6 +901,14 @@ const openCreateModal = () => {
   }
   modalOpen.value = true
 }
+
+watch(
+  () => route.query.action,
+  (act) => {
+    if (act === 'new') openCreateModal()
+  },
+  { immediate: true }
+)
 
 const openEditModal = (lead) => {
   editingLead.value = lead

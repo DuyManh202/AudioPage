@@ -59,17 +59,17 @@
       </form>
 
       <div class="xsm-service-grid">
-        <router-link v-if="can('customer-map')" to="/admin/customer-map" class="xsm-svc-item tone-teal">
+        <router-link v-if="can('customer-map')" to="/admin/customer-map" class="xsm-svc-item svc-teal">
           <span class="xsm-svc-ico"><AdminIcon name="map" :size="21" /></span>
           <span>Bản đồ</span>
         </router-link>
 
-        <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="xsm-svc-item tone-blue">
+        <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="xsm-svc-item svc-blue">
           <span class="xsm-svc-ico"><AdminIcon name="calendar" :size="21" /></span>
           <span>Lịch hẹn</span>
         </router-link>
 
-        <router-link v-if="can('leads')" to="/admin/leads" class="xsm-svc-item tone-rose">
+        <router-link v-if="can('leads')" to="/admin/leads" class="xsm-svc-item svc-rose">
           <span class="xsm-svc-ico">
             <AdminIcon name="leads" :size="21" />
             <em v-if="adminStore.newLeadsCount > 0" class="xsm-svc-badge">{{ adminStore.newLeadsCount > 99 ? '99+' : adminStore.newLeadsCount }}</em>
@@ -77,12 +77,12 @@
           <span>Khách CRM</span>
         </router-link>
 
-        <router-link v-if="can('facebook-care')" to="/admin/facebook-care" class="xsm-svc-item tone-indigo">
+        <router-link v-if="can('facebook-care')" to="/admin/facebook-care" class="xsm-svc-item svc-indigo">
           <span class="xsm-svc-ico"><AdminIcon name="message" :size="21" /></span>
           <span>Facebook</span>
         </router-link>
 
-        <router-link v-if="can('orders')" to="/admin/orders" class="xsm-svc-item tone-amber">
+        <router-link v-if="can('orders')" to="/admin/orders" class="xsm-svc-item svc-amber">
           <span class="xsm-svc-ico">
             <AdminIcon name="orders" :size="21" />
             <em v-if="adminStore.newOrdersCount > 0" class="xsm-svc-badge">{{ adminStore.newOrdersCount }}</em>
@@ -90,24 +90,130 @@
           <span>Đơn lẻ</span>
         </router-link>
 
-        <router-link v-if="can('products')" to="/admin/products" class="xsm-svc-item tone-orange">
+        <router-link v-if="can('products')" to="/admin/products" class="xsm-svc-item svc-orange">
           <span class="xsm-svc-ico"><AdminIcon name="products" :size="21" /></span>
           <span>Kho loa</span>
         </router-link>
 
-        <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="xsm-svc-item tone-purple">
+        <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="xsm-svc-item svc-purple">
           <span class="xsm-svc-ico"><AdminIcon name="bot" :size="21" /></span>
           <span>Trợ lý AI</span>
         </router-link>
 
-        <router-link v-if="can('trade-ins')" to="/admin/trade-ins" class="xsm-svc-item tone-green">
+        <router-link v-if="can('trade-ins')" to="/admin/trade-ins" class="xsm-svc-item svc-green">
           <span class="xsm-svc-ico"><AdminIcon name="trade-ins" :size="21" /></span>
           <span>Thu cũ</span>
         </router-link>
       </div>
     </section>
 
-    <div class="xsm-home-body">
+    <!-- TIỆN ÍCH 1 CHẠM & HÀNG ĐỢI GỌI KHÁCH NGAY TRÊN TRANG CHỦ MOBILE -->
+    <section class="xsm-mobile-utilities">
+      <!-- Hàng nút thao tác nhanh 1 chạm -->
+      <div class="xsm-quick-pills">
+        <router-link v-if="can('leads')" to="/admin/leads?action=new" class="xsm-qpill primary">
+          <AdminIcon name="plus" :size="15" />
+          <span>Lưu khách mới</span>
+        </router-link>
+        <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="xsm-qpill">
+          <AdminIcon name="calendar" :size="15" />
+          <span>Đăng lịch đi tỉnh</span>
+        </router-link>
+        <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="xsm-qpill">
+          <AdminIcon name="bot" :size="15" />
+          <span>Bật / tắt AI</span>
+        </router-link>
+      </div>
+
+      <!-- Hàng đợi khách mới chờ gọi: Gọi / Zalo / Đánh dấu Đã gọi ngay 1 chạm -->
+      <div v-if="can('leads')" class="xsm-queue-section">
+        <div class="xsm-section-head">
+          <div>
+            <h2>Khách chờ gọi ngay</h2>
+            <small>{{ waitingLeadsQueue.length > 0 ? `${adminStore.newLeadsCount} khách đang chờ tư vấn` : 'Đã xử lý sạch khách mới' }}</small>
+          </div>
+          <router-link to="/admin/leads" class="xsm-see-all">
+            Xem tất cả
+            <AdminIcon name="chevron-right" :size="15" />
+          </router-link>
+        </div>
+
+        <div v-if="waitingLeadsQueue.length > 0" class="xsm-queue-list">
+          <article v-for="lead in waitingLeadsQueue" :key="`q-${lead.id}`" class="xsm-queue-card">
+            <div class="xsm-q-top">
+              <div class="xsm-q-avatar">{{ initialsOf(lead.name) }}</div>
+              <div class="xsm-q-info">
+                <strong>{{ lead.name }}</strong>
+                <span class="xsm-q-sub">
+                  {{ lead.phone }}<template v-if="lead.address"> · {{ lead.address }}</template>
+                </span>
+              </div>
+              <span class="xsm-q-badge">Mới</span>
+            </div>
+
+            <p v-if="lead.interest" class="xsm-q-need">{{ lead.interest }}</p>
+
+            <div class="xsm-q-actions">
+              <a :href="`tel:${cleanPhone(lead.phone)}`" class="xsm-q-btn call">
+                <AdminIcon name="phone" :size="14" />
+                <span>Gọi ngay</span>
+              </a>
+              <a
+                :href="`https://zalo.me/${cleanPhone(lead.phone)}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="xsm-q-btn zalo"
+              >
+                <AdminIcon name="message" :size="14" />
+                <span>Zalo</span>
+              </a>
+              <button
+                type="button"
+                class="xsm-q-btn done"
+                :disabled="markingLeadId === lead.id"
+                @click="quickMarkCalled(lead)"
+              >
+                <AdminIcon name="check" :size="14" />
+                <span>{{ markingLeadId === lead.id ? '...' : 'Đã gọi' }}</span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <div v-else class="xsm-queue-empty">
+          <AdminIcon name="check" :size="20" />
+          <span>Không còn khách mới chờ gọi.</span>
+        </div>
+      </div>
+
+      <!-- Đơn mua lẻ mới nhất (chỉ hiện khi có đơn) -->
+      <div v-if="can('orders') && recentOrders.length > 0" class="xsm-queue-section">
+        <div class="xsm-section-head">
+          <div>
+            <h2>Đơn hàng gần đây</h2>
+            <small>{{ adminStore.orders.length }} đơn đặt mua lẻ</small>
+          </div>
+          <router-link to="/admin/orders" class="xsm-see-all">
+            Tất cả
+            <AdminIcon name="chevron-right" :size="15" />
+          </router-link>
+        </div>
+
+        <div class="xsm-queue-list">
+          <article v-for="ord in recentOrders.slice(0, 3)" :key="`mord-${ord.id}`" class="xsm-queue-card">
+            <div class="xsm-q-top">
+              <div class="xsm-q-info">
+                <strong>{{ ord.customerName }}</strong>
+                <span class="xsm-q-sub">{{ ord.createdAt }} · {{ ord.paymentMethod === 'COD' ? 'COD' : 'VietQR' }}</span>
+              </div>
+              <strong style="color: #008b85; font-size: 0.94rem;">{{ formatCurrency(ord.totalAmount) }}</strong>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="xsm-home-body dash-desktop-body">
     <!-- Đầu trang Tổng quan (Desktop) -->
     <div class="adm-page-head dash-desktop-head">
       <div>
@@ -477,6 +583,29 @@ const adminStore = useAdminStore()
 const authStore = useAuthStore()
 const can = (perm) => canAccess(authStore.currentUser?.role, perm)
 const mobileQuickSearch = ref('')
+const markingLeadId = ref(null)
+
+const waitingLeadsQueue = computed(() => {
+  const valid = adminStore.validLeads || adminStore.leads || []
+  const fresh = valid.filter(l => l.status === 'MOI')
+  return (fresh.length > 0 ? fresh : valid).slice(0, 6)
+})
+
+const initialsOf = (name) => {
+  const parts = String(name || 'KH').trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  return String(name || 'KH').slice(0, 2).toUpperCase()
+}
+
+const quickMarkCalled = async (lead) => {
+  if (!lead?.id || markingLeadId.value) return
+  markingLeadId.value = lead.id
+  try {
+    await adminStore.updateLeadStatus(lead.id, 'DA_GOI')
+  } finally {
+    markingLeadId.value = null
+  }
+}
 
 const firstName = computed(() => {
   const full = (authStore.currentUser?.full_name || 'Anh Tú').trim()
@@ -861,7 +990,8 @@ const getOrderStatusLabel = (st) => ({
 }
 
 .xsm-home-hero,
-.xsm-home-card {
+.xsm-home-card,
+.xsm-mobile-utilities {
   display: none;
 }
 
@@ -878,18 +1008,19 @@ const getOrderStatusLabel = (st) => ({
   }
 
   .dash-desktop-head,
-  .dash-desktop-kpis {
-    display: none;
+  .dash-desktop-kpis,
+  .dash-desktop-body {
+    display: none !important;
   }
 
-  /* Xanh SM Curved Teal Hero Header */
+  /* Xanh SM Curved Teal Hero Header (có safe-area-inset-top cho iPhone/Android tai thỏ) */
   .xsm-home-hero {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    background: linear-gradient(140deg, #00c2b9 0%, #00958e 58%, #00726d 100%);
+    background: linear-gradient(145deg, #00c2b9 0%, #00958e 58%, #00726d 100%);
     color: #ffffff;
-    padding: 16px 16px 52px;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 52px;
     border-radius: 0 0 28px 28px;
   }
 
@@ -1116,17 +1247,17 @@ const getOrderStatusLabel = (st) => ({
     color: #334155;
   }
 
-  .xsm-svc-item.tone-teal .xsm-svc-ico { background: #e6f8f7; color: #00948d; }
-  .xsm-svc-item.tone-blue .xsm-svc-ico { background: #ebf4ff; color: #2563eb; }
-  .xsm-svc-item.tone-rose .xsm-svc-ico { background: #fff0f2; color: #e11d48; }
-  .xsm-svc-item.tone-indigo .xsm-svc-ico { background: #eef2ff; color: #4f46e5; }
-  .xsm-svc-item.tone-amber .xsm-svc-ico { background: #fff7e6; color: #d97706; }
-  .xsm-svc-item.tone-orange .xsm-svc-ico { background: #fff1e8; color: #ea580c; }
-  .xsm-svc-item.tone-purple .xsm-svc-ico { background: #f3ecff; color: #7c3aed; }
-  .xsm-svc-item.tone-green .xsm-svc-ico { background: #e9fbf0; color: #16a34a; }
+  .xsm-svc-item.svc-teal .xsm-svc-ico { background: #e6f8f7; color: #00948d; }
+  .xsm-svc-item.svc-blue .xsm-svc-ico { background: #ebf4ff; color: #2563eb; }
+  .xsm-svc-item.svc-rose .xsm-svc-ico { background: #fff0f2; color: #e11d48; }
+  .xsm-svc-item.svc-indigo .xsm-svc-ico { background: #eef2ff; color: #4f46e5; }
+  .xsm-svc-item.svc-amber .xsm-svc-ico { background: #fff7e6; color: #d97706; }
+  .xsm-svc-item.svc-orange .xsm-svc-ico { background: #fff1e8; color: #ea580c; }
+  .xsm-svc-item.svc-purple .xsm-svc-ico { background: #f3ecff; color: #7c3aed; }
+  .xsm-svc-item.svc-green .xsm-svc-ico { background: #e9fbf0; color: #16a34a; }
 
   .xsm-svc-item > span:last-child {
-    font-size: 0.71rem;
+    font-size: 0.72rem;
     font-weight: 750;
     color: #1e293b;
     text-align: center;
@@ -1145,6 +1276,221 @@ const getOrderStatusLabel = (st) => ({
     background: #ff3b30;
     color: #ffffff;
     border: 2px solid #ffffff;
+  }
+
+  /* Khu Tiện Ích Thực Chiến Ngay Trên Trang Chủ Mobile */
+  .xsm-mobile-utilities {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0 14px calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .xsm-quick-pills {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .xsm-quick-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .xsm-qpill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.79rem;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .xsm-qpill.primary {
+    background: linear-gradient(135deg, #00c2b9 0%, #00918a 100%);
+    color: #ffffff;
+    box-shadow: 0 5px 14px rgba(0, 177, 169, 0.28);
+  }
+
+  .xsm-queue-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .xsm-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+
+  .xsm-section-head h2 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+  }
+
+  .xsm-section-head small {
+    display: block;
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 1px;
+  }
+
+  .xsm-see-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #008c85;
+    text-decoration: none;
+  }
+
+  .xsm-queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .xsm-queue-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+  }
+
+  .xsm-q-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .xsm-q-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: #e6f8f7;
+    color: #00857e;
+    font-size: 0.82rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .xsm-q-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .xsm-q-info strong {
+    font-size: 0.93rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .xsm-q-sub {
+    font-size: 0.76rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .xsm-q-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fff1f2;
+    color: #e11d48;
+    flex-shrink: 0;
+  }
+
+  .xsm-q-need {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #334155;
+    background: #f4f7fa;
+    padding: 8px 11px;
+    border-radius: 12px;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .xsm-q-actions {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .xsm-q-btn {
+    height: 40px;
+    border-radius: 999px;
+    border: none;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .xsm-q-btn.call {
+    background: linear-gradient(135deg, #00c2b9 0%, #00918a 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 177, 169, 0.26);
+  }
+
+  .xsm-q-btn.zalo {
+    background: #e8f1ff;
+    color: #0068ff;
+  }
+
+  .xsm-q-btn.done {
+    background: #e9fbf0;
+    color: #15803d;
+  }
+
+  .xsm-queue-empty {
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #008c85;
+    font-size: 0.84rem;
+    font-weight: 700;
   }
 
   .xsm-home-body {

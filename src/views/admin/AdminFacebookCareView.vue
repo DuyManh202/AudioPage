@@ -6,78 +6,55 @@
     <div v-if="isMobile && currentTab === 'CARE'" class="ms-mobile-container">
       <!-- 1. GIAO DIỆN HỘP THƯ / DANH SÁCH ĐOẠN CHAT (Khi chưa mở hội thoại) -->
       <div v-show="!mobileChatActive" class="ms-inbox-view">
-        <!-- Messenger Top Bar -->
+        <!-- Messenger Top Bar (Sạch gọn, chuẩn safe-area iPhone/Android) -->
         <header class="ms-top-bar">
           <div class="ms-top-left">
             <div class="ms-top-title-group">
-              <span class="ms-messenger-logo">💬</span>
-              <h1 class="ms-messenger-title">Đoạn chat</h1>
+              <h1 class="ms-messenger-title">Tin nhắn FB</h1>
               <span class="ms-live-pulse" title="Messenger Live"></span>
             </div>
-            <span class="ms-chats-count">{{ customers.length }} cuộc trò chuyện</span>
+            <span class="ms-chats-count">{{ customers.length }} hội thoại</span>
           </div>
           <div class="ms-top-actions">
-            <!-- Nút quét tin nhắn -->
             <button
               type="button"
               class="ms-circle-btn"
               :class="{ spin: syncBusy }"
               :disabled="syncBusy"
               @click="forceSync"
-              title="Quét tin nhắn mới từ Fanpage"
+              title="Quét tin nhắn mới"
             >
-              ↻
+              <AdminIcon name="sync" :size="17" />
             </button>
-            <!-- Nút cài đặt AI -->
             <button
               type="button"
               class="ms-circle-btn ms-btn-ai"
               :class="{ active: aiEnabled || commentAiEnabled }"
               @click="showMobileAiModal = true"
-              title="Cài đặt AI"
+              title="Bật / tắt AI"
             >
-              🤖
+              <AdminIcon name="bot" :size="17" />
               <span v-if="aiEnabled && commentAiEnabled" class="ms-dot-indicator green"></span>
               <span v-else-if="aiEnabled || commentAiEnabled" class="ms-dot-indicator amber"></span>
             </button>
-            <!-- Nút thêm khách mới -->
             <button
               type="button"
               class="ms-circle-btn"
               @click="showCreate = !showCreate"
               title="Thêm khách mới"
             >
-              ＋
+              <AdminIcon name="plus" :size="18" />
             </button>
-            <!-- Nút xem phân tích ROI -->
             <button
               type="button"
               class="ms-circle-btn"
               @click="switchTab('ANALYTICS')"
-              title="Xem phân tích Ads"
+              title="Phân tích ROI Ads"
             >
-              📊
+              <AdminIcon name="trend-up" :size="17" />
             </button>
           </div>
         </header>
-
-        <!-- Chuyển đổi nhanh Đoạn chat & Phân tích Ads -->
-        <div class="ms-nav-tabs">
-          <button
-            type="button"
-            :class="['ms-nav-tab', { active: currentTab === 'CARE' }]"
-            @click="currentTab = 'CARE'"
-          >
-            💬 Đoạn chat ({{ customers.length }})
-          </button>
-          <button
-            type="button"
-            :class="['ms-nav-tab', { active: currentTab === 'ANALYTICS' }]"
-            @click="switchTab('ANALYTICS')"
-          >
-            📊 Phân tích ROI
-          </button>
-        </div>
 
         <!-- Thanh tìm kiếm Messenger -->
         <div class="ms-search-wrap">
@@ -1687,6 +1664,7 @@ import { useAdminStore } from '../../stores/adminStore'
 import { apiRequest } from '../../utils/api'
 import { exportRowsToCsv } from '../../utils/csvExport'
 import { VIETNAM_PROVINCES } from '../../../server/vietnamProvinces.js'
+import AdminIcon from '../../components/admin/AdminIcon.vue'
 const adminStore = useAdminStore()
 const channelFilter = ref('ALL') // 'ALL' | 'MESSENGER' | 'COMMENT'
 const customers = ref([]), newArrivals = ref([]), selected = ref(null), showCreate = ref(false), busy = ref(false), syncBusy = ref(false), error = ref(''), orderSyncNotice = ref(''), keyword = ref(''), filter = ref('ALL'), adFilter = ref('ALL'), messageBody = ref(''), messageDirection = ref('OUT'), messengerConnected = ref(false), aiEnabled = ref(false), commentAiEnabled = ref(true), lastSyncedAt = ref(''), syncError = ref(''), ads = ref([]), adsBusy = ref(false), adsError = ref(''), adsConfigured = ref(false), autoMatchingBusy = ref(false), autoMatchNotice = ref(''), resetMatchingBusy = ref(false)
@@ -5071,24 +5049,25 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: calc(100vh - 70px);
+  min-height: 100dvh;
   background: #ffffff;
   color: #050505;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  margin: -12px;
-  padding-bottom: 24px;
+  margin: 0;
+  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Header Top Bar chuẩn Messenger */
+/* Header Top Bar chuẩn Messenger + Safe Area iPhone/Android */
 .ms-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px 8px 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
   background: #ffffff;
   position: sticky;
   top: 0;
   z-index: 20;
+  border-bottom: 1px solid #f1f5f9;
 }
 .ms-top-left {
   display: flex;
