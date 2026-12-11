@@ -1,5 +1,6 @@
 import { randomUUID, createSign } from 'crypto'
 import jwt from 'jsonwebtoken'
+import { sendAdminPushNotification } from './pushNotifier.js'
 
 const DEFAULT_SECRET_CODE = process.env.SCHEDULE_SECRET_CODE || 'TUAUDIO2026'
 
@@ -590,6 +591,15 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
 
       // Đồng bộ Google Calendar (màu Chờ xác nhận)
       const gcalSync = await syncToGoogleCalendar('upsert', created)
+
+      // Bắn thông báo Popup ngay cho điện thoại Admin
+      sendAdminPushNotification({
+        type: 'schedule',
+        title: `📅 Lịch hẹn mới: ${province}`,
+        body: `${customerName || 'Khách mới'} (${customerPhone}) · ${date} lúc ${time}`,
+        url: '/admin/work-schedule',
+        tag: `schedule-${id}`
+      }).catch(() => {})
 
       res.status(201).json({
         success: true,

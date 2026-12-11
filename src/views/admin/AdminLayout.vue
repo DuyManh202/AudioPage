@@ -191,6 +191,19 @@
         </router-link>
 
         <button
+          type="button"
+          class="nav-item push-nav-item"
+          :disabled="pushBusy"
+          @click="pushEnabled ? handleTestPush() : handleEnablePush()"
+        >
+          <AdminIcon name="bell" :size="18" />
+          <span class="nav-text">{{ pushEnabled ? 'Thử Thông Báo Popup' : 'Bật Thông Báo Popup' }}</span>
+          <span :class="['nav-pill', pushEnabled ? 'push-on-pill' : 'push-off-pill']">
+            {{ pushEnabled ? 'Đang bật' : 'Tắt' }}
+          </span>
+        </button>
+
+        <button
           v-if="!isInstalledApp"
           type="button"
           class="nav-item app-install-nav-item"
@@ -605,6 +618,54 @@
               <!-- Tiện ích hệ thống -->
               <div class="msheet-section-title">Cài đặt &amp; Tiện ích</div>
               <div class="msheet-util-list">
+                <!-- Thông báo Popup (Push Notification) -->
+                <div class="msheet-util-row is-push-row">
+                  <span :class="['util-ico', pushEnabled ? 'ms-teal' : 'ms-amber']"><AdminIcon name="bell" :size="18" /></span>
+                  <div class="util-copy">
+                    <strong>Thông báo Popup</strong>
+                    <small v-if="needsIosHomeScreen">Bấm Chia sẻ (↑) → Thêm vào MH chính để bật</small>
+                    <small v-else-if="pushEnabled">Đang bật · Báo khách mới, tin nhắn, đặt lịch</small>
+                    <small v-else>Bật để nhận popup khi có khách mới, tin nhắn</small>
+                  </div>
+                  <div class="push-row-actions">
+                    <button
+                      v-if="needsIosHomeScreen"
+                      type="button"
+                      class="util-cta"
+                      @click="openInstallModal"
+                    >
+                      Hướng dẫn
+                    </button>
+                    <button
+                      v-else-if="!pushEnabled"
+                      type="button"
+                      class="util-cta util-cta-solid"
+                      :disabled="pushBusy"
+                      @click="handleEnablePush"
+                    >
+                      {{ pushBusy ? '...' : 'Bật ngay' }}
+                    </button>
+                    <template v-else>
+                      <button
+                        type="button"
+                        class="util-cta"
+                        :disabled="pushBusy"
+                        @click="handleTestPush"
+                      >
+                        {{ pushBusy ? '...' : 'Gửi thử' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="util-cta util-cta-muted"
+                        :disabled="pushBusy"
+                        @click="handleDisablePush"
+                      >
+                        Tắt
+                      </button>
+                    </template>
+                  </div>
+                </div>
+
                 <button type="button" class="msheet-util-row" @click="requestPreciseGps(true)">
                   <span class="util-ico ms-teal"><AdminIcon name="pin" :size="18" /></span>
                   <div class="util-copy">
@@ -756,6 +817,19 @@ import {
   isIosDevice,
   triggerPwaInstall
 } from '../../utils/pwaInstall'
+import {
+  pushSupported,
+  pushEnabled,
+  pushBusy,
+  needsIosHomeScreen,
+  isNativeAndroidApk,
+  initPushStatus,
+  syncNativeAndroidToken,
+  clearNativeAndroidToken,
+  enablePushNotifications,
+  disablePushNotifications,
+  sendTestPushNotification
+} from '../../utils/pushNotifications'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 import BrandLogo from '../../components/common/BrandLogo.vue'
 import FestiveSettingsModal from '../../components/admin/FestiveSettingsModal.vue'
@@ -784,6 +858,60 @@ const handlePwaInstallClick = async () => {
       message: 'Biểu tượng Tú Audio Admin sẽ xuất hiện trên màn hình chính điện thoại sau vài giây.'
     })
   }
+}
+
+const handleEnablePush = async () => {
+  hapticClick()
+  if (needsIosHomeScreen.value) {
+    openInstallModal()
+    return
+  }
+  const res = await enablePushNotifications()
+  if (res.ok) {
+    adminStore.showNotice({
+      type: 'success',
+      title: 'Đã bật thông báo Popup',
+      message: isNativeAndroidApk.value
+        ? 'App Android sẽ hiện thông báo nổi khi có khách mới, tin nhắn Facebook hoặc đặt lịch.'
+        : 'Thiết bị này sẽ tự động hiện thông báo nổi khi có khách mới, tin nhắn Facebook hoặc đơn mới.'
+    })
+  } else {
+    adminStore.showNotice({
+      type: 'warning',
+      title: 'Chưa thể bật thông báo',
+      message: res.message || 'Vui lòng cấp quyền thông báo trong cài đặt thiết bị.'
+    })
+  }
+}
+
+const handleTestPush = async () => {
+  hapticClick()
+  const res = await sendTestPushNotification()
+  if (res.ok) {
+    adminStore.showNotice({
+      type: 'success',
+      title: 'Đã gửi thông báo thử',
+      message: res.sent > 0
+        ? `Đã đẩy thông báo thử tới ${res.sent} thiết bị. Anh kiểm tra thanh thông báo phía trên nhé.`
+        : 'Đã ghi nhận thông báo thử trên máy chủ.'
+    })
+  } else {
+    adminStore.showNotice({
+      type: 'warning',
+      title: 'Gửi thử chưa thành công',
+      message: res.message || 'Vui lòng tắt rồi bật lại thông báo và thử lại.'
+    })
+  }
+}
+
+const handleDisablePush = async () => {
+  hapticClick()
+  await disablePushNotifications()
+  adminStore.showNotice({
+    type: 'info',
+    title: 'Đã tắt thông báo Popup',
+    message: 'Thiết bị này đã tạm dừng nhận thông báo đẩy.'
+  })
 }
 const sidebarCollapsed = ref(false)
 const isFullBleedPage = computed(() => route.path.startsWith('/admin/customer-map'))
@@ -1069,6 +1197,8 @@ const handleVisibilityOrFocus = () => {
 onMounted(async () => {
   adminStore.fetchAllAdminData(true)
   festiveStore.fetchSettings()
+  initPushStatus()
+  syncNativeAndroidToken()
   await getAdminGeo()
   sendHeartbeat()
   heartbeatTimer = setInterval(sendHeartbeat, 30000)
@@ -1109,6 +1239,11 @@ onUnmounted(() => {
 
 watch(() => route.path, () => {
   sendHeartbeat()
+})
+
+watch(() => authStore.token, (val) => {
+  if (val) syncNativeAndroidToken()
+  else clearNativeAndroidToken()
 })
 
 const currentRouteTitle = computed(() => {
@@ -1183,6 +1318,7 @@ const handleLogout = async () => {
     type: 'warning'
   })
   if (ok) {
+    clearNativeAndroidToken()
     authStore.logout()
     router.push('/admin/login')
   }
@@ -2578,9 +2714,42 @@ const handleLogout = async () => {
   }
 
   .util-ico.ms-teal { background: #e6f8f7; color: #00948d; }
+  .util-ico.ms-amber { background: #fff7e6; color: #d97706; }
   .util-ico.ms-purple { background: #f3ecff; color: #7c3aed; }
   .util-ico.ms-green { background: #e9fbf0; color: #16a34a; }
   .util-ico.ms-blue { background: #ebf4ff; color: #2563eb; }
+
+  .msheet-util-row.is-push-row {
+    cursor: default;
+  }
+
+  .push-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .push-row-actions .util-cta {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .push-row-actions .util-cta:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .util-cta-solid {
+    background: #00b1a9 !important;
+    color: #ffffff !important;
+  }
+
+  .util-cta-muted {
+    background: #f1f5f9 !important;
+    color: #64748b !important;
+  }
 
   .util-copy {
     flex: 1;
@@ -2875,6 +3044,34 @@ const handleLogout = async () => {
 .topbar-app-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(5, 150, 105, 0.32);
+}
+
+.nav-item.push-nav-item {
+  background: transparent;
+  border: 1px dashed rgba(0, 177, 169, 0.45);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+}
+
+.nav-item.push-nav-item:hover {
+  background: rgba(0, 177, 169, 0.08);
+  border-color: #00b1a9;
+}
+
+.push-on-pill {
+  background: rgba(0, 177, 169, 0.16) !important;
+  color: #00948d !important;
+  border: 1px solid rgba(0, 177, 169, 0.34) !important;
+  font-weight: 800;
+}
+
+.push-off-pill {
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  font-weight: 700;
 }
 
 .nav-item.app-install-nav-item {

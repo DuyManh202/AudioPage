@@ -7,10 +7,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -31,10 +35,18 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
-    private val adminHomeUrl = "https://www.amek.io.vn/admin/dashboard"
+    private val siteOrigin = "https://www.amek.io.vn"
+    private val adminHomeUrl = "$siteOrigin/admin/dashboard"
 
     private lateinit var webView: WebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
@@ -45,6 +57,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var lastBackPressedMs: Long = 0L
+
+    private val pollExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val livePollRunnable = object : Runnable {
+        override fun run() {
+            pollExecutor.execute { PushPollWorker.pollNow(applicationContext) }
+            mainHandler.postDelayed(this, 20_000L)
+        }
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -77,11 +98,29 @@ class MainActivity : AppCompatActivity() {
         pendingGeoOrigin = null
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val effectiveGranted = granted && NotificationHelper.hasNotificationPermission(this)
+        if (effectiveGranted) {
+            scheduleBackgroundPolling()
+            pollExecutor.execute { PushPollWorker.pollNow(applicationContext) }
+        }
+        webView.post {
+            webView.evaluateJavascript(
+                "window.__tuAudioPushPermissionUpdated && window.__tuAudioPushPermissionUpdated($effectiveGranted);",
+                null
+            )
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+
+        NotificationHelper.ensureChannel(this)
 
         val rootContainer: View = findViewById(R.id.rootContainer)
         val insetsController = WindowInsetsControllerCompat(window, window.decorView)
@@ -119,8 +158,11 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "$userAgentString TuAudioAdminApp/1.1"
+            userAgentString = "$userAgentString TuAudioAdminApp/1.2"
         }
+
+        // Cầu nối Javascript <-> Android Native cho thông báo Popup (Heads-Up Notifications)
+        webView.addJavascriptInterface(AndroidBridge(), "TuAudioAndroid")
 
         // Khóa kéo-tải-lại trên màn Bản đồ / Facebook chat (tránh cấn khi kéo bản đồ hoặc cuộn tin nhắn)
         swipeRefresh.setOnChildScrollUpCallback { _, _ ->
@@ -129,7 +171,7 @@ class MainActivity : AppCompatActivity() {
                 currentUrl.contains("/admin/facebook-care")
             isInteractiveCanvas || webView.scrollY > 0
         }
-        swipeRefresh.setColorSchemeColors(0xFF2563EB.toInt(), 0xFF059669.toInt())
+        swipeRefresh.setColorSchemeColors(0xFF00B1A9.toInt(), 0xFF059669.toInt())
         swipeRefresh.setOnRefreshListener {
             offlineView.visibility = View.GONE
             webView.reload()
@@ -261,10 +303,129 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        if (savedInstanceState != null) {
+        val initialUrl = resolveTargetUrl(intent?.getStringExtra(NotificationHelper.EXTRA_TARGET_URL))
+        if (savedInstanceState != null && intent?.getStringExtra(NotificationHelper.EXTRA_TARGET_URL).isNullOrBlank()) {
             webView.restoreState(savedInstanceState)
         } else {
-            webView.loadUrl(adminHomeUrl)
+            webView.loadUrl(initialUrl)
+        }
+
+        if (NotificationHelper.getAuthToken(this).isNotBlank()) {
+            scheduleBackgroundPolling()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val target = intent.getStringExtra(NotificationHelper.EXTRA_TARGET_URL)
+        if (!target.isNullOrBlank()) {
+            webView.loadUrl(resolveTargetUrl(target))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainHandler.removeCallbacks(livePollRunnable)
+        mainHandler.postDelayed(livePollRunnable, 3_000L)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush()
+        mainHandler.removeCallbacks(livePollRunnable)
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(livePollRunnable)
+        pollExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun resolveTargetUrl(raw: String?): String {
+        val clean = raw?.trim().orEmpty()
+        if (clean.isBlank()) return adminHomeUrl
+        if (clean.startsWith("https://") || clean.startsWith("http://")) return clean
+        return if (clean.startsWith("/")) "$siteOrigin$clean" else "$siteOrigin/$clean"
+    }
+
+    private fun scheduleBackgroundPolling() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = PeriodicWorkRequestBuilder<PushPollWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+            PushPollWorker.UNIQUE_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    private fun cancelBackgroundPolling() {
+        WorkManager.getInstance(applicationContext).cancelUniqueWork(PushPollWorker.UNIQUE_WORK_NAME)
+    }
+
+    private inner class AndroidBridge {
+        @JavascriptInterface
+        fun saveAuthToken(token: String?) {
+            val clean = token?.trim().orEmpty()
+            if (clean.isBlank()) return
+            NotificationHelper.saveAuthToken(applicationContext, clean)
+            scheduleBackgroundPolling()
+            pollExecutor.execute { PushPollWorker.pollNow(applicationContext) }
+        }
+
+        @JavascriptInterface
+        fun clearAuthToken() {
+            NotificationHelper.clearAuthToken(applicationContext)
+            cancelBackgroundPolling()
+        }
+
+        @JavascriptInterface
+        fun hasNotificationPermission(): Boolean {
+            return NotificationHelper.hasNotificationPermission(applicationContext)
+        }
+
+        @JavascriptInterface
+        fun requestNotificationPermission() {
+            runOnUiThread {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        scheduleBackgroundPolling()
+                        webView.evaluateJavascript(
+                            "window.__tuAudioPushPermissionUpdated && window.__tuAudioPushPermissionUpdated(true);",
+                            null
+                        )
+                    } else {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                } else {
+                    scheduleBackgroundPolling()
+                    webView.evaluateJavascript(
+                        "window.__tuAudioPushPermissionUpdated && window.__tuAudioPushPermissionUpdated(true);",
+                        null
+                    )
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun showNotification(title: String?, body: String?, url: String?) {
+            NotificationHelper.markLocalTestShown(applicationContext)
+            NotificationHelper.showHeadsUpNotification(
+                context = applicationContext,
+                title = title?.ifBlank { "Tú Audio Admin" } ?: "Tú Audio Admin",
+                body = body ?: "",
+                targetUrl = url?.ifBlank { "/admin/dashboard" } ?: "/admin/dashboard"
+            )
         }
     }
 
@@ -280,10 +441,5 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        CookieManager.getInstance().flush()
     }
 }

@@ -20,6 +20,14 @@ import { registerScheduleRoutes, ensureWorkScheduleSchema } from './scheduleRout
 import { registerSeoArticleRoutes, ensureSeoArticlesSchema } from './seoArticles.js'
 import { recordAiTokenUsage, getAiQuotaSummary } from './aiUsageTracker.js'
 import {
+  getVapidPublicKey,
+  savePushSubscription,
+  removePushSubscription,
+  getPushStats,
+  listPushEventsAfter,
+  sendAdminPushNotification
+} from './pushNotifier.js'
+import {
   securityHeadersMiddleware,
   createWafMiddleware,
   globalApiRateLimit,
@@ -2069,6 +2077,14 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
           syncOpenOrdersForCustomer({ customerName: syncedCustomer.customer_name, phone: syncedCustomer.phone, address: syncedCustomer.address }).catch(() => {})
           syncFbCustomersToLeads().catch(() => {})
         }
+        // Bắn thông báo Popup ngay cho điện thoại Admin khi có tin nhắn khách Facebook mới
+        sendAdminPushNotification({
+          type: 'facebook',
+          title: `💬 Tin nhắn FB: ${syncedCustomer?.customer_name || resolvedName}`,
+          body: `${inferredPhone ? `SĐT ${inferredPhone} · ` : ''}${String(text || 'Khách vừa nhắn tin trên Fanpage').slice(0, 140)}`,
+          url: '/admin/facebook-care',
+          tag: `fb-${psid}`
+        }).catch(() => {})
         if (!text) continue
         const platformMessageId = event.message?.mid || (event.timestamp ? `postback-${psid}-${event.timestamp}` : `event-${randomUUID()}`)
         const inserted = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, attachments)
@@ -2374,6 +2390,14 @@ app.post('/api/v1/leads', publicSubmissionRateLimit, async (req, res) => {
       note || ''
     ])
 
+    sendAdminPushNotification({
+      type: 'lead',
+      title: `📞 Khách mới: ${name.trim()}`,
+      body: `${phone.trim()}${address ? ` · ${address}` : ''} — ${interest || 'Tư vấn âm thanh'}`,
+      url: '/admin/leads',
+      tag: `lead-${leadId}`
+    }).catch(() => {})
+
     res.status(201).json({
       success: true,
       message: 'Đã tiếp nhận yêu cầu. Kỹ sư Tú Audio sẽ liên hệ lại trong 15 phút.',
@@ -2416,6 +2440,14 @@ app.post('/api/v1/trade-ins', publicSubmissionRateLimit, async (req, res) => {
         oldDeviceName.trim(), oldDeviceImages || '', conditionNote || '', upgradeToItem || 'Dàn Karaoke 29 Triệu'
       ])
     })
+
+    sendAdminPushNotification({
+      type: 'trade-in',
+      title: `♻️ Thu cũ mới: ${customerName.trim()}`,
+      body: `${customerPhone.trim()} · ${oldDeviceName.trim()}`,
+      url: '/admin/trade-ins',
+      tag: `tradein-${leadId}`
+    }).catch(() => {})
 
     res.status(201).json({
       success: true,
@@ -2484,6 +2516,14 @@ app.post('/api/v1/orders', publicSubmissionRateLimit, async (req, res) => {
       )
       return orderResult
     })
+
+    sendAdminPushNotification({
+      type: 'order',
+      title: `🛒 Đơn mua lẻ mới: ${trustedTotal.toLocaleString('vi-VN')}đ`,
+      body: `${customerName.trim()} (${customerPhone.trim()}) · ${shippingAddress.trim()}`,
+      url: '/admin/orders',
+      tag: `order-${orderId}`
+    }).catch(() => {})
 
     res.status(201).json({
       success: true,
@@ -3402,6 +3442,72 @@ app.post('/api/v1/admin/heartbeat', authenticateAdmin, async (req, res) => {
     )
 
     res.json({ success: true, timestamp: Date.now() })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// ============================================================================
+// WEB PUSH (iPhone PWA / Android PWA) & NATIVE ANDROID NOTIFICATION EVENTS
+// ============================================================================
+app.get('/api/v1/admin/push/vapid-public-key', authenticateAdmin, async (req, res) => {
+  try {
+    const [publicKey, stats] = await Promise.all([getVapidPublicKey(), getPushStats()])
+    res.json({ success: true, publicKey, ...stats })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+app.post('/api/v1/admin/push/subscribe', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = req.body?.subscription || req.body || {}
+    const endpoint = sub.endpoint
+    const p256dh = sub.keys?.p256dh || sub.p256dh
+    const auth = sub.keys?.auth || sub.auth
+    const out = await savePushSubscription({
+      userId: req.admin?.id,
+      username: req.admin?.username,
+      endpoint,
+      p256dh,
+      auth,
+      userAgent: req.headers['user-agent']
+    })
+    res.json({ success: true, ...out })
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message })
+  }
+})
+
+app.post('/api/v1/admin/push/unsubscribe', authenticateAdmin, async (req, res) => {
+  try {
+    await removePushSubscription(req.body?.endpoint)
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+app.post('/api/v1/admin/push/test', authenticateAdmin, async (req, res) => {
+  try {
+    const out = await sendAdminPushNotification({
+      type: 'test',
+      title: '🔔 Tú Audio Admin — Thông báo hoạt động!',
+      body: 'Popup thông báo đã kết nối thành công. Khi có khách mới, tin nhắn FB, lịch hẹn hoặc đơn hàng máy sẽ báo ngay.',
+      url: '/admin/dashboard',
+      tag: `test-${Date.now()}`
+    })
+    res.json({ success: true, data: out })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+app.get('/api/v1/admin/push/events', authenticateAdmin, async (req, res) => {
+  try {
+    const afterId = Number(req.query.afterId || 0)
+    const data = await listPushEventsAfter(afterId, 15)
+    res.json({ success: true, ...data })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
   }
