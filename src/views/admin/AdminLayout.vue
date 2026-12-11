@@ -190,6 +190,17 @@
           <span class="nav-pill festive-pill">{{ festiveShortLabel }}</span>
         </router-link>
 
+        <button
+          v-if="!isInstalledApp"
+          type="button"
+          class="nav-item app-install-nav-item"
+          @click="openInstallModal"
+        >
+          <span class="festive-sidebar-icon" aria-hidden="true">📱</span>
+          <span class="nav-text">Cài App Android / APK</span>
+          <span class="nav-pill app-pill">APK</span>
+        </button>
+
         <router-link to="/" target="_blank" class="nav-item storefront-link">
           <AdminIcon name="globe" :size="18" />
           <span class="nav-text">Mở Trang Khách Hàng</span>
@@ -267,7 +278,7 @@
           <div :class="['db-indicator', adminStore.dbConnected ? 'online' : 'offline']">
             <span class="status-dot"></span>
             <span class="db-label">
-              {{ adminStore.dbConnected ? 'PostgreSQL Live' : 'Cache Nội Bộ' }}
+              {{ adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ' }}
             </span>
             <span v-if="adminStore.lastSyncedAt" class="db-time">• {{ adminStore.lastSyncedAt }}</span>
           </div>
@@ -315,6 +326,17 @@
             <span class="festive-btn-icon">{{ festiveIcon }}</span>
             <span class="hide-sm">{{ festiveShortLabel }}</span>
           </router-link>
+
+          <button
+            v-if="!isInstalledApp"
+            type="button"
+            class="topbar-app-btn"
+            @click="openInstallModal"
+            title="Cài App Android (PWA 1 chạm hoặc tải file .apk)"
+          >
+            <span aria-hidden="true">📱</span>
+            <span class="hide-sm">App Android</span>
+          </button>
 
           <router-link to="/" class="topbar-store-btn" title="Xem giao diện khách hàng">
             <AdminIcon name="globe" :size="15" />
@@ -461,6 +483,89 @@
 
     <!-- Modal Cấu Hình Dịp Lễ Hội (TGDD Style) -->
     <FestiveSettingsModal />
+
+    <!-- Modal Cài App Android (PWA 1 Chạm + Tải File APK) -->
+    <Teleport to="body">
+      <Transition name="confirm-modal-pop">
+        <div
+          v-if="installModalOpen"
+          class="app-install-backdrop"
+          @click.self="installModalOpen = false"
+        >
+          <div class="app-install-dialog" role="dialog" aria-modal="true" aria-labelledby="app-install-title">
+            <div class="app-install-head">
+              <div class="app-install-badge">📱</div>
+              <div class="app-install-head-copy">
+                <h3 id="app-install-title">Cài App Tú Audio Admin cho Android</h3>
+                <p>Mở toàn màn hình, giữ đăng nhập, gọi điện / mở Zalo / chỉ đường nhanh ngay trên điện thoại.</p>
+              </div>
+              <button type="button" class="app-install-close" @click="installModalOpen = false" aria-label="Đóng">
+                <AdminIcon name="x" :size="18" />
+              </button>
+            </div>
+
+            <div class="app-install-body">
+              <div class="app-option-card is-recommended">
+                <div class="app-option-top">
+                  <strong>Cách 1: Cài trực tiếp từ Chrome (Nhanh 30 giây)</strong>
+                  <span class="app-option-tag">Khuyên dùng</span>
+                </div>
+                <p class="app-option-desc">
+                  Không cần tải file nặng, tự đồng bộ mọi bản cập nhật mới nhất của trang Admin.
+                </p>
+                <button
+                  v-if="canPromptPwaInstall"
+                  type="button"
+                  class="app-btn-primary"
+                  @click="handlePwaInstallClick"
+                >
+                  ⚡ Cài đặt App ngay (1 chạm)
+                </button>
+                <div v-else class="app-manual-guide">
+                  <template v-if="isIosDevice">
+                    Trên Safari iPhone/iPad: bấm nút <strong>Chia sẻ (↑)</strong> ở thanh dưới → chọn <strong>Thêm vào MH chính</strong>.
+                  </template>
+                  <template v-else>
+                    Trên Chrome điện thoại Android: bấm dấu <strong>3 chấm (⋮)</strong> góc trên phải → chọn <strong>Cài đặt ứng dụng</strong> (hoặc <em>Thêm vào màn hình chính</em>).
+                  </template>
+                </div>
+              </div>
+
+              <div class="app-option-card">
+                <div class="app-option-top">
+                  <strong>Cách 2: Tải file cài đặt Android (.apk)</strong>
+                  <span class="app-option-tag is-apk">File APK</span>
+                </div>
+                <p class="app-option-desc">
+                  Gói cài đặt gốc <code>TuAudio-Admin.apk</code> (~3 MB), có thể gửi qua Zalo cho nhân viên cài trực tiếp lên điện thoại Android.
+                </p>
+                <div class="app-apk-actions">
+                  <a
+                    :href="APK_DOWNLOAD_URL"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="app-btn-apk"
+                  >
+                    ⬇️ Tải file TuAudio-Admin.apk
+                  </a>
+                  <a
+                    :href="APK_RELEASES_URL"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="app-btn-secondary"
+                  >
+                    Xem phiên bản
+                  </a>
+                </div>
+                <p class="app-apk-hint">
+                  Khi cài file <code>.apk</code> lần đầu, nếu điện thoại hỏi quyền thì bấm <em>Cài đặt → Cho phép từ nguồn này</em>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -472,6 +577,14 @@ import { useAuthStore } from '../../stores/authStore'
 import { useFestiveStore } from '../../stores/festiveStore'
 import { canAccessMenu } from '../../utils/permissions'
 import { apiRequest } from '../../utils/api'
+import {
+  APK_DOWNLOAD_URL,
+  APK_RELEASES_URL,
+  canPromptPwaInstall,
+  isInstalledApp,
+  isIosDevice,
+  triggerPwaInstall
+} from '../../utils/pwaInstall'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 import BrandLogo from '../../components/common/BrandLogo.vue'
 import FestiveSettingsModal from '../../components/admin/FestiveSettingsModal.vue'
@@ -483,6 +596,24 @@ const adminStore = useAdminStore()
 const authStore = useAuthStore()
 const festiveStore = useFestiveStore()
 const mobileNavOpen = ref(false)
+const installModalOpen = ref(false)
+
+const openInstallModal = () => {
+  mobileNavOpen.value = false
+  installModalOpen.value = true
+}
+
+const handlePwaInstallClick = async () => {
+  const res = await triggerPwaInstall()
+  if (res.ok) {
+    installModalOpen.value = false
+    adminStore.showNotice({
+      type: 'success',
+      title: 'Đang cài đặt App Tú Audio Admin',
+      message: 'Biểu tượng Tú Audio Admin sẽ xuất hiện trên màn hình chính điện thoại sau vài giây.'
+    })
+  }
+}
 const sidebarCollapsed = ref(false)
 const isFullBleedPage = computed(() => route.path.startsWith('/admin/customer-map'))
 
@@ -2034,5 +2165,247 @@ const handleLogout = async () => {
   color: #facc15 !important;
   border: 1px solid rgba(250, 204, 21, 0.3) !important;
   font-weight: 700;
+}
+
+/* Nút & Modal Cài App Android (PWA + APK) */
+.topbar-app-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  white-space: nowrap;
+}
+
+.topbar-app-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.32);
+}
+
+.nav-item.app-install-nav-item {
+  background: transparent;
+  border: 1px dashed rgba(16, 185, 129, 0.45);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+}
+
+.nav-item.app-install-nav-item:hover {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: #10b981;
+}
+
+.app-pill {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #059669 !important;
+  border: 1px solid rgba(16, 185, 129, 0.32) !important;
+  font-weight: 800;
+}
+
+.app-install-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.app-install-dialog {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+  color: #0f172a;
+}
+
+.app-install-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  background: linear-gradient(135deg, #090d16 0%, #172554 100%);
+  color: #ffffff;
+}
+
+.app-install-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.app-install-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-install-head-copy h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.app-install-head-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.app-install-close {
+  background: rgba(255, 255, 255, 0.12);
+  border: 0;
+  color: #ffffff;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.app-install-close:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.app-install-body {
+  padding: 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-option-card {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.app-option-card.is-recommended {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.app-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.app-option-top strong {
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.app-option-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.app-option-tag.is-apk {
+  background: #059669;
+}
+
+.app-option-desc {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.app-btn-primary {
+  width: 100%;
+  border: 0;
+  border-radius: 11px;
+  padding: 11px 14px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.app-manual-guide {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #1e3a8a;
+  background: #ffffff;
+  border: 1px dashed #93c5fd;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.app-apk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-btn-apk {
+  flex: 1;
+  min-width: 190px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.app-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-apk-hint {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.4;
 }
 </style>

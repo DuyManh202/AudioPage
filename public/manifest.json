@@ -1,31 +1,40 @@
 {
-  "name": "Tú Audio — Quản Trị & CRM",
-  "short_name": "Tú Audio",
-  "description": "Hệ thống Quản trị Doanh nghiệp & Dàn Karaoke Gia Đình Tú Audio",
+  "id": "/admin/dashboard",
+  "name": "Tú Audio Admin — Quản Trị & CRM",
+  "short_name": "Tú Audio Admin",
+  "description": "Ứng dụng Quản trị Doanh nghiệp, Chăm sóc Khách hàng & Lịch Trình Tú Audio",
   "start_url": "/admin/dashboard",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#090d16",
   "theme_color": "#090d16",
-  "orientation": "portrait",
+  "orientation": "portrait-primary",
+  "lang": "vi",
   "icons": [
     {
       "src": "/favicon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/favicon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "/favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
