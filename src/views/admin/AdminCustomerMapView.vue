@@ -3691,13 +3691,6 @@ onBeforeUnmount(() => {
     touch-action: none;
   }
 
-  @media (max-width: 768px) {
-    .customer-map-page.mobile-app-mode {
-      top: 0 !important;
-      bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
-    }
-  }
-
   .xanhsm-app-container {
     position: relative;
     width: 100%;
@@ -3939,7 +3932,7 @@ onBeforeUnmount(() => {
   .xanhsm-fab-group {
     position: absolute;
     right: 14px;
-    bottom: 120px; /* Nằm ngay phía trên thanh Bottom Sheet */
+    bottom: 96px; /* Nằm ngay phía trên thanh Bottom Sheet gọn */
     z-index: 400;
     display: flex;
     flex-direction: column;
@@ -4000,13 +3993,13 @@ onBeforeUnmount(() => {
     right: 0;
     bottom: 0;
     background: #ffffff;
-    border-radius: 24px 24px 0 0;
-    box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.2);
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.16);
     z-index: 600;
     transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.4, 1), height 0.26s cubic-bezier(0.2, 0.8, 0.4, 1);
     display: flex;
     flex-direction: column;
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding-bottom: 10px;
     overflow: hidden;
   }
 
@@ -6295,6 +6288,13 @@ onBeforeUnmount(() => {
 .btn-modal-close:hover { background: #475569; }
 
 @media (max-width: 768px) {
+  .customer-map-page.mobile-app-mode {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    height: auto !important;
+  }
   .crm-modal-backdrop {
     align-items: flex-end;
     padding: 0;
