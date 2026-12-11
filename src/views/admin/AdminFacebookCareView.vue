@@ -473,9 +473,192 @@
     </div>
 
     <!-- =====================================================================
-         GIAO DIỆN DESKTOP (HOẶC KHI Ở TAB ANALYTICS)
+         GIAO DIỆN PHÂN TÍCH ADS & ROI CHUẨN XANH SM CHO MOBILE
          ===================================================================== -->
-    <template v-if="!isMobile || currentTab === 'ANALYTICS'">
+    <div v-if="isMobile && currentTab === 'ANALYTICS'" class="ms-analytics-mobile">
+      <!-- Hero Xanh SM bo cong có Safe-Area chuẩn iPhone/Android -->
+      <section class="xsm-ads-hero">
+        <div class="xsm-ads-topbar">
+          <button type="button" class="xsm-ads-back" @click="currentTab = 'CARE'">
+            <AdminIcon name="arrow-left" :size="16" />
+            <span>Tin nhắn</span>
+          </button>
+          <strong class="xsm-ads-title">Phân tích Ads</strong>
+          <button
+            type="button"
+            class="xsm-ads-refresh"
+            :disabled="analyticsBusy"
+            @click="loadAnalytics()"
+            aria-label="Tải lại số liệu"
+          >
+            <AdminIcon name="sync" :size="16" :class="{ spinning: analyticsBusy }" />
+          </button>
+        </div>
+
+        <!-- Chọn nhanh kỳ thời gian ngay trên đầu -->
+        <div class="xsm-ads-periods">
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === 'today' }]" @click="changePeriod('today')">Hôm nay</button>
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === 'yesterday' }]" @click="changePeriod('yesterday')">Hôm qua</button>
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === '7d' }]" @click="changePeriod('7d')">7 ngày</button>
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === 'this_month' }]" @click="changePeriod('this_month')">Tháng này</button>
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === '30d' }]" @click="changePeriod('30d')">30 ngày</button>
+          <button type="button" :class="['xsm-period-pill', { active: analyticsPeriod === 'maximum' }]" @click="changePeriod('maximum')">Trọn đời</button>
+          <button type="button" :class="['xsm-period-pill', { active: showMobileCustomDate || analyticsPeriod === 'custom' }]" @click="showMobileCustomDate = !showMobileCustomDate">
+            <AdminIcon name="calendar" :size="13" />
+            <span>Chọn ngày</span>
+          </button>
+        </div>
+
+        <!-- Khung chọn ngày tùy chỉnh gọn 2 cột (chỉ mở khi bấm Chọn ngày) -->
+        <div v-if="showMobileCustomDate" class="xsm-ads-custom-date">
+          <input type="date" v-model="customFrom" aria-label="Từ ngày" />
+          <input type="date" v-model="customTo" aria-label="Đến ngày" />
+          <button type="button" :disabled="!customFrom || !customTo || analyticsBusy" @click="applyCustomDateRange">Lọc</button>
+        </div>
+
+        <!-- Thẻ tổng chi tiêu & 3 chỉ số cốt lõi dạng kính mờ gọn sạch -->
+        <div class="xsm-ads-glass">
+          <div class="xsm-ads-spend-head">
+            <span>Ngân sách đã tiêu · {{ analyticsSummary.periodLabel || 'Hôm nay' }}</span>
+            <span class="xsm-ads-active-chip">
+              <i></i>
+              {{ activeAdsCount }} đang chạy
+            </span>
+          </div>
+          <div class="xsm-ads-spend-val">{{ formatMoney(analyticsSummary.totalSpend) }}</div>
+
+          <div class="xsm-ads-mini-grid">
+            <div class="xsm-ads-mini">
+              <span class="mini-lbl">Tin nhắn</span>
+              <strong>{{ analyticsSummary.totalLeads }}</strong>
+              <small>{{ analyticsSummary.avgCpl > 0 ? formatMoney(analyticsSummary.avgCpl) + '/tin' : '—' }}</small>
+            </div>
+            <div class="xsm-ads-mini">
+              <span class="mini-lbl">CTR / CPM</span>
+              <strong>{{ analyticsSummary.avgCtr || 0 }}%</strong>
+              <small>{{ formatMoney(analyticsSummary.avgCpm || 0) }}</small>
+            </div>
+            <div class="xsm-ads-mini" v-if="analyticsSummary.totalClosed > 0 || analyticsSummary.totalRevenue > 0">
+              <span class="mini-lbl">Doanh thu</span>
+              <strong>{{ formatMoney(analyticsSummary.totalRevenue) }}</strong>
+              <small>ROAS {{ analyticsSummary.avgRoas }}x</small>
+            </div>
+            <div class="xsm-ads-mini" v-else>
+              <span class="mini-lbl">SĐT nét</span>
+              <strong>{{ analyticsSummary.totalPhoneCustomers || 0 }}</strong>
+              <small>{{ analyticsSummary.avgPhoneRate || 0 }}% ra SĐT</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Thẻ Chẩn Đoán Nhanh Gọn (thay thế khối đen dài dòng) -->
+      <section class="xsm-ads-diag-card">
+        <div class="xsm-diag-pills">
+          <span v-if="(analyticsSummary.avgCtr || 0) >= 2" class="xsm-diag-pill ok">
+            <AdminIcon name="check" :size="13" />
+            Content hút (CTR {{ analyticsSummary.avgCtr }}%)
+          </span>
+          <span v-if="(analyticsSummary.avgCpm || 0) <= 70000 && (analyticsSummary.avgCpm || 0) > 0" class="xsm-diag-pill ok">
+            <AdminIcon name="check" :size="13" />
+            CPM rẻ ({{ formatMoney(analyticsSummary.avgCpm) }})
+          </span>
+          <span v-if="analyticsSummary.totalLeads > 10 && (analyticsSummary.totalPhoneCustomers || 0) === 0" class="xsm-diag-pill warn">
+            <AdminIcon name="alert" :size="13" />
+            {{ analyticsSummary.totalLeads }} tin · 0 SĐT (cần xin SĐT)
+          </span>
+          <span v-else-if="(analyticsSummary.totalPhoneCustomers || 0) > 0" class="xsm-diag-pill ok">
+            <AdminIcon name="phone" :size="13" />
+            {{ analyticsSummary.totalPhoneCustomers }} SĐT ({{ analyticsSummary.avgPhoneRate }}%)
+          </span>
+        </div>
+
+        <div class="xsm-diag-actions">
+          <button type="button" class="xsm-diag-btn primary" @click="autoMatchAds" :disabled="autoMatchingBusy || resetMatchingBusy">
+            {{ autoMatchingBusy ? 'Đang khớp...' : 'Khớp nguồn QC' }}
+          </button>
+          <button type="button" class="xsm-diag-btn ghost" @click="resetMatchedAds" :disabled="autoMatchingBusy || resetMatchingBusy">
+            {{ resetMatchingBusy ? 'Đang xử lý...' : 'Bỏ khớp' }}
+          </button>
+        </div>
+      </section>
+
+      <!-- Bộ lọc trạng thái chiến dịch -->
+      <div class="xsm-ads-body">
+        <div class="xsm-ads-status-strip">
+          <button type="button" :class="['xsm-ads-stab', { active: analyticsStatusFilter === 'ALL' }]" @click="analyticsStatusFilter = 'ALL'">
+            Tất cả <b>{{ analyticsData.length }}</b>
+          </button>
+          <button type="button" :class="['xsm-ads-stab', { active: analyticsStatusFilter === 'ACTIVE' }]" @click="analyticsStatusFilter = 'ACTIVE'">
+            Đang chạy <b>{{ activeAdsCount }}</b>
+          </button>
+          <button type="button" :class="['xsm-ads-stab', { active: analyticsStatusFilter === 'PAUSED' }]" @click="analyticsStatusFilter = 'PAUSED'">
+            Tạm dừng <b>{{ pausedAdsCount }}</b>
+          </button>
+        </div>
+
+        <!-- Danh sách thẻ từng chiến dịch gọn dễ đọc -->
+        <div class="xsm-ads-cards">
+          <article v-for="item in filteredAnalyticsData" :key="`m-ad-${item.id}`" class="xsm-ad-card">
+            <div class="xsm-ad-head">
+              <span :class="['xsm-ad-dot', item.isMetaActive ? 'on' : 'off']"></span>
+              <strong class="xsm-ad-name">{{ item.name }}</strong>
+              <span :class="['xsm-ad-verdict', `v-${(item.diagnosis?.action || 'HOLD').toLowerCase()}`]">
+                {{ item.diagnosis?.actionLabel || item.gradeLabel || 'Theo dõi' }}
+              </span>
+            </div>
+
+            <div class="xsm-ad-metrics">
+              <div class="xsm-ad-m">
+                <span>Đã chi</span>
+                <strong class="m-spend">{{ formatMoney(item.spend) }}</strong>
+              </div>
+              <div class="xsm-ad-m">
+                <span>Tin nhắn</span>
+                <strong>{{ item.metaMessages || item.totalCustomers || 0 }}</strong>
+                <small>{{ item.cpl > 0 ? formatMoney(item.cpl) : '—' }}</small>
+              </div>
+              <div class="xsm-ad-m">
+                <span>CTR</span>
+                <strong :class="(item.ctr || 0) >= 2 ? 'm-good' : ''">{{ item.ctr || 0 }}%</strong>
+                <small>CPM {{ formatMoney(item.cpm || 0) }}</small>
+              </div>
+              <div class="xsm-ad-m" v-if="(item.effectiveRevenue || item.metaConversionValue || 0) > 0">
+                <span>Doanh thu</span>
+                <strong class="m-good">{{ formatMoney(item.effectiveRevenue || item.metaConversionValue) }}</strong>
+                <small>{{ item.roas }}x ROAS</small>
+              </div>
+              <div class="xsm-ad-m" v-else>
+                <span>SĐT nét</span>
+                <strong>{{ item.phoneCustomers || 0 }}</strong>
+                <small>{{ item.phoneRate || 0 }}%</small>
+              </div>
+            </div>
+
+            <div v-if="item.diagnosis?.advice || item.recommendation" class="xsm-ad-advice">
+              <span>{{ item.diagnosis?.advice || item.recommendation }}</span>
+            </div>
+
+            <div class="xsm-ad-foot">
+              <span class="xsm-ad-score">Điểm chất lượng: <b>{{ item.qualityScore || 50 }}/100</b></span>
+              <button type="button" class="xsm-ad-view-btn" @click="filterByCampaign(item.id)">
+                <span>Xem khách</span>
+                <AdminIcon name="chevron-right" :size="14" />
+              </button>
+            </div>
+          </article>
+
+          <div v-if="!filteredAnalyticsData.length" class="adm-m-empty">
+            {{ analyticsBusy ? 'Đang tải dữ liệu quảng cáo...' : 'Không có chiến dịch nào khớp bộ lọc.' }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         GIAO DIỆN DESKTOP
+         ===================================================================== -->
+    <template v-if="!isMobile">
       <!-- Đầu trang Facebook Care & Phân Tích Quảng Cáo -->
       <div class="adm-page-head">
         <div class="fb-title-wrap">
@@ -982,7 +1165,7 @@
     </div>
 
     <!-- TAB 2: BÁO CÁO PHÂN TÍCH HIỆU QUẢ QUẢNG CÁO & ROI -->
-    <div v-else-if="currentTab === 'ANALYTICS'" class="analytics-tab-content">
+    <div v-else-if="!isMobile && currentTab === 'ANALYTICS'" class="analytics-tab-content">
       <!-- 4 THẺ CHỈ SỐ QUẢN TRỊ CAO CẤP (FUTURISTIC HERO METRICS) -->
       <div class="cockpit-hero-grid">
         <!-- Thẻ 1: Ngân Sách -->
@@ -1697,6 +1880,7 @@ const mobileChatActive = ref(false)
 const showMobileCrmDrawer = ref(false)
 const showMobileAiModal = ref(false)
 const showMobileFilterModal = ref(false)
+const showMobileCustomDate = ref(false)
 const chatBodyRef = ref(null)
 
 const checkIsMobile = () => {
@@ -6494,5 +6678,508 @@ onBeforeUnmount(() => {
   .step-bar-wrap {
     display: none;
   }
+}
+
+/* ==========================================================================
+   XANH SM MOBILE ADS ANALYTICS & ROI SCREEN
+   ========================================================================== */
+.ms-analytics-mobile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100dvh;
+  background: #f2f5f8;
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+.xsm-ads-hero {
+  background: linear-gradient(145deg, #00c2b9 0%, #00918a 60%, #006f6b 100%);
+  color: #ffffff;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 44px;
+  border-radius: 0 0 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.xsm-ads-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.xsm-ads-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.xsm-ads-title {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.xsm-ads-refresh {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.xsm-ads-periods {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.xsm-ads-periods::-webkit-scrollbar {
+  display: none;
+}
+
+.xsm-period-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.75rem;
+  font-weight: 750;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.xsm-period-pill.active {
+  background: #ffffff;
+  color: #007f79;
+  font-weight: 800;
+}
+
+.xsm-ads-custom-date {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 7px;
+}
+
+.xsm-ads-custom-date input {
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.xsm-ads-custom-date button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.xsm-ads-glass {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 20px;
+  padding: 14px;
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.xsm-ads-spend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 600;
+}
+
+.xsm-ads-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.xsm-ads-active-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #86efac;
+}
+
+.xsm-ads-spend-val {
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.xsm-ads-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.xsm-ads-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.xsm-ads-mini .mini-lbl {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+}
+
+.xsm-ads-mini strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xsm-ads-mini small {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xsm-ads-diag-card {
+  margin: -26px 14px 12px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 13px 14px;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  z-index: 4;
+}
+
+.xsm-diag-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.xsm-diag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.xsm-diag-pill.ok {
+  background: #e6f8f7;
+  color: #007d77;
+}
+
+.xsm-diag-pill.warn {
+  background: #fff7e6;
+  color: #b45309;
+}
+
+.xsm-diag-actions {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8px;
+}
+
+.xsm-diag-btn {
+  height: 38px;
+  border-radius: 999px;
+  border: none;
+  font-size: 0.79rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.xsm-diag-btn.primary {
+  background: linear-gradient(135deg, #00c2b9 0%, #00918a 100%);
+  color: #ffffff;
+}
+
+.xsm-diag-btn.ghost {
+  background: #f2f5f8;
+  color: #475569;
+}
+
+.xsm-ads-body {
+  padding: 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.xsm-ads-status-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.xsm-ads-status-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.xsm-ads-stab {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.xsm-ads-stab.active {
+  background: #00b1a9;
+  color: #ffffff;
+}
+
+.xsm-ads-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.xsm-ad-card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.045);
+}
+
+.xsm-ad-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.xsm-ad-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.xsm-ad-dot.on {
+  background: #00b1a9;
+  box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.2);
+}
+
+.xsm-ad-dot.off {
+  background: #cbd5e1;
+}
+
+.xsm-ad-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.xsm-ad-verdict {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.xsm-ad-verdict.v-scale {
+  background: #e6f8f7;
+  color: #007d77;
+}
+
+.xsm-ad-verdict.v-kill,
+.xsm-ad-verdict.v-stop {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.xsm-ad-verdict.v-optimize,
+.xsm-ad-verdict.v-warn {
+  background: #fff7e6;
+  color: #b45309;
+}
+
+.xsm-ad-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  background: #f5f7fa;
+  border-radius: 13px;
+  padding: 10px 8px;
+}
+
+.xsm-ad-m {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xsm-ad-m span {
+  font-size: 0.64rem;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.xsm-ad-m strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xsm-ad-m strong.m-spend {
+  color: #e11d48;
+}
+
+.xsm-ad-m strong.m-good {
+  color: #008c85;
+}
+
+.xsm-ad-m small {
+  font-size: 0.62rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xsm-ad-advice {
+  background: #f8fafc;
+  border-radius: 11px;
+  padding: 8px 10px;
+}
+
+.xsm-ad-advice span {
+  font-size: 0.76rem;
+  color: #475569;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.xsm-ad-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.xsm-ad-score {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.xsm-ad-score b {
+  color: #0f172a;
+}
+
+.xsm-ad-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: #e6f8f7;
+  color: #00827c;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.xsm-ads-refresh .spinning {
+  animation: xsmAdsSpin 0.85s linear infinite;
+}
+
+@keyframes xsmAdsSpin {
+  to { transform: rotate(360deg); }
 }
 </style>
