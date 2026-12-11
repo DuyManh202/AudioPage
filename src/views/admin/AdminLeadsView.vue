@@ -236,93 +236,82 @@
         </p>
       </div>
 
-      <!-- Thẻ Khách Hàng Phong Cách Xanh SM (<= 768px) -->
-      <div class="adm-m-cards mobile-only">
-        <article v-for="lead in pagedLeads" :key="`m-${lead.id}`" class="adm-m-card">
-          <div class="adm-m-card-top">
-            <div style="min-width: 0; flex: 1;">
-              <div class="adm-m-card-title">{{ lead.name }}</div>
-              <div class="adm-m-card-sub">
-                {{ formatDisplayPhone(lead.phone) }} · {{ formatLeadDate(lead.createdAt) }}
-              </div>
+      <!-- Thẻ Khách Hàng Tối Giản Chuẩn Xanh SM / Zalo (<= 768px) -->
+      <div class="crm-m-list mobile-only">
+        <article v-for="lead in pagedLeads" :key="`m-${lead.id}`" class="crm-m-card">
+          <!-- Hàng 1: Avatar + Tên + Thông tin 1 dòng + Trạng thái gọn góc phải -->
+          <div class="crm-m-head">
+            <div class="crm-m-avatar-wrap">
+              <div class="crm-m-avatar">{{ leadInitials(lead.name) }}</div>
+              <span
+                :class="['crm-m-src-dot', isFbLead(lead) ? 'is-fb' : 'is-web']"
+                :title="isFbLead(lead) ? 'Khách từ Facebook' : 'Khách từ Website'"
+              ></span>
             </div>
-            <span v-if="lead.id.startsWith('FB-') || (lead.note && lead.note.includes('Facebook'))" class="source-chip fb">
-              Facebook
-            </span>
-            <span v-else class="source-chip web">Website</span>
-          </div>
 
-          <div class="adm-m-meta-row">
-            <span class="adm-m-card-sub">
-              <AdminIcon name="pin" :size="12" />
-              <span>{{ lead.address || 'Chưa cập nhật địa chỉ' }}</span>
-            </span>
-            <span v-if="lead.appointmentDate" class="adm-badge adm-badge-blue">
-              <AdminIcon name="calendar" :size="12" />
-              {{ formatAppointment(lead.appointmentDate) }}
-            </span>
-          </div>
+            <div class="crm-m-id">
+              <strong class="crm-m-name">{{ lead.name }}</strong>
+              <span class="crm-m-meta">
+                <span class="crm-m-phone">{{ formatDisplayPhone(lead.phone) }}</span>
+                <template v-if="lead.address"> · {{ shortArea(lead.address) }}</template>
+                <template v-if="lead.createdAt"> · {{ formatLeadShortDate(lead.createdAt) }}</template>
+              </span>
+            </div>
 
-          <div v-if="cleanInterest(lead.interest) || cleanLeadNote(lead.note)" class="adm-m-note">
-            <strong>{{ cleanInterest(lead.interest) }}</strong>
-            <strong v-if="lead.dealValue > 0" style="color: #00827c;"> · {{ formatCurrency(lead.dealValue) }}</strong>
-            <span v-if="cleanLeadNote(lead.note)"> — {{ cleanLeadNote(lead.note) }}</span>
-          </div>
-
-          <div class="adm-m-meta-row" style="justify-content: space-between;">
             <select
               :value="lead.status"
               @change="handleStatusChange(lead.id, $event.target.value)"
-              :class="['adm-status-select', getStatusClass(lead.status)]"
-              style="flex: 1; height: 38px; font-size: 0.79rem;"
+              :class="['crm-m-status', getStatusClass(lead.status)]"
+              aria-label="Đổi trạng thái khách"
             >
-              <option value="MOI">Mới tiếp nhận</option>
-              <option value="DA_GOI">Đã gọi tư vấn</option>
-              <option value="HEN_THU_TAI_NHA">Lịch thử tại nhà</option>
-              <option value="DA_CHOT">Đã bàn giao chốt</option>
+              <option value="MOI">Mới</option>
+              <option value="DA_GOI">Đã gọi</option>
+              <option value="HEN_THU_TAI_NHA">Hẹn thử</option>
+              <option value="DA_CHOT">Đã chốt</option>
               <option value="HUY">Đã hủy</option>
             </select>
-            <button
-              v-if="isSuperAdmin"
-              type="button"
-              class="adm-m-act-btn danger"
-              style="width: 38px; height: 38px; flex: none; padding: 0;"
-              @click="handleDelete(lead.id)"
-              aria-label="Xóa hồ sơ"
-            >
-              <AdminIcon name="trash" :size="15" />
-            </button>
           </div>
 
-          <div class="adm-m-actions">
-            <a :href="`tel:${cleanPhone(lead.phone)}`" class="adm-m-act-btn call">
-              <AdminIcon name="phone" :size="14" />
-              <span>Gọi</span>
+          <!-- Hàng 2 (Chỉ hiện khi có nhu cầu / lịch hẹn thực sự, không rác bot, không cắt ngang chữ) -->
+          <div v-if="mobileLeadSnippet(lead) || lead.appointmentDate || lead.dealValue > 0" class="crm-m-snippet-box">
+            <span v-if="lead.appointmentDate" class="crm-m-appt-tag">
+              <AdminIcon name="calendar" :size="11" />
+              {{ formatAppointment(lead.appointmentDate) }}
+            </span>
+            <span v-if="lead.dealValue > 0" class="crm-m-money-tag">{{ formatCurrency(lead.dealValue) }}</span>
+            <span v-if="mobileLeadSnippet(lead)" class="crm-m-snippet-text">{{ mobileLeadSnippet(lead) }}</span>
+          </div>
+
+          <!-- Hàng 3: 2 nút chính hài hòa (Gọi xanh ngọc + Zalo xanh dương) + 2 nút tròn nhẹ -->
+          <div class="crm-m-bar">
+            <a :href="`tel:${cleanPhone(lead.phone)}`" class="crm-m-btn-call">
+              <AdminIcon name="phone" :size="15" />
+              <span>Gọi ngay</span>
             </a>
             <a
               :href="`https://zalo.me/${cleanPhone(lead.phone)}`"
               target="_blank"
               rel="noopener noreferrer"
-              class="adm-m-act-btn zalo"
+              class="crm-m-btn-zalo"
             >
-              <AdminIcon name="message" :size="14" />
+              <AdminIcon name="message" :size="15" />
               <span>Zalo</span>
             </a>
             <button
               type="button"
-              class="adm-m-act-btn"
+              :class="['crm-m-btn-ico', { copied: copiedPhoneId === lead.id }]"
               @click="copyPhoneToClipboard(lead.phone, lead.id)"
+              :aria-label="copiedPhoneId === lead.id ? 'Đã sao chép SĐT' : 'Sao chép SĐT'"
             >
-              <AdminIcon :name="copiedPhoneId === lead.id ? 'check' : 'copy'" :size="14" />
-              <span>{{ copiedPhoneId === lead.id ? 'Đã chép' : 'Chép' }}</span>
+              <AdminIcon :name="copiedPhoneId === lead.id ? 'check' : 'copy'" :size="16" />
             </button>
             <button
               type="button"
-              class="adm-m-act-btn primary"
+              class="crm-m-btn-ico"
               @click="openEditModal(lead)"
+              aria-label="Sửa hồ sơ khách"
             >
-              <AdminIcon name="edit" :size="14" />
-              <span>Sửa</span>
+              <AdminIcon name="edit" :size="16" />
             </button>
           </div>
         </article>
@@ -624,6 +613,16 @@
             </div>
 
             <div class="adm-modal-foot">
+              <button
+                v-if="editingLead && isSuperAdmin"
+                type="button"
+                class="adm-btn adm-btn-danger"
+                style="margin-right: auto;"
+                @click="deleteFromModal"
+              >
+                <AdminIcon name="trash" :size="15" />
+                <span>Xóa</span>
+              </button>
               <button type="button" class="adm-btn adm-btn-ghost" @click="closeModal">Đóng</button>
               <button type="submit" class="adm-btn adm-btn-gold" :disabled="saving">
                 <AdminIcon name="check" :size="16" />
@@ -808,6 +807,64 @@ const cleanLeadNote = (note) => {
   text = text.replace(/\s*·\s*·+/g, ' · ')
   text = text.replace(/^[\s·\-:]+|[\s·\-:]+$/g, '')
   return text.trim()
+}
+
+const isFbLead = (lead) => Boolean(lead?.id?.startsWith('FB-') || (lead?.note && lead.note.includes('Facebook')))
+
+const leadInitials = (name) => {
+  const parts = String(name || 'KH').trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  return String(name || 'KH').slice(0, 2).toUpperCase()
+}
+
+const shortArea = (addr) => {
+  const text = String(addr || '').trim()
+  if (!text) return ''
+  return text.length > 22 ? `${text.slice(0, 22)}…` : text
+}
+
+const formatLeadShortDate = (val) => {
+  const d = parseUtcDate(val)
+  if (!d) return ''
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit'
+  }).format(d)
+}
+
+// Dọn sạch log rác bot Facebook trên Mobile (chỉ giữ câu nhu cầu thực tế của khách)
+const mobileLeadSnippet = (lead) => {
+  const rawInterest = String(cleanInterest(lead?.interest) || '')
+    .replace(/\[Khách gửi[^\]]*\]/gi, '')
+    .replace(/\b0\d{2,3}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/g, '')
+    .trim()
+
+  const rawNote = String(cleanLeadNote(lead?.note) || '')
+    .replace(/SĐT\/Zalo:\s*[^·\n]+/gi, '')
+    .replace(/Tin nhắn:\s*"?Dạ em[^"·\n]*"?/gi, '')
+    .replace(/Tin nhắn:\s*"?\s*\[Khách gửi[^\]]*\]\s*"?/gi, '')
+    .replace(/Tin nhắn:\s*"?\s*0[\d\s.-]{8,13}\s*"?/gi, '')
+    .replace(/Tin nhắn:\s*/gi, '')
+    .replace(/["“”]/g, '')
+    .replace(/\s*·\s*·+/g, ' · ')
+    .replace(/^[\s·\-:,]+|[\s·\-:,]+$/g, '')
+    .trim()
+
+  if (rawInterest && rawInterest !== 'Tư vấn âm thanh') {
+    return rawInterest
+  }
+  if (rawNote && rawNote.length >= 4) {
+    return rawNote
+  }
+  return ''
+}
+
+const deleteFromModal = async () => {
+  if (!editingLead.value?.id) return
+  const id = editingLead.value.id
+  closeModal()
+  await handleDelete(id)
 }
 
 const parseUtcDate = (value) => {
@@ -1476,6 +1533,232 @@ const submitLeadForm = async () => {
     flex-direction: column;
     align-items: center;
     gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Gỡ khung thẻ lồng thẻ rườm rà, cho danh sách CRM thoáng sạch như Zalo/Xanh SM */
+  .leads-card {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: -12px -14px 0;
+    width: calc(100% + 28px);
+    overflow: visible !important;
+  }
+
+  .leads-card .xsm-list-bar {
+    border-radius: 0 !important;
+    padding: 10px 14px 12px;
+    border-bottom: 1px solid #e9eef5;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.03);
+  }
+
+  .crm-m-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px 16px;
+  }
+
+  .crm-m-card {
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 3px 14px rgba(15, 23, 42, 0.045);
+  }
+
+  .crm-m-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .crm-m-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .crm-m-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: #e6f8f7;
+    color: #00827c;
+    font-size: 0.82rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .crm-m-src-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+  }
+
+  .crm-m-src-dot.is-fb {
+    background: #1877f2;
+  }
+
+  .crm-m-src-dot.is-web {
+    background: #00b1a9;
+  }
+
+  .crm-m-id {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .crm-m-name {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .crm-m-meta {
+    font-size: 0.75rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .crm-m-phone {
+    font-weight: 700;
+    color: #334155;
+  }
+
+  .crm-m-status {
+    height: 30px;
+    padding: 0 24px 0 10px;
+    border-radius: 999px;
+    font-size: 0.72rem !important;
+    font-weight: 800;
+    border: none;
+    outline: none;
+    flex-shrink: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+  }
+
+  .crm-m-snippet-box {
+    background: #f5f7fa;
+    border-radius: 12px;
+    padding: 8px 11px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .crm-m-snippet-text {
+    font-size: 0.79rem;
+    color: #334155;
+    line-height: 1.42;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+    width: 100%;
+  }
+
+  .crm-m-appt-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: #e8f1ff;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .crm-m-money-tag {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #00827c;
+    background: #e6f8f7;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .crm-m-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .crm-m-btn-call,
+  .crm-m-btn-zalo {
+    height: 38px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    border: none;
+  }
+
+  .crm-m-btn-call {
+    flex: 1.25;
+    background: linear-gradient(135deg, #00c2b9 0%, #00918a 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 177, 169, 0.24);
+  }
+
+  .crm-m-btn-zalo {
+    flex: 1;
+    background: #ebf3ff;
+    color: #0068ff;
+  }
+
+  .crm-m-btn-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: #f2f5f8;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .crm-m-btn-ico.copied {
+    background: #e6f8f7;
+    color: #008c85;
+  }
+
+  .leads-card .adm-pagination-bar {
+    margin: 0 14px 14px;
+    border-radius: 16px;
   }
 }
 </style>

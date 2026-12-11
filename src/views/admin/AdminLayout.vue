@@ -1874,7 +1874,7 @@ const handleLogout = async () => {
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .sidebar-backdrop {
@@ -2060,7 +2060,7 @@ const handleLogout = async () => {
 
 @media (max-width: 960px) {
   .admin-shell {
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
   }
 
@@ -2068,7 +2068,7 @@ const handleLogout = async () => {
     margin-left: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .sidebar-backdrop {
@@ -2296,11 +2296,12 @@ const handleLogout = async () => {
   }
 
   .mobile-badge {
-    top: -4px;
-    right: -2px;
+    top: -6px;
+    right: -6px;
     background: #ff3b30;
-    font-size: 0.56rem;
-    padding: 1px 5px;
+    font-size: 0.54rem;
+    line-height: 14px;
+    padding: 0 4.5px;
     border: 2px solid #ffffff;
     box-shadow: 0 2px 6px rgba(255, 59, 48, 0.35);
   }
