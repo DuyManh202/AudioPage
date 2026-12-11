@@ -131,33 +131,32 @@ async function ensureSeoArticlesSchema(query) {
   await query(`
     CREATE TABLE IF NOT EXISTS seo_articles (
       id VARCHAR(60) PRIMARY KEY,
-      slug VARCHAR(180) UNIQUE NOT NULL,
+      slug VARCHAR(180) NOT NULL UNIQUE,
       title TEXT NOT NULL,
       category VARCHAR(60) NOT NULL DEFAULT 'ky-thuat',
       province VARCHAR(100) DEFAULT '',
-      cover_image TEXT DEFAULT '/images/combos/combo-29tr.webp',
-      youtube_url TEXT DEFAULT '',
-      seo_title TEXT DEFAULT '',
-      seo_description TEXT DEFAULT '',
-      keywords TEXT DEFAULT '',
-      excerpt TEXT DEFAULT '',
-      content_html TEXT NOT NULL,
+      cover_image TEXT NULL,
+      youtube_url TEXT NULL,
+      seo_title TEXT NULL,
+      seo_description TEXT NULL,
+      keywords TEXT NULL,
+      excerpt TEXT NULL,
+      content_html LONGTEXT NOT NULL,
       status VARCHAR(20) NOT NULL DEFAULT 'PUBLISHED',
-      views INTEGER NOT NULL DEFAULT 0,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
+      views INT NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
-  await query('CREATE INDEX IF NOT EXISTS idx_seo_articles_status_updated ON seo_articles(status, updated_at DESC)')
+  await query('CREATE INDEX IF NOT EXISTS idx_seo_articles_status_updated ON seo_articles(status, updated_at)').catch(() => {})
 
-  const countRes = await query('SELECT COUNT(*)::int AS total FROM seo_articles')
-  if ((countRes.rows[0]?.total || 0) === 0) {
+  const countRes = await query('SELECT COUNT(*) AS total FROM seo_articles')
+  if ((Number(countRes.rows[0]?.total) || 0) === 0) {
     for (const art of SEED_ARTICLES) {
       await query(
-        `INSERT INTO seo_articles
+        `INSERT IGNORE INTO seo_articles
           (id, slug, title, category, province, cover_image, youtube_url, seo_title, seo_description, keywords, excerpt, content_html, status, views)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-         ON CONFLICT (slug) DO NOTHING`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           art.id,
           art.slug,
@@ -347,13 +346,12 @@ function registerSeoArticleRoutes(app, deps) {
       const b = req.body || {}
       const nextSlug = b.slug !== undefined ? slugifyVietnamese(b.slug) || cur.slug : cur.slug
 
-      const result = await query(
+      await query(
         `UPDATE seo_articles
          SET slug = $1, title = $2, category = $3, province = $4, cover_image = $5,
              youtube_url = $6, seo_title = $7, seo_description = $8, keywords = $9,
              excerpt = $10, content_html = $11, status = $12, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $13
-         RETURNING *`,
+         WHERE id = $13`,
         [
           nextSlug,
           b.title !== undefined ? String(b.title).trim() : cur.title,
@@ -370,6 +368,7 @@ function registerSeoArticleRoutes(app, deps) {
           id
         ]
       )
+      const result = await query('SELECT * FROM seo_articles WHERE id = $1', [id])
       res.json({ success: true, message: 'Đã cập nhật bài viết SEO thành công.', data: result.rows[0] })
     } catch (err) {
       res.status(500).json({ success: false, message: err.message })

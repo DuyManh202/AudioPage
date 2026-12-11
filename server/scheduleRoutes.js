@@ -85,8 +85,8 @@ export async function ensureWorkScheduleSchema(query) {
   await query(`
     CREATE TABLE IF NOT EXISTS work_schedules (
       id VARCHAR(60) PRIMARY KEY,
-      entry_type VARCHAR(30) NOT NULL CHECK (entry_type IN ('OWNER_TRIP', 'CUSTOMER_BOOKING')),
-      status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('CONFIRMED', 'PENDING', 'CANCELLED')),
+      entry_type VARCHAR(30) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
       province VARCHAR(100) NOT NULL,
       district VARCHAR(120) NOT NULL DEFAULT '',
       start_date DATE NOT NULL,
@@ -95,19 +95,23 @@ export async function ensureWorkScheduleSchema(query) {
       end_time VARCHAR(10) NOT NULL DEFAULT '18:00',
       customer_name VARCHAR(150) DEFAULT '',
       customer_phone VARCHAR(30) DEFAULT '',
-      note TEXT DEFAULT '',
+      note TEXT NULL,
       source VARCHAR(40) DEFAULT 'WEB',
       google_event_id VARCHAR(255) DEFAULT '',
-      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-    )
+      location_lat DOUBLE NULL,
+      location_lng DOUBLE NULL,
+      visited_at DATETIME NULL,
+      visited_by VARCHAR(100) NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
-  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_dates ON work_schedules(start_date, end_date)')
-  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_province ON work_schedules(province)')
-  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION').catch(() => {})
-  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION').catch(() => {})
-  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_at TIMESTAMPTZ').catch(() => {})
-  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_by VARCHAR(100)').catch(() => {})
+  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_dates ON work_schedules(start_date, end_date)').catch(() => {})
+  await query('CREATE INDEX IF NOT EXISTS idx_work_schedules_province ON work_schedules(province)').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lat DOUBLE NULL').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS location_lng DOUBLE NULL').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_at DATETIME NULL').catch(() => {})
+  await query('ALTER TABLE work_schedules ADD COLUMN IF NOT EXISTS visited_by VARCHAR(100) NULL').catch(() => {})
 }
 
 /**
@@ -117,7 +121,7 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
   // Helper đọc cấu hình lịch trình từ system_settings
   async function getScheduleSettings() {
     const res = await query(
-      `SELECT key, value FROM system_settings WHERE key IN (
+      `SELECT \`key\`, value FROM system_settings WHERE \`key\` IN (
         'schedule_secret_code',
         'schedule_gcal_id',
         'schedule_gcal_embed_url',
@@ -142,9 +146,9 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
 
   async function upsertSetting(key, value) {
     await query(
-      `INSERT INTO system_settings (key, value, updated_at)
-       VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+      `INSERT INTO system_settings (\`key\`, value, updated_at)
+       VALUES ($1, $2, CURRENT_TIMESTAMP)
+       ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = CURRENT_TIMESTAMP`,
       [key, JSON.stringify(String(value ?? ''))]
     )
   }
@@ -667,16 +671,16 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       const { id } = req.params
       const nextStatus = req.body?.status === 'PENDING' ? 'PENDING' : 'CONFIRMED'
 
-      const updateRes = await query(
+      const updMeta = await query(
         `UPDATE work_schedules
          SET status = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2
-         RETURNING *`,
+         WHERE id = $2`,
         [nextStatus, id]
       )
-      if (updateRes.rows.length === 0) {
+      if (updMeta.rowCount === 0) {
         return res.status(404).json({ success: false, message: 'Không tìm thấy lịch này.' })
       }
+      const updateRes = await query('SELECT * FROM work_schedules WHERE id = $1', [id])
 
       const updated = updateRes.rows[0]
       const gcalSync = await syncToGoogleCalendar('upsert', updated)
@@ -770,14 +774,14 @@ export function registerScheduleRoutes(app, { query, jwtSecret }) {
       const note = String(req.body?.note ?? old.note).trim()
       const status = ['CONFIRMED', 'PENDING', 'CANCELLED'].includes(req.body?.status) ? req.body.status : old.status
 
-      const updateRes = await query(
+      await query(
         `UPDATE work_schedules
          SET province = $1, district = $2, start_date = $3, end_date = $4,
              start_time = $5, end_time = $6, note = $7, status = $8, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $9
-         RETURNING *`,
+         WHERE id = $9`,
         [province, district, startDate, endDate, startTime, endTime, note, status, id]
       )
+      const updateRes = await query('SELECT * FROM work_schedules WHERE id = $1', [id])
       const updated = updateRes.rows[0]
       const gcalSync = await syncToGoogleCalendar('upsert', updated)
 

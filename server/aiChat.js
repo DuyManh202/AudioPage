@@ -264,7 +264,7 @@ const getWebAiSettings = async () => {
   }
   try {
     const res = await query(
-      "SELECT key, value FROM system_settings WHERE key IN ('web_ai_enabled', 'gemini_api_key', 'gemini_model')"
+      "SELECT `key`, value FROM system_settings WHERE `key` IN ('web_ai_enabled', 'gemini_api_key', 'gemini_model')"
     )
     const map = {}
     for (const row of res.rows) map[row.key] = row.value
@@ -349,13 +349,13 @@ export const handleAiChatRequest = async (req, res) => {
           INSERT INTO facebook_care_customers
             (id, customer_name, facebook_id, phone, status, last_message, source_type, province, location_lat, location_lng, address, created_at, updated_at)
           VALUES ($1, $2, NULL, $3, 'MOI', $4, 'WEBSITE', $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-          ON CONFLICT (id) DO UPDATE SET
-            customer_name = CASE WHEN facebook_care_customers.customer_name LIKE 'Khách Web %' AND EXCLUDED.customer_name NOT LIKE 'Khách Web %' THEN EXCLUDED.customer_name ELSE facebook_care_customers.customer_name END,
-            last_message = EXCLUDED.last_message,
-            province = CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.province ELSE COALESCE(EXCLUDED.province, facebook_care_customers.province) END,
-            location_lat = CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lat ELSE COALESCE(EXCLUDED.location_lat, facebook_care_customers.location_lat) END,
-            location_lng = CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lng ELSE COALESCE(EXCLUDED.location_lng, facebook_care_customers.location_lng) END,
-            address = COALESCE(NULLIF(facebook_care_customers.address, ''), EXCLUDED.address),
+          ON DUPLICATE KEY UPDATE
+            customer_name = CASE WHEN facebook_care_customers.customer_name LIKE 'Khách Web %' AND VALUES(customer_name) NOT LIKE 'Khách Web %' THEN VALUES(customer_name) ELSE facebook_care_customers.customer_name END,
+            last_message = VALUES(last_message),
+            province = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.province ELSE COALESCE(VALUES(province), facebook_care_customers.province) END,
+            location_lat = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lat ELSE COALESCE(VALUES(location_lat), facebook_care_customers.location_lat) END,
+            location_lng = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lng ELSE COALESCE(VALUES(location_lng), facebook_care_customers.location_lng) END,
+            address = COALESCE(NULLIF(facebook_care_customers.address, ''), VALUES(address)),
             updated_at = CURRENT_TIMESTAMP
         `, [
           customerId,

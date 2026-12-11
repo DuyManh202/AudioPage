@@ -33,7 +33,7 @@ export const handleFacebookComment = async ({
     // Kiểm tra cấu hình test_only trong system_settings
     let testOnly = false
     try {
-      const s = await query("SELECT value FROM system_settings WHERE key='facebook_ai_test_only' LIMIT 1")
+      const s = await query("SELECT value FROM system_settings WHERE `key`='facebook_ai_test_only' LIMIT 1")
       if (s.rows.length > 0) testOnly = Boolean(s.rows[0].value)
     } catch (_) {}
 
@@ -488,12 +488,12 @@ async function saveCustomerToCrm({ customerId, name, phone, message, province, a
       INSERT INTO facebook_care_customers
         (id, customer_name, phone, status, last_message, source_type, province, address, created_at, updated_at)
       VALUES ($1, $2, $3, 'MOI', $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      ON CONFLICT (id) DO UPDATE SET
-        customer_name = CASE WHEN EXCLUDED.customer_name IS NOT NULL THEN EXCLUDED.customer_name ELSE facebook_care_customers.customer_name END,
-        phone = COALESCE(EXCLUDED.phone, facebook_care_customers.phone),
-        last_message = EXCLUDED.last_message,
-        province = COALESCE(EXCLUDED.province, facebook_care_customers.province),
-        address = COALESCE(EXCLUDED.address, facebook_care_customers.address),
+      ON DUPLICATE KEY UPDATE
+        customer_name = CASE WHEN VALUES(customer_name) IS NOT NULL THEN VALUES(customer_name) ELSE facebook_care_customers.customer_name END,
+        phone = COALESCE(VALUES(phone), facebook_care_customers.phone),
+        last_message = VALUES(last_message),
+        province = COALESCE(VALUES(province), facebook_care_customers.province),
+        address = COALESCE(VALUES(address), facebook_care_customers.address),
         updated_at = CURRENT_TIMESTAMP
     `, [customerId, name, phone, message, source, province, address])
 

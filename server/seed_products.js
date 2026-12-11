@@ -19,9 +19,9 @@ async function seed() {
       await query(`
         INSERT INTO categories (id, name, slug, description, icon, sort_order)
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (id) DO UPDATE SET
-          name = EXCLUDED.name,
-          description = EXCLUDED.description
+        ON DUPLICATE KEY UPDATE
+          name = VALUES(name),
+          description = VALUES(description)
       `, cat)
     }
 
@@ -91,27 +91,27 @@ async function seed() {
             id, name, slug, category_id, bass_size, power_rms, power_peak, price, original_price,
             room_size, badge, in_stock, rating, reviews_count,
             image_url, video_url, video_title, matching_amplifier, short_desc, specs, gifts
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::json, $21::json)
-          ON CONFLICT (id) DO UPDATE SET
-            name = EXCLUDED.name,
-            category_id = EXCLUDED.category_id,
-            bass_size = EXCLUDED.bass_size,
-            power_rms = EXCLUDED.power_rms,
-            power_peak = EXCLUDED.power_peak,
-            price = EXCLUDED.price,
-            original_price = EXCLUDED.original_price,
-            room_size = EXCLUDED.room_size,
-            badge = EXCLUDED.badge,
-            in_stock = EXCLUDED.in_stock,
-            rating = EXCLUDED.rating,
-            reviews_count = EXCLUDED.reviews_count,
-            image_url = EXCLUDED.image_url,
-            video_url = EXCLUDED.video_url,
-            video_title = EXCLUDED.video_title,
-            matching_amplifier = EXCLUDED.matching_amplifier,
-            short_desc = EXCLUDED.short_desc,
-            specs = EXCLUDED.specs,
-            gifts = EXCLUDED.gifts,
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+          ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            category_id = VALUES(category_id),
+            bass_size = VALUES(bass_size),
+            power_rms = VALUES(power_rms),
+            power_peak = VALUES(power_peak),
+            price = VALUES(price),
+            original_price = VALUES(original_price),
+            room_size = VALUES(room_size),
+            badge = VALUES(badge),
+            in_stock = VALUES(in_stock),
+            rating = VALUES(rating),
+            reviews_count = VALUES(reviews_count),
+            image_url = VALUES(image_url),
+            video_url = VALUES(video_url),
+            video_title = VALUES(video_title),
+            matching_amplifier = VALUES(matching_amplifier),
+            short_desc = VALUES(short_desc),
+            specs = VALUES(specs),
+            gifts = VALUES(gifts),
             updated_at = CURRENT_TIMESTAMP
         `, [
           slug,
@@ -141,7 +141,7 @@ async function seed() {
       }
     }
 
-    const check = await query('SELECT count(*) FROM products')
+    const check = await query('SELECT COUNT(*) AS count FROM products')
     console.log(`✅ Thành công! Đã cập nhật ${updatedCount} sản phẩm cũ, thêm mới ${insertedCount} sản phẩm mới.`)
     console.log(`📊 Tổng số sản phẩm trong cơ sở dữ liệu hiện tại: ${check.rows[0].count} sản phẩm.`)
     process.exit(0)

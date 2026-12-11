@@ -27,15 +27,15 @@ export const ensureAiTokenUsageTable = async () => {
         id VARCHAR(64) PRIMARY KEY,
         channel VARCHAR(40) NOT NULL DEFAULT 'unknown',
         model VARCHAR(100) NOT NULL DEFAULT '',
-        prompt_tokens INTEGER NOT NULL DEFAULT 0,
-        output_tokens INTEGER NOT NULL DEFAULT 0,
-        total_tokens INTEGER NOT NULL DEFAULT 0,
-        status_code INTEGER NOT NULL DEFAULT 200,
-        error_message TEXT DEFAULT '',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
+        prompt_tokens INT NOT NULL DEFAULT 0,
+        output_tokens INT NOT NULL DEFAULT 0,
+        total_tokens INT NOT NULL DEFAULT 0,
+        status_code INT NOT NULL DEFAULT 200,
+        error_message TEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `)
-    await query('CREATE INDEX IF NOT EXISTS idx_ai_token_usage_created ON ai_token_usage (created_at DESC)')
+    await query('CREATE INDEX IF NOT EXISTS idx_ai_token_usage_created ON ai_token_usage (created_at)')
     tableEnsured = true
   } catch (err) {
     console.warn('[aiUsageTracker] ensureTable warning:', err.message)
@@ -170,25 +170,25 @@ export const getAiQuotaSummary = async ({ apiKey = '', activeModel = 'gemini-3-f
   const [todayUsageRes, minuteUsageRes, byChannelRes, byModelRes, last429Res, msgLogsTodayRes] = await Promise.all([
     query(
       `SELECT
-         COUNT(*)::int AS total_calls,
-         COUNT(*) FILTER (WHERE status_code = 200)::int AS ok_calls,
-         COUNT(*) FILTER (WHERE status_code = 429)::int AS quota_429_calls,
-         COALESCE(SUM(prompt_tokens), 0)::bigint AS prompt_tokens,
-         COALESCE(SUM(output_tokens), 0)::bigint AS output_tokens,
-         COALESCE(SUM(total_tokens), 0)::bigint AS total_tokens
+         COUNT(*) AS total_calls,
+         COALESCE(SUM(CASE WHEN status_code = 200 THEN 1 ELSE 0 END), 0) AS ok_calls,
+         COALESCE(SUM(CASE WHEN status_code = 429 THEN 1 ELSE 0 END), 0) AS quota_429_calls,
+         COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+         COALESCE(SUM(output_tokens), 0) AS output_tokens,
+         COALESCE(SUM(total_tokens), 0) AS total_tokens
        FROM ai_token_usage
        WHERE created_at >= $1`,
       [resetWindow.windowStart.toISOString()]
     ),
     query(
       `SELECT
-         COUNT(*)::int AS rpm_calls,
-         COALESCE(SUM(total_tokens), 0)::bigint AS tpm_tokens
+         COUNT(*) AS rpm_calls,
+         COALESCE(SUM(total_tokens), 0) AS tpm_tokens
        FROM ai_token_usage
-       WHERE created_at >= NOW() - INTERVAL '1 minute'`
+       WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE)`
     ),
     query(
-      `SELECT channel, COUNT(*)::int AS calls, COALESCE(SUM(total_tokens), 0)::bigint AS tokens
+      `SELECT channel, COUNT(*) AS calls, COALESCE(SUM(total_tokens), 0) AS tokens
        FROM ai_token_usage
        WHERE created_at >= $1
        GROUP BY channel
@@ -197,10 +197,10 @@ export const getAiQuotaSummary = async ({ apiKey = '', activeModel = 'gemini-3-f
     ),
     query(
       `SELECT model,
-              COUNT(*)::int AS calls,
-              COUNT(*) FILTER (WHERE status_code = 200)::int AS ok_calls,
-              COUNT(*) FILTER (WHERE status_code = 429)::int AS err_429,
-              COALESCE(SUM(total_tokens), 0)::bigint AS tokens
+              COUNT(*) AS calls,
+              COALESCE(SUM(CASE WHEN status_code = 200 THEN 1 ELSE 0 END), 0) AS ok_calls,
+              COALESCE(SUM(CASE WHEN status_code = 429 THEN 1 ELSE 0 END), 0) AS err_429,
+              COALESCE(SUM(total_tokens), 0) AS tokens
        FROM ai_token_usage
        WHERE created_at >= $1
        GROUP BY model
@@ -216,8 +216,8 @@ export const getAiQuotaSummary = async ({ apiKey = '', activeModel = 'gemini-3-f
     ),
     query(
       `SELECT
-         COUNT(*) FILTER (WHERE sent_status = 'SENT')::int AS sent_today,
-         COUNT(*) FILTER (WHERE sent_status = 'FAILED' AND (error_message ILIKE '%429%' OR error_message ILIKE '%quota%'))::int AS quota_fail_today
+         COALESCE(SUM(CASE WHEN sent_status = 'SENT' THEN 1 ELSE 0 END), 0) AS sent_today,
+         COALESCE(SUM(CASE WHEN sent_status = 'FAILED' AND (LOWER(COALESCE(error_message, '')) LIKE '%429%' OR LOWER(COALESCE(error_message, '')) LIKE '%quota%') THEN 1 ELSE 0 END), 0) AS quota_fail_today
        FROM ai_message_logs
        WHERE created_at >= $1`,
       [resetWindow.windowStart.toISOString()]

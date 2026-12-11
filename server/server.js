@@ -113,11 +113,10 @@ const syncOpenOrdersForCustomer = async ({ customerName, phone, previousPhone, a
   const result = await query(`UPDATE orders
     SET customer_name=COALESCE($1,customer_name), customer_phone=COALESCE($2,customer_phone), shipping_address=COALESCE($3,shipping_address)
     WHERE status IN ('MOI','DA_XAC_NHAN')
-      AND regexp_replace(customer_phone,'[^0-9]','','g')=ANY($4::text[])
-      AND (customer_name IS DISTINCT FROM COALESCE($1,customer_name)
-        OR customer_phone IS DISTINCT FROM COALESCE($2,customer_phone)
-        OR shipping_address IS DISTINCT FROM COALESCE($3,shipping_address))
-    RETURNING id`, [cleanName, cleanPhone, cleanAddress, keys])
+      AND REGEXP_REPLACE(customer_phone,'[^0-9]','')=ANY($4)
+      AND (NOT (customer_name <=> COALESCE($1,customer_name))
+        OR NOT (customer_phone <=> COALESCE($2,customer_phone))
+        OR NOT (shipping_address <=> COALESCE($3,shipping_address)))`, [cleanName, cleanPhone, cleanAddress, keys])
   return result.rowCount || 0
 }
 
@@ -380,7 +379,7 @@ const getSystemSetting = async (key, defaultValue) => {
     }
   }
   try {
-    const res = await query('SELECT value FROM system_settings WHERE key = $1', [key])
+    const res = await query('SELECT value FROM system_settings WHERE `key` = $1', [key])
     const val = res.rows[0]?.value !== undefined ? res.rows[0].value : defaultValue
     if (isCacheable) {
       systemSettingsCache.set(key, { value: val, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
@@ -393,9 +392,9 @@ const getSystemSetting = async (key, defaultValue) => {
 
 const setSystemSetting = async (key, value) => {
   await query(`
-    INSERT INTO system_settings (key, value, updated_at)
-    VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP
+    INSERT INTO system_settings (\`key\`, value, updated_at)
+    VALUES ($1, $2, CURRENT_TIMESTAMP)
+    ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = CURRENT_TIMESTAMP
   `, [key, JSON.stringify(value)])
   systemSettingsCache.set(key, { value, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
 }
@@ -523,16 +522,16 @@ const acquireDbLease = async (leaseKey, ttlMs = 90000) => {
   const nowMs = Date.now()
   const expiresAt = nowMs + ttlMs
   try {
+    await query(`
+      DELETE FROM system_settings
+      WHERE \`key\` = $1
+        AND CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(value, '$.expiresAt')), '0') AS UNSIGNED) < $2
+    `, [leaseKey, nowMs])
     const res = await query(`
-      INSERT INTO system_settings (key, value, updated_at)
-      VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
-      ON CONFLICT (key) DO UPDATE SET
-        value = EXCLUDED.value,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE COALESCE((system_settings.value->>'expiresAt')::bigint, 0) < $3
-      RETURNING key
-    `, [leaseKey, JSON.stringify({ ownerId, expiresAt }), nowMs])
-    return res.rows.length > 0 ? ownerId : null
+      INSERT IGNORE INTO system_settings (\`key\`, value, updated_at)
+      VALUES ($1, $2, CURRENT_TIMESTAMP)
+    `, [leaseKey, JSON.stringify({ ownerId, expiresAt })])
+    return res.rowCount > 0 ? ownerId : null
   } catch (err) {
     console.warn(`[DB Lease ${leaseKey}] Warning:`, err.message)
     return ownerId
@@ -543,7 +542,7 @@ const releaseDbLease = async (leaseKey, ownerId) => {
   if (!ownerId) return
   await query(`
     DELETE FROM system_settings
-    WHERE key = $1 AND value->>'ownerId' = $2
+    WHERE \`key\` = $1 AND JSON_UNQUOTE(JSON_EXTRACT(value, '$.ownerId')) = $2
   `, [leaseKey, ownerId]).catch(() => {})
 }
 
@@ -692,25 +691,25 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
 
         const customerRes = await query(`INSERT INTO facebook_care_customers
           (id, customer_name, facebook_id, phone, status, last_message, province, location_lat, location_lng, address, interest, created_at, updated_at)
-          VALUES ($1, $2, $3, $4, 'MOI', $5, $6, $7, $8, $9, $10, $11::timestamptz, $11::timestamptz)
-          ON CONFLICT (facebook_id) WHERE facebook_id IS NOT NULL DO UPDATE SET
+          VALUES ($1, $2, $3, $4, 'MOI', $5, $6, $7, $8, $9, $10, $11, $11)
+          ON DUPLICATE KEY UPDATE
             customer_name = CASE
-              WHEN facebook_care_customers.customer_name LIKE 'Khách Facebook %' AND EXCLUDED.customer_name NOT LIKE 'Khách Facebook %'
-              THEN EXCLUDED.customer_name
+              WHEN facebook_care_customers.customer_name LIKE 'Khách Facebook %' AND VALUES(customer_name) NOT LIKE 'Khách Facebook %'
+              THEN VALUES(customer_name)
               ELSE facebook_care_customers.customer_name
             END,
-            phone = COALESCE(NULLIF(EXCLUDED.phone, ''), facebook_care_customers.phone),
-            last_message = COALESCE(EXCLUDED.last_message, facebook_care_customers.last_message),
-            address=COALESCE(NULLIF(facebook_care_customers.address,''),EXCLUDED.address),
+            phone = COALESCE(NULLIF(VALUES(phone), ''), facebook_care_customers.phone),
+            last_message = COALESCE(VALUES(last_message), facebook_care_customers.last_message),
+            address=COALESCE(NULLIF(facebook_care_customers.address,''),VALUES(address)),
             interest = CASE
               WHEN facebook_care_customers.interest IS NULL OR facebook_care_customers.interest = '' OR facebook_care_customers.interest = 'Tư vấn âm thanh qua Facebook' OR facebook_care_customers.interest = 'Tư vấn âm thanh karaoke'
-              THEN COALESCE(EXCLUDED.interest, facebook_care_customers.interest)
+              THEN COALESCE(VALUES(interest), facebook_care_customers.interest)
               ELSE facebook_care_customers.interest
             END,
-            province=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.province ELSE COALESCE(EXCLUDED.province,facebook_care_customers.province) END,
-            location_lat=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lat ELSE COALESCE(EXCLUDED.location_lat,facebook_care_customers.location_lat) END,
-            location_lng=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lng ELSE COALESCE(EXCLUDED.location_lng,facebook_care_customers.location_lng) END,
-            updated_at = GREATEST(facebook_care_customers.updated_at, EXCLUDED.updated_at)
+            province=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.province ELSE COALESCE(VALUES(province),facebook_care_customers.province) END,
+            location_lat=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lat ELSE COALESCE(VALUES(location_lat),facebook_care_customers.location_lat) END,
+            location_lng=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lng ELSE COALESCE(VALUES(location_lng),facebook_care_customers.location_lng) END,
+            updated_at = GREATEST(facebook_care_customers.updated_at, VALUES(updated_at))
           RETURNING id,customer_name,phone,address,interest`, [
           `FB-${randomUUID()}`, resolvedName, psid, inferredPhone || null, displayLatestMsg?.body || latestMsg?.body || null,
           inferredProvince?.displayName || null, inferredProvince?.lat || null, inferredProvince?.lng || null, inferredAddress || null, inferredInterest || null, convUpdatedIso
@@ -731,7 +730,7 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
         let existingMsgIdSet = new Set()
         if (msgIds.length > 0) {
           const existingRes = await query(
-            'SELECT platform_message_id FROM facebook_care_messages WHERE customer_id = $1 AND platform_message_id = ANY($2::text[])',
+            'SELECT platform_message_id FROM facebook_care_messages WHERE customer_id = $1 AND platform_message_id = ANY($2)',
             [customerId, msgIds]
           ).catch(() => ({ rows: [] }))
           existingMsgIdSet = new Set(existingRes.rows.map(r => r.platform_message_id))
@@ -742,21 +741,22 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
             continue
           }
           if (!existingMsgIdSet.has(msg.platformMessageId)) {
-            await query(`UPDATE facebook_care_messages
-              SET platform_message_id = $1,
-                  attachments = CASE WHEN $6::jsonb IS NOT NULL AND jsonb_array_length($6::jsonb) > 0 THEN $6::jsonb ELSE facebook_care_messages.attachments END
-              WHERE id = (
-                SELECT id FROM facebook_care_messages
-                WHERE customer_id = $2 AND platform_message_id IS NULL AND direction = $3 AND body = $4
-                  AND ABS(EXTRACT(EPOCH FROM (created_at - $5::timestamptz))) <= 180
-                LIMIT 1
-              )`, [msg.platformMessageId, customerId, msg.direction, msg.body, msg.createdAt, JSON.stringify(msg.attachments || [])])
+            const dupMsg = await query(`SELECT id FROM facebook_care_messages
+              WHERE customer_id = $1 AND platform_message_id IS NULL AND direction = $2 AND body = $3
+                AND ABS(TIMESTAMPDIFF(SECOND, created_at, $4)) <= 180
+              LIMIT 1`, [customerId, msg.direction, msg.body, msg.createdAt])
+            if (dupMsg.rows[0]?.id) {
+              await query(`UPDATE facebook_care_messages
+                SET platform_message_id = $1,
+                    attachments = CASE WHEN $2 IS NOT NULL AND JSON_LENGTH($2) > 0 THEN $2 ELSE facebook_care_messages.attachments END
+                WHERE id = $3`, [msg.platformMessageId, JSON.stringify(msg.attachments || []), dupMsg.rows[0].id])
+            }
           }
           const inserted = await query(`INSERT INTO facebook_care_messages
             (id, customer_id, body, direction, created_by, platform_message_id, created_at, attachments)
-            VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::jsonb)
-            ON CONFLICT (platform_message_id) DO UPDATE SET
-              attachments = CASE WHEN EXCLUDED.attachments IS NOT NULL AND jsonb_array_length(EXCLUDED.attachments) > 0 THEN EXCLUDED.attachments ELSE facebook_care_messages.attachments END
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            ON DUPLICATE KEY UPDATE
+              attachments = CASE WHEN VALUES(attachments) IS NOT NULL AND JSON_LENGTH(VALUES(attachments)) > 0 THEN VALUES(attachments) ELSE facebook_care_messages.attachments END
             RETURNING id`,
             [randomUUID(), customerId, msg.body, msg.direction, msg.createdBy, msg.platformMessageId, msg.createdAt, JSON.stringify(msg.attachments || [])])
           if (inserted.rows[0]) syncedMessages += 1
@@ -907,29 +907,25 @@ const claimFacebookCommentReply = async ({ rawCommentId, customerId, userName, c
       if (row.status === 'FAILED' && ageMs >= 0 && ageMs < FB_COMMENT_FAILED_RETRY_MS) return { claimed: false, canonicalId, reason: 'recent_failed' }
     }
 
+    await query(
+      `DELETE FROM facebook_comment_replies
+       WHERE comment_id = $1
+         AND ((status = 'FAILED' AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE))
+           OR (status = 'PROCESSING' AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 MINUTE)))`,
+      [canonicalId]
+    )
     const claimRes = await query(
-      `INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
-       VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)
-       ON CONFLICT (comment_id) DO UPDATE
-         SET status = 'PROCESSING',
-             customer_id = EXCLUDED.customer_id,
-             user_name = EXCLUDED.user_name,
-             comment_text = EXCLUDED.comment_text,
-             error = NULL,
-             created_at = CURRENT_TIMESTAMP
-         WHERE (facebook_comment_replies.status = 'FAILED' AND facebook_comment_replies.created_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes')
-            OR (facebook_comment_replies.status = 'PROCESSING' AND facebook_comment_replies.created_at < CURRENT_TIMESTAMP - INTERVAL '3 minutes')
-       RETURNING comment_id`,
+      `INSERT IGNORE INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
+       VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)`,
       [canonicalId, customerId || `FB-CMT-${canonicalId}`, userName || 'Khách Facebook', String(commentText || '').slice(0, 2000)]
     )
-    if (claimRes.rows.length > 0) {
+    if (claimRes.rowCount > 0) {
       // Ghi thêm khóa rawCommentId (postId_commentId) để chặn cả các tiến trình cũ dùng raw ID
       const rawStr = String(rawCommentId || '').trim()
       if (rawStr && rawStr !== canonicalId) {
         await query(
-          `INSERT INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
-           VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)
-           ON CONFLICT (comment_id) DO NOTHING`,
+          `INSERT IGNORE INTO facebook_comment_replies (comment_id, customer_id, user_name, comment_text, public_reply_text, status, created_at)
+           VALUES ($1, $2, $3, $4, '', 'PROCESSING', CURRENT_TIMESTAMP)`,
           [rawStr, customerId || `FB-CMT-${canonicalId}`, userName || 'Khách Facebook', String(commentText || '').slice(0, 2000)]
         ).catch(() => {})
       }
@@ -1399,18 +1395,18 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         WHERE customer_id=$1 
           AND direction='OUT' 
           AND (created_by IS NULL OR (created_by NOT LIKE '%AI%' AND created_by NOT LIKE '%Tú Audio Page%'))
-          AND body NOT ILIKE '%trợ lý âm thanh%'
-          AND body NOT ILIKE '%tin nhắn chào mừng%'
-          AND body NOT ILIKE '%đã trả lời một quảng cáo%'
-          AND body NOT ILIKE '%đã trả lời một bài viết%'
-          AND body NOT ILIKE '%replied to an ad%'
-          AND body NOT ILIKE '%chỉ định cuộc trò chuyện%'
-          AND body NOT ILIKE '%Đã đặt giai đoạn%'
-          AND body NOT ILIKE '%Đã thêm nhãn%'
-          AND body NOT ILIKE '%Facebook tạo đoạn chat%'
-          AND body NOT ILIKE '%Để thay đổi hoặc gỡ lời chào này%'
-          AND body NOT ILIKE '%phường Vĩnh Yên, tỉnh Phú thọ%'
-          AND body NOT ILIKE '%Có chỗ đỗ xe ô tô%'
+          AND body NOT LIKE '%trợ lý âm thanh%'
+          AND body NOT LIKE '%tin nhắn chào mừng%'
+          AND body NOT LIKE '%đã trả lời một quảng cáo%'
+          AND body NOT LIKE '%đã trả lời một bài viết%'
+          AND body NOT LIKE '%replied to an ad%'
+          AND body NOT LIKE '%chỉ định cuộc trò chuyện%'
+          AND body NOT LIKE '%Đã đặt giai đoạn%'
+          AND body NOT LIKE '%Đã thêm nhãn%'
+          AND body NOT LIKE '%Facebook tạo đoạn chat%'
+          AND body NOT LIKE '%Để thay đổi hoặc gỡ lời chào này%'
+          AND body NOT LIKE '%phường Vĩnh Yên, tỉnh Phú thọ%'
+          AND body NOT LIKE '%Có chỗ đỗ xe ô tô%'
         ORDER BY created_at DESC, id DESC LIMIT 1
       `, [customerId]),
       query('SELECT id, direction, body, created_by, created_at, platform_message_id FROM facebook_care_messages WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20', [customerId])
@@ -1590,10 +1586,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
             await query(`
               INSERT INTO leads (id, name, phone, address, interest, room_info, status, deal_value, notes, created_at, updated_at)
               VALUES ($1, $2, $3, $4, 'Tư vấn âm thanh qua Facebook', '', 'MOI', 0, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-              ON CONFLICT (id) DO UPDATE SET
-                name = EXCLUDED.name,
-                phone = EXCLUDED.phone,
-                notes = EXCLUDED.notes,
+              ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                phone = VALUES(phone),
+                notes = VALUES(notes),
                 status = 'MOI',
                 created_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
@@ -1871,7 +1867,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     }
 
     const sentPayload = await sendFacebookText(psid, reply)
-    await query('INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,\'OUT\',\'AI Tú Audio\',$4) ON CONFLICT (platform_message_id) DO NOTHING', [randomUUID(), customerId, reply, sentPayload?.message_id || null])
+    await query('INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,\'OUT\',\'AI Tú Audio\',$4)', [randomUUID(), customerId, reply, sentPayload?.message_id || null])
     await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [reply, customerId])
     await query(`
       INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
@@ -1899,7 +1895,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           notes = CASE 
             WHEN COALESCE(notes,'') LIKE '%[AI chưa trả lời được; cần nhân viên xử lý]%' THEN notes
             WHEN COALESCE(notes,'') = '' THEN '[AI chưa trả lời được; cần nhân viên xử lý]'
-            ELSE CONCAT(notes, E'\n[AI chưa trả lời được; cần nhân viên xử lý]')
+            ELSE CONCAT(notes, '\\n[AI chưa trả lời được; cần nhân viên xử lý]')
           END, 
           updated_at=CURRENT_TIMESTAMP 
       WHERE id=$1
@@ -1991,9 +1987,8 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
             if (custRes.rows[0]) {
               const custId = custRes.rows[0].id
               await query(
-                `INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id)
-                 VALUES ($1, $2, $3, 'OUT', 'Nhân viên Page', $4)
-                 ON CONFLICT (platform_message_id) DO NOTHING`,
+                `INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id)
+                 VALUES ($1, $2, $3, 'OUT', 'Nhân viên Page', $4)`,
                 [randomUUID(), custId, echoText, echoMid]
               ).catch(() => {})
               await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [echoText, custId]).catch(() => {})
@@ -2045,23 +2040,23 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
         const customer = await query(`INSERT INTO facebook_care_customers
           (id, customer_name, facebook_id, phone, status, last_message, source_type, source_ad_id, source_ad_name, source_campaign_id, source_campaign_name, province, location_lat, location_lng, address)
           VALUES ($1,$2,$3,$4,'MOI',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-          ON CONFLICT (facebook_id) WHERE facebook_id IS NOT NULL DO UPDATE SET
+          ON DUPLICATE KEY UPDATE
             customer_name=CASE
-              WHEN facebook_care_customers.customer_name LIKE 'Khách Facebook %' AND EXCLUDED.customer_name NOT LIKE 'Khách Facebook %'
-              THEN EXCLUDED.customer_name
+              WHEN facebook_care_customers.customer_name LIKE 'Khách Facebook %' AND VALUES(customer_name) NOT LIKE 'Khách Facebook %'
+              THEN VALUES(customer_name)
               ELSE facebook_care_customers.customer_name
             END,
-            phone = COALESCE(NULLIF(EXCLUDED.phone, ''), facebook_care_customers.phone),
-            last_message=COALESCE(EXCLUDED.last_message,facebook_care_customers.last_message),
-            address=COALESCE(NULLIF(facebook_care_customers.address,''),EXCLUDED.address),
-            province=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.province ELSE COALESCE(EXCLUDED.province,facebook_care_customers.province) END,
-            location_lat=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lat ELSE COALESCE(EXCLUDED.location_lat,facebook_care_customers.location_lat) END,
-            location_lng=CASE WHEN facebook_care_customers.location_manually_set THEN facebook_care_customers.location_lng ELSE COALESCE(EXCLUDED.location_lng,facebook_care_customers.location_lng) END,
-            source_type=COALESCE(EXCLUDED.source_type,facebook_care_customers.source_type),
-            source_ad_id=COALESCE(EXCLUDED.source_ad_id,facebook_care_customers.source_ad_id),
-            source_ad_name=COALESCE(EXCLUDED.source_ad_name,facebook_care_customers.source_ad_name),
-            source_campaign_id=COALESCE(EXCLUDED.source_campaign_id,facebook_care_customers.source_campaign_id),
-            source_campaign_name=COALESCE(EXCLUDED.source_campaign_name,facebook_care_customers.source_campaign_name),
+            phone = COALESCE(NULLIF(VALUES(phone), ''), facebook_care_customers.phone),
+            last_message=COALESCE(VALUES(last_message),facebook_care_customers.last_message),
+            address=COALESCE(NULLIF(facebook_care_customers.address,''),VALUES(address)),
+            province=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.province ELSE COALESCE(VALUES(province),facebook_care_customers.province) END,
+            location_lat=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lat ELSE COALESCE(VALUES(location_lat),facebook_care_customers.location_lat) END,
+            location_lng=CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lng ELSE COALESCE(VALUES(location_lng),facebook_care_customers.location_lng) END,
+            source_type=COALESCE(VALUES(source_type),facebook_care_customers.source_type),
+            source_ad_id=COALESCE(VALUES(source_ad_id),facebook_care_customers.source_ad_id),
+            source_ad_name=COALESCE(VALUES(source_ad_name),facebook_care_customers.source_ad_name),
+            source_campaign_id=COALESCE(VALUES(source_campaign_id),facebook_care_customers.source_campaign_id),
+            source_campaign_name=COALESCE(VALUES(source_campaign_name),facebook_care_customers.source_campaign_name),
             updated_at=CURRENT_TIMESTAMP
           RETURNING id,customer_name,phone,address`, [
           `FB-${randomUUID()}`, resolvedName, psid, inferredPhone || null, text || null, sourceType,
@@ -2077,9 +2072,9 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
         if (!text) continue
         const platformMessageId = event.message?.mid || (event.timestamp ? `postback-${psid}-${event.timestamp}` : `event-${randomUUID()}`)
         const inserted = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, attachments)
-          VALUES ($1,$2,$3,'IN',$4,$5,$6::jsonb)
-          ON CONFLICT (platform_message_id) DO UPDATE SET
-            attachments = CASE WHEN EXCLUDED.attachments IS NOT NULL AND jsonb_array_length(EXCLUDED.attachments) > 0 THEN EXCLUDED.attachments ELSE facebook_care_messages.attachments END
+          VALUES ($1,$2,$3,'IN',$4,$5,$6)
+          ON DUPLICATE KEY UPDATE
+            attachments = CASE WHEN VALUES(attachments) IS NOT NULL AND JSON_LENGTH(VALUES(attachments)) > 0 THEN VALUES(attachments) ELSE facebook_care_messages.attachments END
           RETURNING id`, [randomUUID(), customer.rows[0].id, text, resolvedName, platformMessageId, JSON.stringify(webhookAttachments)])
         if (inserted.rows[0]) {
           autoReplyToFacebookCustomer(customer.rows[0].id, psid).catch(err => {
@@ -2119,11 +2114,11 @@ const createdAtDateFilter = ({ from, to }, params) => {
   let sql = ''
   if (from) {
     params.push(from)
-    sql += ` AND created_at >= $${params.length}::date`
+    sql += ` AND created_at >= CAST($${params.length} AS DATE)`
   }
   if (to) {
     params.push(to)
-    sql += ` AND created_at < ($${params.length}::date + INTERVAL '1 day')`
+    sql += ` AND created_at < DATE_ADD(CAST($${params.length} AS DATE), INTERVAL 1 DAY)`
   }
   return sql
 }
@@ -2628,7 +2623,7 @@ app.post('/api/v1/admin/auth/login', loginRateLimit, async (req, res) => {
       const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
       const otpId = randomUUID()
       await query(
-        "INSERT INTO admin_otp_codes (id, admin_id, code, purpose, expires_at) VALUES ($1, $2, $3, 'LOGIN', CURRENT_TIMESTAMP + INTERVAL '5 minutes')",
+        "INSERT INTO admin_otp_codes (id, admin_id, code, purpose, expires_at) VALUES ($1, $2, $3, 'LOGIN', DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE))",
         [otpId, admin.id, otpCode]
       )
 
@@ -2799,7 +2794,7 @@ app.post('/api/v1/admin/auth/resend-otp', async (req, res) => {
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
     const otpId = randomUUID()
     await query(
-      "INSERT INTO admin_otp_codes (id, admin_id, code, purpose, expires_at) VALUES ($1, $2, $3, 'LOGIN', CURRENT_TIMESTAMP + INTERVAL '5 minutes')",
+      "INSERT INTO admin_otp_codes (id, admin_id, code, purpose, expires_at) VALUES ($1, $2, $3, 'LOGIN', DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE))",
       [otpId, admin.id, otpCode]
     )
 
@@ -2841,7 +2836,7 @@ app.patch('/api/v1/admin/auth/profile', authenticateAdmin, async (req, res) => {
     const cleanEmail = email !== undefined ? (email && String(email).trim() ? String(email).trim().toLowerCase() : null) : undefined
     const passwordHash = password ? await bcrypt.hash(password, 12) : null
 
-    const result = await query(
+    await query(
       `UPDATE admins SET
         full_name = COALESCE($1, full_name),
         phone = COALESCE($2, phone),
@@ -2849,8 +2844,12 @@ app.patch('/api/v1/admin/auth/profile', authenticateAdmin, async (req, res) => {
         password_hash = COALESCE($4, password_hash),
         auth_version = COALESCE(auth_version, 0) + 1,
         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5 RETURNING id, username, full_name, email, phone, role, is_active, auth_version, created_at`,
+       WHERE id = $5`,
       [fullName?.trim() ?? null, phone?.trim() ?? null, cleanEmail, passwordHash, req.admin.id]
+    )
+    const result = await query(
+      'SELECT id, username, full_name, email, phone, role, is_active, auth_version, created_at FROM admins WHERE id = $1',
+      [req.admin.id]
     )
     if (!result.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' })
     const updated = result.rows[0]
@@ -2972,15 +2971,19 @@ app.patch('/api/v1/admin/users/:id', authenticateAdmin, authorizeRoles('SUPER_AD
       }
     }
     const passwordHash = password ? await bcrypt.hash(password, 12) : null
-    const result = await query(
+    const upd = await query(
       `UPDATE admins SET role = COALESCE($1, role), is_active = COALESCE($2, is_active),
         full_name = COALESCE($3, full_name), phone = COALESCE($4, phone),
         email = COALESCE($5, email),
         password_hash = COALESCE($6, password_hash), auth_version = COALESCE(auth_version, 0) + 1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $7 RETURNING id, username, full_name, email, phone, role, is_active, permissions, auth_version, created_at`,
+       WHERE id = $7`,
       [role ?? null, isActive ?? null, fullName?.trim() ?? null, phone?.trim() ?? null, cleanEmail, passwordHash, id]
     )
-    if (!result.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' })
+    if (!upd.rowCount) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' })
+    const result = await query(
+      'SELECT id, username, full_name, email, phone, role, is_active, permissions, auth_version, created_at FROM admins WHERE id = $1',
+      [id]
+    )
     const updatedRow = result.rows[0]
 
     await recordAuditLog({
@@ -3037,12 +3040,15 @@ app.put('/api/v1/admin/users/:id/permissions', authenticateAdmin, authorizeRoles
     }
 
     const newRole = role || oldUser.role
-    const result = await query(
+    await query(
       `UPDATE admins 
        SET role = $1, permissions = $2, auth_version = COALESCE(auth_version, 0) + 1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3 
-       RETURNING id, username, full_name, email, phone, role, is_active, permissions, auth_version, created_at`,
+       WHERE id = $3`,
       [newRole, JSON.stringify(permissions), id]
+    )
+    const result = await query(
+      'SELECT id, username, full_name, email, phone, role, is_active, permissions, auth_version, created_at FROM admins WHERE id = $1',
+      [id]
     )
 
     await recordAuditLog({
@@ -3155,7 +3161,7 @@ app.get('/api/v1/admin/audit-logs', authenticateAdmin, async (req, res) => {
         LOWER(ip_address) LIKE $${params.length} OR 
         LOWER(target_id) LIKE $${params.length} OR
         LOWER(action) LIKE $${params.length} OR
-        details::text ILIKE $${params.length}
+        LOWER(CAST(details AS CHAR)) LIKE $${params.length}
       )`)
     }
 
@@ -3181,12 +3187,12 @@ app.get('/api/v1/admin/audit-logs', authenticateAdmin, async (req, res) => {
 
     if (fromDate) {
       params.push(fromDate)
-      conditions.push(`created_at >= $${params.length}::date`)
+      conditions.push(`created_at >= CAST($${params.length} AS DATE)`)
     }
 
     if (toDate) {
       params.push(toDate)
-      conditions.push(`created_at < ($${params.length}::date + INTERVAL '1 day')`)
+      conditions.push(`created_at < DATE_ADD(CAST($${params.length} AS DATE), INTERVAL 1 DAY)`)
     }
 
     const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
@@ -3367,17 +3373,17 @@ app.post('/api/v1/admin/heartbeat', authenticateAdmin, async (req, res) => {
       `INSERT INTO admin_active_sessions 
         (id, admin_id, username, full_name, role, current_page, current_page_title, ip_address, city, country, device_type, browser, last_active_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CURRENT_TIMESTAMP)
-       ON CONFLICT (admin_id) DO UPDATE SET
-         username = EXCLUDED.username,
-         full_name = EXCLUDED.full_name,
-         role = EXCLUDED.role,
-         current_page = EXCLUDED.current_page,
-         current_page_title = EXCLUDED.current_page_title,
-         ip_address = EXCLUDED.ip_address,
-         city = EXCLUDED.city,
-         country = EXCLUDED.country,
-         device_type = EXCLUDED.device_type,
-         browser = EXCLUDED.browser,
+       ON DUPLICATE KEY UPDATE
+         username = VALUES(username),
+         full_name = VALUES(full_name),
+         role = VALUES(role),
+         current_page = VALUES(current_page),
+         current_page_title = VALUES(current_page_title),
+         ip_address = VALUES(ip_address),
+         city = VALUES(city),
+         country = VALUES(country),
+         device_type = VALUES(device_type),
+         browser = VALUES(browser),
          last_active_at = CURRENT_TIMESTAMP`,
       [
         randomUUID(),
@@ -3421,17 +3427,18 @@ app.get('/api/v1/admin/online-users', authenticateAdmin, async (req, res) => {
         s.device_type,
         s.browser,
         s.last_active_at,
-        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - s.last_active_at))::int AS seconds_ago
+        TIMESTAMPDIFF(SECOND, s.last_active_at, CURRENT_TIMESTAMP) AS seconds_ago
       FROM admins a
       LEFT JOIN admin_active_sessions s ON a.id = s.admin_id
       WHERE a.is_active = TRUE AND a.role <> 'PENDING'
       ORDER BY 
         CASE 
-          WHEN s.last_active_at IS NOT NULL AND s.last_active_at > CURRENT_TIMESTAMP - INTERVAL '3 MINUTES' THEN 1
-          WHEN s.last_active_at IS NOT NULL AND s.last_active_at > CURRENT_TIMESTAMP - INTERVAL '15 MINUTES' THEN 2
+          WHEN s.last_active_at IS NOT NULL AND s.last_active_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 3 MINUTE) THEN 1
+          WHEN s.last_active_at IS NOT NULL AND s.last_active_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE) THEN 2
           ELSE 3
         END,
-        s.last_active_at DESC NULLS LAST
+        (s.last_active_at IS NULL) ASC,
+        s.last_active_at DESC
     `
     const result = await query(sql)
 
@@ -3528,7 +3535,7 @@ const syncFbCustomersToLeads = async () => {
     const fbCustomers = await query(`
       SELECT id, customer_name, facebook_id, phone, address, province, interest, status, notes, last_message, source_ad_name, source_type, created_at, updated_at
       FROM facebook_care_customers
-      WHERE phone IS NOT NULL AND (phone ~ '^0[35789][0-9]{8}$' OR phone ~ '^0[2][0-9]{9}$')
+      WHERE phone IS NOT NULL AND (phone REGEXP '^0[35789][0-9]{8}$' OR phone REGEXP '^0[2][0-9]{9}$')
     `)
     for (const c of fbCustomers.rows) {
       const cleanP = phoneFromMessage(c.phone) || c.phone.trim().replace(/\D/g, '')
@@ -3576,12 +3583,12 @@ const syncFbCustomersToLeads = async () => {
         await query(`
           INSERT INTO leads (id, name, phone, address, interest, room_info, status, deal_value, notes, created_at, updated_at)
           VALUES ($1, $2, $3, $4, $5, '', $6, 0, $7, COALESCE($8, CURRENT_TIMESTAMP), COALESCE($9, CURRENT_TIMESTAMP))
-          ON CONFLICT (id) DO UPDATE SET
-            name = EXCLUDED.name,
-            phone = EXCLUDED.phone,
-            address = CASE WHEN leads.address IS NULL OR leads.address = '' THEN EXCLUDED.address ELSE leads.address END,
-            interest = CASE WHEN leads.interest IS NULL OR leads.interest = '' OR leads.interest = 'Tư vấn âm thanh qua Facebook' THEN EXCLUDED.interest ELSE leads.interest END,
-            notes = CASE WHEN leads.notes IS NULL OR leads.notes = '' THEN EXCLUDED.notes ELSE leads.notes END,
+          ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            phone = VALUES(phone),
+            address = CASE WHEN leads.address IS NULL OR leads.address = '' THEN VALUES(address) ELSE leads.address END,
+            interest = CASE WHEN leads.interest IS NULL OR leads.interest = '' OR leads.interest = 'Tư vấn âm thanh qua Facebook' THEN VALUES(interest) ELSE leads.interest END,
+            notes = CASE WHEN leads.notes IS NULL OR leads.notes = '' THEN VALUES(notes) ELSE leads.notes END,
             updated_at = CURRENT_TIMESTAMP
         `, [
           leadId,
@@ -3608,7 +3615,7 @@ app.get('/api/v1/admin/leads', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 
     const { status, keyword } = req.query
     const dateRange = parseDateRange(req, res)
     if (!dateRange) return
-    let sql = "SELECT * FROM leads WHERE (phone ~ '^0[35789][0-9]{8}$' OR phone ~ '^0[2][0-9]{9}$')"
+    let sql = "SELECT * FROM leads WHERE (phone REGEXP '^0[35789][0-9]{8}$' OR phone REGEXP '^0[2][0-9]{9}$')"
     const params = []
 
     sql += createdAtDateFilter(dateRange, params)
@@ -3652,14 +3659,13 @@ app.patch('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_AD
         address = COALESCE($3, address),
         room_info = COALESCE($4, room_info),
         status = COALESCE($5, status),
-        appointment_date = CASE WHEN $6::text IS NOT NULL AND $6::text != '' THEN $6::timestamp ELSE appointment_date END,
+        appointment_date = CASE WHEN $6 IS NOT NULL AND $6 != '' THEN $6 ELSE appointment_date END,
         notes = COALESCE($7, notes),
         deal_value = COALESCE($8, deal_value),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $9
-      RETURNING *
     `
-    const result = await query(sql, [
+    const upd = await query(sql, [
       name ?? null,
       phone ?? null,
       address ?? null,
@@ -3670,10 +3676,10 @@ app.patch('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_AD
       dealValue ?? null,
       id
     ])
-
-    if (result.rows.length === 0) {
+    if (!upd.rowCount) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy khách hàng' })
     }
+    const result = await query('SELECT * FROM leads WHERE id = $1', [id])
     const updatedLead = result.rows[0]
     const nameChanged = name !== undefined && name !== existingLead?.name
     const phoneChanged = phone !== undefined && phone !== existingLead?.phone
@@ -3855,13 +3861,12 @@ app.put('/api/v1/admin/products/:id', authenticateAdmin, authorizeRoles('SUPER_A
         video_title = COALESCE($15, video_title),
         matching_amplifier = COALESCE($16, matching_amplifier),
         short_desc = COALESCE($17, short_desc),
-        specs = COALESCE($18::json, specs),
-        gifts = COALESCE($19::json, gifts),
+        specs = COALESCE($18, specs),
+        gifts = COALESCE($19, gifts),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $20
-      RETURNING *
     `
-    const result = await query(sql, [
+    const upd = await query(sql, [
       p.name ? p.name.trim() : null, p.category ?? null, p.bassSize ?? null, cleanPowerRMS, cleanPowerPeak,
       p.price ?? null, p.originalPrice ?? null, p.roomSize ?? null, p.badge ?? null,
       cleanInStock, cleanRating, cleanReviews,
@@ -3872,9 +3877,10 @@ app.put('/api/v1/admin/products/:id', authenticateAdmin, authorizeRoles('SUPER_A
       id
     ])
 
-    if (result.rows.length === 0) {
+    if (!upd.rowCount) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm' })
     }
+    const result = await query('SELECT * FROM products WHERE id = $1', [id])
 
     await recordAuditLog({
       admin: req.admin,
@@ -4069,9 +4075,8 @@ app.put('/api/v1/admin/combos/:id', authenticateAdmin, authorizePermission('comb
         is_featured = COALESCE($11, is_featured),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $12
-      RETURNING *
     `
-    const result = await query(sql, [
+    const upd = await query(sql, [
       c.price ?? null,
       c.fastActionPrice ?? null,
       c.listPrice ?? null,
@@ -4086,9 +4091,10 @@ app.put('/api/v1/admin/combos/:id', authenticateAdmin, authorizePermission('comb
       id
     ])
 
-    if (result.rows.length === 0) {
+    if (!upd.rowCount) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy gói dàn' })
     }
+    const result = await query('SELECT * FROM combos WHERE id = $1', [id])
 
     if (Array.isArray(c.components)) {
       const cleanComps = c.components
@@ -4329,12 +4335,12 @@ app.patch('/api/v1/admin/trade-ins/:id', authenticateAdmin, authorizeRoles('SUPE
         estimated_price = COALESCE($1, estimated_price),
         status = COALESCE($2, status)
       WHERE id = $3
-      RETURNING *
     `
-    const result = await query(sql, [estimatedPrice ?? null, status ?? null, id])
-    if (result.rows.length === 0) {
+    const upd = await query(sql, [estimatedPrice ?? null, status ?? null, id])
+    if (!upd.rowCount) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu thu cũ' })
     }
+    const result = await query('SELECT * FROM trade_ins WHERE id = $1', [id])
 
     const changes = {}
     if (status && oldTrade && status !== oldTrade.status) changes['Trạng thái'] = { before: oldTrade.status, after: status }
@@ -4415,10 +4421,11 @@ app.patch('/api/v1/admin/orders/:id', authenticateAdmin, authorizeRoles('SUPER_A
     if (!['MOI', 'DA_XAC_NHAN', 'DANG_GIAO', 'HOAN_THANH', 'HUY'].includes(status)) return res.status(400).json({ success: false, message: 'Trạng thái đơn hàng không hợp lệ.' })
     const prevOrder = await query('SELECT customer_name, customer_phone, status, total_amount FROM orders WHERE id = $1', [id])
     const oldOrder = prevOrder.rows[0]
-    const result = await query(
-      'UPDATE orders SET status = COALESCE($1, status), updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+    await query(
+      'UPDATE orders SET status = COALESCE($1, status), updated_at = CURRENT_TIMESTAMP WHERE id = $2',
       [status ?? null, id]
     )
+    const result = await query('SELECT * FROM orders WHERE id = $1', [id])
     if (oldOrder && status && status !== oldOrder.status) {
       await recordAuditLog({
         admin: req.admin,
@@ -4525,34 +4532,34 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
     let period = 'today'
     let periodLabel = 'Hôm nay'
     let insightsField = 'insights.date_preset(today)'
-    let dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date"
+    let dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR))"
 
     const isCustomDate = /^\d{4}-\d{2}-\d{2}$/.test(fromParam) && /^\d{4}-\d{2}-\d{2}$/.test(toParam)
 
     if (periodParam === 'custom' && isCustomDate) {
       insightsField = `insights.time_range({'since':'${fromParam}','until':'${toParam}'})`
       periodLabel = `Từ ${fromParam} đến ${toParam}`
-      dateSqlFilter = `AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date >= '${fromParam}' AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date <= '${toParam}'`
+      dateSqlFilter = `AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= '${fromParam}' AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) <= '${toParam}'`
     } else if (periodParam === 'yesterday') {
       period = 'yesterday'
       periodLabel = 'Hôm qua'
       insightsField = 'insights.date_preset(yesterday)'
-      dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date = ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date - INTERVAL '1 day')::date"
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) = DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 1 DAY)"
     } else if (periodParam === '7d' || periodParam === 'last_7d') {
       period = 'last_7d'
       periodLabel = '7 ngày gần nhất'
       insightsField = 'insights.date_preset(last_7d)'
-      dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date >= ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date - INTERVAL '6 day')::date"
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 6 DAY)"
     } else if (periodParam === 'this_month') {
       period = 'this_month'
       periodLabel = 'Tháng này'
       insightsField = 'insights.date_preset(this_month)'
-      dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok') >= date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')"
+      dateSqlFilter = "AND DATE_FORMAT(DATE_ADD(c.created_at, INTERVAL 7 HOUR), '%Y-%m') = DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR), '%Y-%m')"
     } else if (periodParam === '30d' || periodParam === 'last_30d') {
       period = 'last_30d'
       periodLabel = '30 ngày gần nhất'
       insightsField = 'insights.date_preset(last_30d)'
-      dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date >= ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date - INTERVAL '29 day')::date"
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 29 DAY)"
     } else if (periodParam === 'maximum' || periodParam === 'all') {
       period = 'maximum'
       periodLabel = 'Toàn thời gian (Trọn đời)'
@@ -4562,7 +4569,7 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
       period = 'today'
       periodLabel = 'Hôm nay'
       insightsField = 'insights.date_preset(today)'
-      dateSqlFilter = "AND (c.created_at AT TIME ZONE 'Asia/Bangkok')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date"
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR))"
     }
 
     // Tự động dọn dẹp các trường hợp bị gán nhầm vào chiến dịch ngày 19/11 nếu khách nhắn trước ngày 19/11
@@ -4574,7 +4581,7 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
           source_campaign_name = NULL,
           source_type = NULL
       WHERE (source_ad_name LIKE '%19/11/2026%' OR source_campaign_name LIKE '%19/11/2026%')
-        AND created_at < '2026-11-19 00:00:00+07:00'
+        AND created_at < '2026-11-18 17:00:00'
     `).catch(() => {})
 
     const adsToken = await getMetaAdsAccessToken()
@@ -5067,9 +5074,26 @@ app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_
         syncFacebookConversations({ force: false }).catch(() => {})
       }
     }
-    const result = await query(`SELECT c.*, COALESCE(json_agg(json_build_object('id', m.id, 'body', m.body, 'direction', m.direction, 'createdAt', m.created_at, 'platformMessageId', m.platform_message_id, 'createdBy', m.created_by, 'attachments', COALESCE(m.attachments, '[]'::jsonb)) ORDER BY m.created_at) FILTER (WHERE m.id IS NOT NULL), '[]') AS messages
-      FROM facebook_care_customers c LEFT JOIN facebook_care_messages m ON m.customer_id = c.id
-      GROUP BY c.id ORDER BY c.updated_at DESC`)
+    const [custRes, msgRes] = await Promise.all([
+      query('SELECT * FROM facebook_care_customers ORDER BY updated_at DESC'),
+      query('SELECT id, customer_id, body, direction, created_at, platform_message_id, created_by, attachments FROM facebook_care_messages ORDER BY created_at ASC')
+    ])
+    const msgsByCustomer = new Map()
+    for (const m of msgRes.rows) {
+      if (!msgsByCustomer.has(m.customer_id)) msgsByCustomer.set(m.customer_id, [])
+      msgsByCustomer.get(m.customer_id).push({
+        id: m.id,
+        body: m.body,
+        direction: m.direction,
+        createdAt: m.created_at,
+        platformMessageId: m.platform_message_id,
+        createdBy: m.created_by,
+        attachments: Array.isArray(m.attachments) ? m.attachments : []
+      })
+    }
+    const result = {
+      rows: custRes.rows.map(c => ({ ...c, messages: msgsByCustomer.get(c.id) || [] }))
+    }
     const connected = isFacebookMessengerConfigured()
     res.json({
       success: true,
@@ -5086,12 +5110,23 @@ app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_
 // Lấy chi tiết hồ sơ 1 khách hàng Facebook kèm toàn bộ tin nhắn & đơn hàng liên quan (cho Popup CRM)
 app.get('/api/v1/admin/facebook-care/:id', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const result = await query(`SELECT c.*, COALESCE(json_agg(json_build_object('id', m.id, 'body', m.body, 'direction', m.direction, 'createdAt', m.created_at, 'platformMessageId', m.platform_message_id, 'createdBy', m.created_by, 'attachments', COALESCE(m.attachments, '[]'::jsonb)) ORDER BY m.created_at) FILTER (WHERE m.id IS NOT NULL), '[]') AS messages
-      FROM facebook_care_customers c LEFT JOIN facebook_care_messages m ON m.customer_id = c.id
-      WHERE c.id = $1
-      GROUP BY c.id`, [req.params.id])
-    if (!result.rows[0]) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ khách hàng Facebook.' })
-    const customer = mapFbCare(result.rows[0])
+    const [custRes, msgRes] = await Promise.all([
+      query('SELECT * FROM facebook_care_customers WHERE id = $1', [req.params.id]),
+      query('SELECT id, body, direction, created_at, platform_message_id, created_by, attachments FROM facebook_care_messages WHERE customer_id = $1 ORDER BY created_at ASC', [req.params.id])
+    ])
+    if (!custRes.rows[0]) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ khách hàng Facebook.' })
+    const customer = mapFbCare({
+      ...custRes.rows[0],
+      messages: msgRes.rows.map(m => ({
+        id: m.id,
+        body: m.body,
+        direction: m.direction,
+        createdAt: m.created_at,
+        platformMessageId: m.platform_message_id,
+        createdBy: m.created_by,
+        attachments: Array.isArray(m.attachments) ? m.attachments : []
+      }))
+    })
     let relatedOrders = []
     if (customer.phone) {
       const ordersRes = await query(`SELECT id, customer_name, customer_phone, shipping_address, total_amount, status, created_at FROM orders WHERE customer_phone = $1 ORDER BY created_at DESC LIMIT 5`, [customer.phone])
@@ -5175,7 +5210,7 @@ app.get('/api/v1/admin/facebook-care/message-media/:platformMessageId', authenti
     }
 
     if (atts.length > 0) {
-      await query('UPDATE facebook_care_messages SET attachments = $1::jsonb WHERE platform_message_id = $2', [JSON.stringify(atts), platformMessageId]).catch(() => {})
+      await query('UPDATE facebook_care_messages SET attachments = $1 WHERE platform_message_id = $2', [JSON.stringify(atts), platformMessageId]).catch(() => {})
       return res.json({ success: true, attachments: atts })
     }
 
@@ -5202,22 +5237,16 @@ app.get('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_ADMI
 
 app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const [fbResult, leadResult, ordersResult, customPointsResult, scheduleBookingsResult] = await Promise.all([
+    const [fbRawResult, leadRawResult, ordersResult, customPointsResult, scheduleBookingsResult, productsLookupRes, combosLookupRes, comboCompLookupRes] = await Promise.all([
       query(`SELECT c.id,c.customer_name,c.facebook_id,c.phone,c.address,c.province,c.location_lat,c.location_lng,c.location_manually_set,c.interest,c.last_message,c.status,c.source_ad_name,c.updated_at,
-        visits.visited_at,visits.visited_by,
-        COALESCE(product_image.image_url,combo_image.image_url,'') AS interest_image, combo_image.video_url AS interest_video_url
+        visits.visited_at,visits.visited_by
         FROM facebook_care_customers c
         LEFT JOIN customer_map_visits visits ON visits.record_type='FACEBOOK' AND visits.record_id=c.id
-        LEFT JOIN LATERAL (SELECT p.image_url FROM products p WHERE LOWER(COALESCE(NULLIF(c.interest,''),c.last_message,'')) LIKE '%' || LOWER(p.name) || '%' LIMIT 1) product_image ON TRUE
-        LEFT JOIN LATERAL (SELECT p.image_url,co.video_url FROM combos co JOIN combo_components cc ON cc.combo_id=co.id JOIN products p ON p.id=cc.product_id OR LOWER(cc.item_name) LIKE '%' || LOWER(p.name) || '%' WHERE LOWER(COALESCE(NULLIF(c.interest,''),c.last_message,'')) LIKE '%' || LOWER(SPLIT_PART(co.name,'—',1)) || '%' ORDER BY cc.sort_order LIMIT 1) combo_image ON TRUE
         ORDER BY c.updated_at DESC`),
       query(`SELECT l.id,l.name AS customer_name,l.phone,l.address,l.interest,l.status,l.updated_at,
-        visits.visited_at,visits.visited_by,
-        COALESCE(product_image.image_url,combo_image.image_url,'') AS interest_image, combo_image.video_url AS interest_video_url
+        visits.visited_at,visits.visited_by
         FROM leads l
         LEFT JOIN customer_map_visits visits ON visits.record_type='LEAD' AND visits.record_id=l.id
-        LEFT JOIN LATERAL (SELECT p.image_url FROM products p WHERE LOWER(COALESCE(l.interest,'')) LIKE '%' || LOWER(p.name) || '%' LIMIT 1) product_image ON TRUE
-        LEFT JOIN LATERAL (SELECT p.image_url,co.video_url FROM combos co JOIN combo_components cc ON cc.combo_id=co.id JOIN products p ON p.id=cc.product_id OR LOWER(cc.item_name) LIKE '%' || LOWER(p.name) || '%' WHERE LOWER(COALESCE(l.interest,'')) LIKE '%' || LOWER(SPLIT_PART(co.name,'—',1)) || '%' ORDER BY cc.sort_order LIMIT 1) combo_image ON TRUE
         WHERE l.id NOT LIKE 'LD-SCH-%'
         ORDER BY l.updated_at DESC`),
       query(`SELECT id,customer_name,customer_phone,shipping_address,status,created_at FROM orders
@@ -5227,8 +5256,42 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
       query(`SELECT id, customer_name, customer_phone, province, district, start_date, end_date, start_time, end_time, status, note, location_lat, location_lng, visited_at, visited_by, created_at, updated_at
         FROM work_schedules
         WHERE entry_type = 'CUSTOMER_BOOKING' AND status != 'CANCELLED'
-        ORDER BY start_date ASC, start_time ASC`).catch(() => ({ rows: [] }))
+        ORDER BY start_date ASC, start_time ASC`).catch(() => ({ rows: [] })),
+      query('SELECT id, name, image_url FROM products'),
+      query('SELECT id, name, video_url FROM combos'),
+      query('SELECT combo_id, product_id, item_name, sort_order FROM combo_components ORDER BY sort_order ASC')
     ])
+    const allProducts = productsLookupRes.rows.map(p => ({ id: p.id, nameLower: String(p.name || '').toLowerCase(), image_url: p.image_url || '' }))
+    const prodById = new Map(allProducts.map(p => [p.id, p]))
+    const comboEntries = combosLookupRes.rows.map(co => {
+      const prefixLower = String(co.name || '').split('—')[0].toLowerCase().trim()
+      const comps = comboCompLookupRes.rows.filter(cc => cc.combo_id === co.id)
+      let imageUrl = ''
+      for (const cc of comps) {
+        const direct = cc.product_id ? prodById.get(cc.product_id) : null
+        if (direct?.image_url) { imageUrl = direct.image_url; break }
+        const itemLower = String(cc.item_name || '').toLowerCase()
+        const matched = allProducts.find(p => p.nameLower && itemLower.includes(p.nameLower))
+        if (matched?.image_url) { imageUrl = matched.image_url; break }
+      }
+      return { prefixLower, image_url: imageUrl, video_url: co.video_url || null }
+    })
+    const resolveInterestMedia = (text) => {
+      const hay = String(text || '').toLowerCase()
+      if (!hay) return { interest_image: '', interest_video_url: null }
+      const pHit = allProducts.find(p => p.nameLower && hay.includes(p.nameLower))
+      const cHit = comboEntries.find(co => co.prefixLower && hay.includes(co.prefixLower))
+      return {
+        interest_image: (pHit?.image_url || cHit?.image_url || ''),
+        interest_video_url: cHit?.video_url || null
+      }
+    }
+    const fbResult = {
+      rows: fbRawResult.rows.map(c => ({ ...c, ...resolveInterestMedia(c.interest || c.last_message) }))
+    }
+    const leadResult = {
+      rows: leadRawResult.rows.map(l => ({ ...l, ...resolveInterestMedia(l.interest) }))
+    }
     const byPhone = new Map()
     let unlocatedCount = 0
     const normalizePhone = value => String(value || '').replace(/\D/g, '').replace(/^84/, '0')
@@ -5574,11 +5637,10 @@ app.patch('/api/v1/admin/customer-map/custom-points/:id', authenticateAdmin, aut
       return res.status(400).json({ success: false, message: 'Tên điểm không được để trống.' })
     }
 
-    const result = await query(
+    await query(
       `UPDATE custom_map_points
        SET name=$1, phone=$2, address=$3, province=$4, location_lat=$5, location_lng=$6, point_type=$7, notes=$8, interest=$9, updated_at=CURRENT_TIMESTAMP
-       WHERE id=$10
-       RETURNING *`,
+       WHERE id=$10`,
       [
         updatedName,
         phone !== undefined ? (phone ? String(phone).trim() : null) : exists.rows[0].phone,
@@ -5592,6 +5654,7 @@ app.patch('/api/v1/admin/customer-map/custom-points/:id', authenticateAdmin, aut
         id
       ]
     )
+    const result = await query('SELECT * FROM custom_map_points WHERE id = $1', [id])
 
     const row = result.rows[0]
     res.json({
@@ -5677,7 +5740,7 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
       if (visited) {
         await query(`INSERT INTO customer_map_visits (record_type,record_id,visited_at,visited_by)
           VALUES ($1,$2,CURRENT_TIMESTAMP,$3)
-          ON CONFLICT (record_type,record_id) DO UPDATE SET visited_at=CURRENT_TIMESTAMP,visited_by=EXCLUDED.visited_by`, [record.recordType, record.id, req.admin.name])
+          ON DUPLICATE KEY UPDATE visited_at=CURRENT_TIMESTAMP,visited_by=VALUES(visited_by)`, [record.recordType, record.id, req.admin.name])
       } else {
         await query('DELETE FROM customer_map_visits WHERE record_type=$1 AND record_id=$2', [record.recordType, record.id])
       }
@@ -5739,7 +5802,7 @@ app.patch('/api/v1/admin/facebook-care/:id', authenticateAdmin, authorizeRoles('
     const cleanCampaignName = sourceCampaignName ? String(sourceCampaignName).trim() : null
     const cleanSourceType = sourceType ? String(sourceType).trim() : (cleanAdId ? 'AD' : null)
 
-    const result = await query(`UPDATE facebook_care_customers SET
+    await query(`UPDATE facebook_care_customers SET
       customer_name=COALESCE($1,customer_name), phone=COALESCE($2,phone), interest=COALESCE($3,interest), notes=COALESCE($4,notes),
       status=COALESCE($5,status), assigned_to=COALESCE($6,assigned_to), follow_up_at=$7,
       address=COALESCE($8,address), province=COALESCE($9,province), location_lat=COALESCE($10,location_lat), location_lng=COALESCE($11,location_lng),
@@ -5750,12 +5813,13 @@ app.patch('/api/v1/admin/facebook-care/:id', authenticateAdmin, authorizeRoles('
       source_campaign_name=CASE WHEN $14 THEN $18 ELSE source_campaign_name END,
       source_type=CASE WHEN $14 THEN $19 ELSE source_type END,
       updated_at=CURRENT_TIMESTAMP
-      WHERE id=$13 RETURNING *`, [
+      WHERE id=$13`, [
       customerName ?? null, phone ?? null, interest ?? null, notes ?? null, status ?? null, assignedTo ?? null, followUpAt || null,
       address ?? null, detectedProvince?.displayName || null, detectedProvince?.lat ?? null, detectedProvince?.lng ?? null,
       locationChanged && Boolean(detectedProvince), req.params.id,
       adChanged, cleanAdId, cleanAdName, cleanCampaignId, cleanCampaignName, cleanSourceType
     ])
+    const result = await query('SELECT * FROM facebook_care_customers WHERE id = $1', [req.params.id])
     if (!result.rows[0]) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ khách Facebook.' })
     const updatedCustomer = result.rows[0]
     const nameChanged = updatedCustomer.customer_name !== existingCustomer.customer_name
@@ -5978,7 +6042,7 @@ app.post('/api/v1/admin/facebook-care/:id/send', authenticateAdmin, authorizeRol
       }
       return res.status(502).json({ success: false, message: err.message || 'Meta chưa nhận tin nhắn. Hãy kiểm tra quyền Page và token.' })
     }
-    const saved = await query("INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,'OUT',$4,$5) ON CONFLICT (platform_message_id) DO UPDATE SET created_by=EXCLUDED.created_by RETURNING id, body, direction, created_at", [randomUUID(), customer.id, text, req.admin.name, sentPayload?.message_id || null])
+    const saved = await query("INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,'OUT',$4,$5) ON DUPLICATE KEY UPDATE created_by=VALUES(created_by) RETURNING id, body, direction, created_at", [randomUUID(), customer.id, text, req.admin.name, sentPayload?.message_id || null])
     await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [text, customer.id])
     res.status(201).json({ success: true, data: { id: saved.rows[0].id, body: text, direction: 'OUT', createdAt: saved.rows[0].created_at } })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
@@ -6165,7 +6229,7 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
       return res.status(404).json({ success: false, message: 'Không tìm thấy kịch bản tâm lý này.' })
     }
 
-    const result = await query(`
+    await query(`
       UPDATE ai_training_rules
       SET title = COALESCE($1, title),
           persona_type = COALESCE($2, persona_type),
@@ -6175,7 +6239,6 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
           is_active = COALESCE($6, is_active),
           updated_at = NOW()
       WHERE id = $7
-      RETURNING *
     `, [
       title ? title.trim() : null,
       personaType ? personaType.trim().toUpperCase() : null,
@@ -6185,6 +6248,7 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
       typeof isActive === 'boolean' ? isActive : null,
       id
     ])
+    const result = await query('SELECT * FROM ai_training_rules WHERE id = $1', [id])
 
     clearAiPsychologicalTrainingCache()
     res.json({
@@ -6420,119 +6484,134 @@ app.post('/api/v1/admin/festive-settings', authenticateAdmin, authorizeRoles('SU
   }
 })
 
-// Tự động đảm bảo cột bảo mật cần thiết tồn tại trên CSDL khi khởi động
+// Tự động đảm bảo cột bảo mật cần thiết tồn tại trên CSDL MariaDB/MySQL khi khởi động
 const ensureDatabaseSchema = async () => {
   try {
     await query(`CREATE TABLE IF NOT EXISTS system_settings (
-      key VARCHAR(100) PRIMARY KEY,
-      value JSONB NOT NULL,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`)
-    await query('ALTER TABLE admins ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0')
-    await query('ALTER TABLE admins ADD COLUMN IF NOT EXISTS email VARCHAR(255)')
-    await query('CREATE UNIQUE INDEX IF NOT EXISTS idx_admins_username_lower ON admins (LOWER(username))')
+      \`key\` VARCHAR(100) PRIMARY KEY,
+      value JSON NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query('ALTER TABLE admins ADD COLUMN IF NOT EXISTS auth_version INT NOT NULL DEFAULT 0').catch(() => {})
+    await query('ALTER TABLE admins ADD COLUMN IF NOT EXISTS email VARCHAR(255) NULL').catch(() => {})
     await query(`CREATE TABLE IF NOT EXISTS admin_otp_codes (
       id VARCHAR(50) PRIMARY KEY,
-      admin_id VARCHAR(50) NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+      admin_id VARCHAR(36) NOT NULL,
       code VARCHAR(10) NOT NULL,
       purpose VARCHAR(30) NOT NULL DEFAULT 'LOGIN',
-      attempts INTEGER NOT NULL DEFAULT 0,
-      expires_at TIMESTAMPTZ NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-    )`)
-    await query('CREATE INDEX IF NOT EXISTS idx_admin_otp_lookup ON admin_otp_codes(admin_id, purpose, expires_at)')
+      attempts INT NOT NULL DEFAULT 0,
+      expires_at DATETIME NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_admin_otp_lookup (admin_id, purpose, expires_at),
+      CONSTRAINT fk_admin_otp_admin FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     await query(`CREATE TABLE IF NOT EXISTS facebook_care_customers (
-      id VARCHAR(50) PRIMARY KEY, customer_name VARCHAR(150) NOT NULL, facebook_id VARCHAR(100), phone VARCHAR(30),
-      interest TEXT, status VARCHAR(30) NOT NULL DEFAULT 'MOI', assigned_to VARCHAR(100), follow_up_at TIMESTAMP NULL,
-      notes TEXT, last_message TEXT, address TEXT, province VARCHAR(100), location_lat DOUBLE PRECISION, location_lng DOUBLE PRECISION,
-      location_manually_set BOOLEAN NOT NULL DEFAULT FALSE, source_type VARCHAR(50), source_ad_id VARCHAR(100), source_ad_name VARCHAR(255),
-      source_campaign_id VARCHAR(100), source_campaign_name VARCHAR(255),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`)
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS address TEXT')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS province VARCHAR(100)')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_manually_set BOOLEAN NOT NULL DEFAULT FALSE')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_type VARCHAR(50)')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_ad_id VARCHAR(100)')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_ad_name VARCHAR(255)')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_campaign_id VARCHAR(100)')
-    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_campaign_name VARCHAR(255)')
+      id VARCHAR(50) PRIMARY KEY, customer_name VARCHAR(150) NOT NULL, facebook_id VARCHAR(100) NULL, phone VARCHAR(30) NULL,
+      interest TEXT NULL, status VARCHAR(30) NOT NULL DEFAULT 'MOI', assigned_to VARCHAR(100) NULL, follow_up_at DATETIME NULL,
+      notes TEXT NULL, last_message TEXT NULL, address TEXT NULL, province VARCHAR(100) NULL, location_lat DOUBLE NULL, location_lng DOUBLE NULL,
+      location_manually_set TINYINT(1) NOT NULL DEFAULT 0, source_type VARCHAR(50) NULL, source_ad_id VARCHAR(100) NULL, source_ad_name VARCHAR(255) NULL,
+      source_campaign_id VARCHAR(100) NULL, source_campaign_name VARCHAR(255) NULL, ai_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY idx_fb_care_facebook_id (facebook_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS address TEXT NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS province VARCHAR(100) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_lat DOUBLE NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_lng DOUBLE NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS location_manually_set TINYINT(1) NOT NULL DEFAULT 0').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_type VARCHAR(50) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_ad_id VARCHAR(100) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_ad_name VARCHAR(255) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_campaign_id VARCHAR(100) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS source_campaign_name VARCHAR(255) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS ai_enabled TINYINT(1) NOT NULL DEFAULT 1').catch(() => {})
     await query(`CREATE TABLE IF NOT EXISTS facebook_care_messages (
-      id VARCHAR(50) PRIMARY KEY, customer_id VARCHAR(50) NOT NULL REFERENCES facebook_care_customers(id) ON DELETE CASCADE,
-      body TEXT NOT NULL, direction VARCHAR(3) NOT NULL DEFAULT 'IN', created_by VARCHAR(100), platform_message_id TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`)
-    await query('ALTER TABLE facebook_care_messages ADD COLUMN IF NOT EXISTS platform_message_id TEXT')
-    await query("ALTER TABLE facebook_care_messages ADD COLUMN IF NOT EXISTS attachments JSONB DEFAULT '[]'")
-    await query('CREATE UNIQUE INDEX IF NOT EXISTS idx_fb_care_platform_message_id ON facebook_care_messages(platform_message_id)')
-    await query('CREATE UNIQUE INDEX IF NOT EXISTS idx_fb_care_facebook_id ON facebook_care_customers(facebook_id) WHERE facebook_id IS NOT NULL')
-    await query("ALTER TABLE facebook_care_messages ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at AT TIME ZONE 'UTC'").catch(() => {})
-    await query("ALTER TABLE facebook_care_customers ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at AT TIME ZONE 'UTC'").catch(() => {})
-    await query("ALTER TABLE facebook_care_customers ALTER COLUMN updated_at TYPE TIMESTAMPTZ USING updated_at AT TIME ZONE 'UTC'").catch(() => {})
+      id VARCHAR(50) PRIMARY KEY, customer_id VARCHAR(50) NOT NULL,
+      body TEXT NOT NULL, direction VARCHAR(3) NOT NULL DEFAULT 'IN', created_by VARCHAR(100) NULL,
+      platform_message_id VARCHAR(255) NULL, attachments JSON DEFAULT '[]', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY idx_fb_care_platform_message_id (platform_message_id),
+      CONSTRAINT fk_fb_messages_customer FOREIGN KEY (customer_id) REFERENCES facebook_care_customers(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query('ALTER TABLE facebook_care_messages ADD COLUMN IF NOT EXISTS platform_message_id VARCHAR(255) NULL').catch(() => {})
+    await query("ALTER TABLE facebook_care_messages ADD COLUMN IF NOT EXISTS attachments JSON DEFAULT '[]'").catch(() => {})
     await query(`CREATE TABLE IF NOT EXISTS facebook_comment_replies (
       comment_id VARCHAR(100) PRIMARY KEY,
-      customer_id VARCHAR(100),
-      user_name VARCHAR(255),
-      comment_text TEXT,
-      public_reply_text TEXT,
-      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-    )`)
+      customer_id VARCHAR(100) NULL,
+      user_name VARCHAR(255) NULL,
+      comment_text TEXT NULL,
+      public_reply_text TEXT NULL,
+      status VARCHAR(30) NOT NULL DEFAULT 'SENT',
+      meta_reply_id VARCHAR(150) NULL,
+      error TEXT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query("ALTER TABLE facebook_comment_replies ADD COLUMN IF NOT EXISTS status VARCHAR(30) NOT NULL DEFAULT 'SENT'").catch(() => {})
+    await query('ALTER TABLE facebook_comment_replies ADD COLUMN IF NOT EXISTS meta_reply_id VARCHAR(150) NULL').catch(() => {})
+    await query('ALTER TABLE facebook_comment_replies ADD COLUMN IF NOT EXISTS error TEXT NULL').catch(() => {})
     await query(`CREATE TABLE IF NOT EXISTS customer_map_visits (
-      record_type VARCHAR(20) NOT NULL CHECK (record_type IN ('FACEBOOK','LEAD')),
+      record_type VARCHAR(20) NOT NULL,
       record_id VARCHAR(50) NOT NULL,
-      visited_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      visited_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       visited_by VARCHAR(100) NOT NULL,
-      PRIMARY KEY (record_type,record_id)
-    )`)
+      PRIMARY KEY (record_type, record_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     await query(`CREATE TABLE IF NOT EXISTS custom_map_points (
       id VARCHAR(50) PRIMARY KEY,
       name VARCHAR(150) NOT NULL,
-      phone VARCHAR(30),
-      address TEXT,
-      province VARCHAR(100),
-      location_lat DOUBLE PRECISION NOT NULL,
-      location_lng DOUBLE PRECISION NOT NULL,
+      phone VARCHAR(30) NULL,
+      address TEXT NULL,
+      province VARCHAR(100) NULL,
+      location_lat DOUBLE NOT NULL,
+      location_lng DOUBLE NOT NULL,
       point_type VARCHAR(50) NOT NULL DEFAULT 'CUSTOMER',
-      notes TEXT,
-      interest TEXT,
-      visited_at TIMESTAMP NULL,
-      visited_by VARCHAR(100),
-      created_by VARCHAR(100),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`)
-    await query('CREATE INDEX IF NOT EXISTS idx_custom_map_points_updated ON custom_map_points(updated_at DESC)')
+      notes TEXT NULL,
+      interest TEXT NULL,
+      visited_at DATETIME NULL,
+      visited_by VARCHAR(100) NULL,
+      created_by VARCHAR(100) NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query('CREATE INDEX IF NOT EXISTS idx_custom_map_points_updated ON custom_map_points(updated_at)').catch(() => {})
+    await query(`CREATE TABLE IF NOT EXISTS ai_message_logs (
+      id VARCHAR(64) PRIMARY KEY,
+      customer_id VARCHAR(100) NULL,
+      channel VARCHAR(40) NOT NULL DEFAULT 'MESSENGER',
+      incoming_text TEXT NULL,
+      reply_text TEXT NULL,
+      error_message TEXT NULL,
+      sent_status VARCHAR(30) NOT NULL DEFAULT 'SENT',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query(`CREATE TABLE IF NOT EXISTS ai_switch_logs (
+      id VARCHAR(64) PRIMARY KEY DEFAULT (UUID()),
+      switch_name VARCHAR(100) NOT NULL,
+      old_value VARCHAR(50) NULL,
+      new_value VARCHAR(50) NULL,
+      changed_by VARCHAR(100) NULL,
+      reason TEXT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    await query(`CREATE TABLE IF NOT EXISTS ai_training_rules (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      persona_type VARCHAR(100) DEFAULT 'GENERAL',
+      psychological_trigger TEXT NULL,
+      customer_keywords TEXT NULL,
+      suggested_response TEXT NULL,
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     await ensureWorkScheduleSchema(query)
     await ensureSeoArticlesSchema(query)
-    await query('ALTER TABLE combos ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE')
-    // Chuẩn hóa ràng buộc khóa ngoại ON UPDATE CASCADE và cập nhật ID gói dàn cũ sang mã SKU chuẩn
-    try {
-      await query(`
-        ALTER TABLE combo_components DROP CONSTRAINT IF EXISTS combo_components_combo_id_fkey;
-        ALTER TABLE combo_components ADD CONSTRAINT combo_components_combo_id_fkey FOREIGN KEY (combo_id) REFERENCES combos(id) ON DELETE CASCADE ON UPDATE CASCADE;
-        ALTER TABLE combo_gifts DROP CONSTRAINT IF EXISTS combo_gifts_combo_id_fkey;
-        ALTER TABLE combo_gifts ADD CONSTRAINT combo_gifts_combo_id_fkey FOREIGN KEY (combo_id) REFERENCES combos(id) ON DELETE CASCADE ON UPDATE CASCADE;
-        UPDATE combos SET id = 'CB-19TR' WHERE id = 'dan-karaoke-19tr';
-        UPDATE combos SET id = 'CB-29TR' WHERE id = 'dan-karaoke-29tr';
-      `)
-    } catch (e) {
-      // Bỏ qua nếu đã nâng cấp
-    }
+    await query('ALTER TABLE combos ADD COLUMN IF NOT EXISTS is_featured TINYINT(1) DEFAULT 0').catch(() => {})
+    await query("UPDATE combos SET id = 'CB-19TR' WHERE id = 'dan-karaoke-19tr'").catch(() => {})
+    await query("UPDATE combos SET id = 'CB-29TR' WHERE id = 'dan-karaoke-29tr'").catch(() => {})
 
     // Tự động làm sạch các bản ghi vị trí bị gán cứng 'Hà Nội / Việt Nam' do bug cũ
-    try {
-      await query(`
-        UPDATE admin_active_sessions 
-        SET city = 'Vĩnh Yên / Phú Thọ' 
-        WHERE city = 'Hà Nội / Việt Nam' AND (ip_address LIKE '14.191.%' OR ip_address = '14.191.31.153');
-        UPDATE admin_active_sessions 
-        SET city = 'Việt Nam' 
-        WHERE city = 'Hà Nội / Việt Nam';
-      `)
-    } catch (e) {
-      // Bỏ qua nếu bảng chưa tồn tại
-    }
+    await query("UPDATE admin_active_sessions SET city = 'Vĩnh Yên / Phú Thọ' WHERE city = 'Hà Nội / Việt Nam' AND (ip_address LIKE '14.191.%' OR ip_address = '14.191.31.153')").catch(() => {})
+    await query("UPDATE admin_active_sessions SET city = 'Việt Nam' WHERE city = 'Hà Nội / Việt Nam'").catch(() => {})
 
     // Tự động nạp danh sách 5 gói dàn karaoke chuẩn thương hiệu Tú Audio nếu chưa tồn tại
     try {
@@ -6727,13 +6806,13 @@ const ensureDatabaseSchema = async () => {
                 id, name, slug, category_id, bass_size, power_rms, power_peak, price, original_price,
                 room_size, badge, in_stock, rating, reviews_count,
                 image_url, video_url, video_title, matching_amplifier, short_desc, specs, gifts
-              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::json, $21::json)
-              ON CONFLICT (id) DO UPDATE SET
-                price = EXCLUDED.price,
-                original_price = EXCLUDED.original_price,
-                image_url = EXCLUDED.image_url,
-                short_desc = EXCLUDED.short_desc,
-                specs = EXCLUDED.specs
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+              ON DUPLICATE KEY UPDATE
+                price = VALUES(price),
+                original_price = VALUES(original_price),
+                image_url = VALUES(image_url),
+                short_desc = VALUES(short_desc),
+                specs = VALUES(specs)
             `, [
               p.id, p.name, p.slug || p.id, p.category || 'loa-full', p.bassSize || '-',
               Number(p.powerRMS) || 0, Number(p.powerPeak) || 0,
