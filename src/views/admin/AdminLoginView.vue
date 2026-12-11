@@ -1200,10 +1200,42 @@ const handleRegister = async () => {
   transform: translateY(-6px);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
+  .login-shell {
+    background: linear-gradient(180deg, #e6f8f7 0%, #f2f5f8 42%, #f2f5f8 100%) !important;
+    padding: 20px 16px;
+  }
+
   .login-card {
-    padding: 24px 18px;
-    border-radius: 16px;
+    padding: 26px 20px;
+    border-radius: 24px;
+    border: none !important;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  .input-wrap input {
+    height: 48px !important;
+    border-radius: 14px !important;
+    background: #f4f7fa !important;
+    border-color: transparent !important;
+  }
+
+  .input-wrap input:focus {
+    background: #ffffff !important;
+    border-color: #00b1a9 !important;
+    box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.16) !important;
+  }
+
+  .submit-action-btn {
+    height: 50px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #00c2b9 0%, #008d86 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 22px rgba(0, 177, 169, 0.34) !important;
+  }
+
+  .switch-link-btn {
+    color: #008d86 !important;
   }
 
   .brand-name {
@@ -1213,7 +1245,8 @@ const handleRegister = async () => {
   .otp-field {
     font-size: 1.7rem;
     letter-spacing: 10px;
-    height: 48px;
+    height: 50px;
+    border-radius: 14px;
   }
 }
 </style>

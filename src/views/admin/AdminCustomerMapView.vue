@@ -3659,8 +3659,8 @@ onBeforeUnmount(() => {
 
   @media (max-width: 768px) {
     .customer-map-page.mobile-app-mode {
-      top: 54px !important;
-      bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+      top: 0 !important;
+      bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
     }
   }
 

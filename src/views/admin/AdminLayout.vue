@@ -1,5 +1,5 @@
 <template>
-  <div :class="['admin-shell', { 'sidebar-collapsed': sidebarCollapsed, 'is-full-bleed-shell': isFullBleedPage }]">
+  <div :class="['admin-shell', { 'sidebar-collapsed': sidebarCollapsed, 'is-full-bleed-shell': isFullBleedPage, 'is-mobile-immersive': isMobileImmersiveTop }]">
     <!-- Backdrop trên Mobile khi mở Drawer -->
     <Transition name="modal-fade">
       <div
@@ -259,15 +259,15 @@
         </div>
 
         <div class="topbar-right">
-          <!-- Nút chuyển nhanh 1 chạm trên Mobile (không rối mắt) -->
+          <!-- Nút chuyển nhanh 1 chạm trên Mobile (Xanh SM pill gọn sạch) -->
           <router-link
             v-if="can('work-schedule') && !route.path.includes('work-schedule')"
             to="/admin/work-schedule"
             class="mobile-quick-pill"
             @click="hapticClick"
           >
-            <span aria-hidden="true">📅</span>
-            <span>Lịch</span>
+            <AdminIcon name="calendar" :size="14" />
+            <span>Lịch hẹn</span>
           </router-link>
           <router-link
             v-else-if="can('customer-map') && route.path.includes('work-schedule')"
@@ -275,7 +275,7 @@
             class="mobile-quick-pill"
             @click="hapticClick"
           >
-            <span aria-hidden="true">🗺️</span>
+            <AdminIcon name="map" :size="14" />
             <span>Bản đồ</span>
           </router-link>
 
@@ -463,7 +463,7 @@
       </Teleport>
 
       <!-- Nội Dung Từng Phân Hệ -->
-      <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage }]">
+      <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage, 'is-hero-bleed': isDashboardPage }]">
         <router-view v-slot="{ Component }">
           <Transition name="fade-slide" mode="out-in">
             <component :is="Component" />
@@ -471,11 +471,26 @@
         </router-view>
       </main>
 
-      <!-- Thanh Điều Hướng Dưới Mobile (Apple iOS Style Bottom Tab Bar) -->
+      <!-- Thanh Điều Hướng Dưới Mobile (Xanh SM Style với nút Bản đồ nổi trung tâm) -->
       <nav class="admin-mobile-tabbar" aria-label="Điều hướng nhanh điện thoại">
         <router-link to="/admin/dashboard" class="mobile-tab-item" @click="hapticClick">
           <AdminIcon name="dashboard" :size="20" />
-          <span>Tổng quan</span>
+          <span>Trang chủ</span>
+        </router-link>
+
+        <router-link to="/admin/leads" class="mobile-tab-item" @click="hapticClick">
+          <div class="tab-icon-wrap">
+            <AdminIcon name="leads" :size="20" />
+            <span v-if="adminStore.newLeadsCount > 0" class="mobile-badge">{{ adminStore.newLeadsCount > 99 ? '99+' : adminStore.newLeadsCount }}</span>
+          </div>
+          <span>Khách CRM</span>
+        </router-link>
+
+        <router-link to="/admin/customer-map" class="mobile-tab-item is-center-fab" @click="hapticClick">
+          <span class="center-fab-circle">
+            <AdminIcon name="map" :size="22" />
+          </span>
+          <span>Bản đồ</span>
         </router-link>
 
         <router-link to="/admin/facebook-care" class="mobile-tab-item" @click="hapticClick">
@@ -483,32 +498,19 @@
           <span>Facebook</span>
         </router-link>
 
-        <router-link to="/admin/customer-map" class="mobile-tab-item" @click="hapticClick">
-          <AdminIcon name="map" :size="20" />
-          <span>Bản đồ</span>
-        </router-link>
-
-        <router-link to="/admin/leads" class="mobile-tab-item" @click="hapticClick">
-          <div class="tab-icon-wrap">
-            <AdminIcon name="leads" :size="20" />
-            <span v-if="adminStore.newLeadsCount > 0" class="mobile-badge">{{ adminStore.newLeadsCount }}</span>
-          </div>
-          <span>Khách CRM</span>
-        </router-link>
-
         <button
           type="button"
           :class="['mobile-tab-item', { 'is-menu-active': mobileNavOpen || isSecondaryMobileRoute }]"
           @click="openMenuDrawer"
-          aria-label="Mở tất cả menu và tiện ích"
+          aria-label="Mở tất cả tiện ích"
         >
-          <AdminIcon name="menu" :size="20" />
-          <span>Menu</span>
+          <AdminIcon name="grid" :size="20" />
+          <span>Tiện ích</span>
         </button>
       </nav>
     </div>
 
-    <!-- Bảng Menu & Tiện Ích Gọn Gàng Cho Mobile (<= 768px) -->
+    <!-- Bảng Tiện Ích & Dịch Vụ Phong Cách Xanh SM (<= 768px) -->
     <Teleport to="body">
       <Transition name="mobile-sheet-slide">
         <div
@@ -516,96 +518,97 @@
           class="mobile-sheet-backdrop"
           @click.self="mobileNavOpen = false"
         >
-          <div class="mobile-sheet-panel" role="dialog" aria-modal="true" aria-label="Menu và tiện ích quản trị">
-            <div class="mobile-sheet-handle" @click="mobileNavOpen = false">
-              <span></span>
-            </div>
-
-            <!-- Hồ sơ & Trạng thái kết nối -->
-            <div class="msheet-header">
-              <div class="msheet-profile">
-                <div class="msheet-avatar">{{ userInitials }}</div>
-                <div class="msheet-user-meta">
-                  <strong>{{ authStore.currentUser?.full_name || 'Quản trị viên' }}</strong>
-                  <div class="msheet-status-row">
-                    <span :class="['msheet-db-chip', adminStore.dbConnected ? 'online' : 'offline']">
-                      <i class="msheet-dot"></i>
-                      {{ adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ' }}
-                    </span>
-                    <span v-if="adminStore.lastSyncedAt" class="msheet-sync-time">{{ adminStore.lastSyncedAt }}</span>
+          <div class="mobile-sheet-panel" role="dialog" aria-modal="true" aria-label="Tiện ích quản trị">
+            <!-- Header Gradient Xanh SM -->
+            <div class="msheet-hero-head">
+              <div class="mobile-sheet-handle" @click="mobileNavOpen = false">
+                <span></span>
+              </div>
+              <div class="msheet-header">
+                <div class="msheet-profile">
+                  <div class="msheet-avatar">{{ userInitials }}</div>
+                  <div class="msheet-user-meta">
+                    <strong>{{ authStore.currentUser?.full_name || 'Quản trị viên' }}</strong>
+                    <div class="msheet-status-row">
+                      <span :class="['msheet-db-chip', adminStore.dbConnected ? 'online' : 'offline']">
+                        <i class="msheet-dot"></i>
+                        {{ adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ' }}
+                      </span>
+                      <span v-if="adminStore.lastSyncedAt" class="msheet-sync-time">{{ adminStore.lastSyncedAt }}</span>
+                    </div>
                   </div>
                 </div>
+                <button type="button" class="msheet-close-btn" @click="mobileNavOpen = false" aria-label="Đóng">
+                  <AdminIcon name="x" :size="18" />
+                </button>
               </div>
-              <button type="button" class="msheet-close-btn" @click="mobileNavOpen = false" aria-label="Đóng menu">
-                <AdminIcon name="x" :size="18" />
-              </button>
             </div>
 
             <div class="msheet-scroll">
-              <!-- Lưới phân hệ chính dạng ô lớn dễ bấm 1 ngón -->
-              <div class="msheet-section-title">Quản lý &amp; Bán hàng</div>
+              <!-- Lưới Dịch Vụ 3 Cột Icon Sạch Kiểu Xanh SM -->
+              <div class="msheet-section-title">Tất cả phân hệ</div>
               <div class="msheet-tile-grid">
-                <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="msheet-tile tone-blue" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">📅</span>
+                <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="msheet-tile tone-teal" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico"><AdminIcon name="calendar" :size="21" /></span>
                   <span class="msheet-tile-name">Lịch hỗ trợ</span>
                 </router-link>
 
                 <router-link v-if="can('orders')" to="/admin/orders" class="msheet-tile tone-amber" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">🛒</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="orders" :size="21" /></span>
                   <span class="msheet-tile-name">Đơn mua lẻ</span>
                   <span v-if="adminStore.newOrdersCount > 0" class="msheet-tile-badge alert">{{ adminStore.newOrdersCount }}</span>
                   <span v-else-if="adminStore.orders.length > 0" class="msheet-tile-badge">{{ adminStore.orders.length }}</span>
                 </router-link>
 
                 <router-link v-if="can('products')" to="/admin/products" class="msheet-tile tone-orange" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">🔊</span>
-                  <span class="msheet-tile-name">Kho loa &amp; Sale</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="products" :size="21" /></span>
+                  <span class="msheet-tile-name">Kho loa</span>
                   <span class="msheet-tile-badge">{{ adminStore.products.length }}</span>
                 </router-link>
 
                 <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="msheet-tile tone-purple" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">🤖</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="bot" :size="21" /></span>
                   <span class="msheet-tile-name">Trợ lý AI</span>
                 </router-link>
 
                 <router-link v-if="can('combos')" to="/admin/combos" class="msheet-tile tone-gold" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">📦</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="combos" :size="21" /></span>
                   <span class="msheet-tile-name">Gói dàn</span>
                   <span class="msheet-tile-badge">{{ adminStore.combos.length }}</span>
                 </router-link>
 
                 <router-link v-if="can('trade-ins')" to="/admin/trade-ins" class="msheet-tile tone-green" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">♻️</span>
-                  <span class="msheet-tile-name">Thu cũ đổi mới</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="trade-ins" :size="21" /></span>
+                  <span class="msheet-tile-name">Thu cũ</span>
                   <span v-if="adminStore.pendingTradeInsCount > 0" class="msheet-tile-badge alert">{{ adminStore.pendingTradeInsCount }}</span>
                 </router-link>
 
-                <router-link v-if="can('articles')" to="/admin/articles" class="msheet-tile tone-slate" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">✍️</span>
-                  <span class="msheet-tile-name">Bài viết SEO</span>
+                <router-link v-if="can('articles')" to="/admin/articles" class="msheet-tile tone-blue" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico"><AdminIcon name="edit" :size="20" /></span>
+                  <span class="msheet-tile-name">Bài SEO</span>
                 </router-link>
 
                 <router-link v-if="can('festive-effects')" to="/admin/festive-effects" class="msheet-tile tone-gold" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">{{ festiveIcon }}</span>
-                  <span class="msheet-tile-name">Lễ hội ({{ festiveShortLabel }})</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="sparkles" :size="20" /></span>
+                  <span class="msheet-tile-name">Lễ hội</span>
                 </router-link>
 
                 <router-link v-if="can('users')" to="/admin/users" class="msheet-tile tone-slate" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">👥</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="users" :size="20" /></span>
                   <span class="msheet-tile-name">Nhân sự</span>
                 </router-link>
 
                 <router-link v-if="can('audit-logs')" to="/admin/audit-logs" class="msheet-tile tone-slate" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico">🕘</span>
+                  <span class="msheet-tile-ico"><AdminIcon name="history" :size="20" /></span>
                   <span class="msheet-tile-name">Lịch sử</span>
                 </router-link>
               </div>
 
-              <!-- Tiện ích hệ thống (gom gọn các nút từng gây rối trên thanh trên cùng) -->
-              <div class="msheet-section-title">Tiện ích nhanh</div>
+              <!-- Tiện ích hệ thống -->
+              <div class="msheet-section-title">Cài đặt &amp; Tiện ích</div>
               <div class="msheet-util-list">
                 <button type="button" class="msheet-util-row" @click="requestPreciseGps(true)">
-                  <span class="util-ico">{{ cachedAdminGeo?.isGps ? '🎯' : '📍' }}</span>
+                  <span class="util-ico tone-teal"><AdminIcon name="pin" :size="18" /></span>
                   <div class="util-copy">
                     <strong>Định vị GPS</strong>
                     <small>{{ isLocatingGps ? 'Đang dò tọa độ GPS...' : (currentGeoLabel || 'Bấm để cập nhật vị trí') }}</small>
@@ -614,30 +617,30 @@
                 </button>
 
                 <router-link v-if="can('ai-chat') && aiQuota" to="/admin/ai-chat" class="msheet-util-row" @click="closeMobileSheet">
-                  <span class="util-ico">⚡</span>
+                  <span class="util-ico tone-purple"><AdminIcon name="bot" :size="18" /></span>
                   <div class="util-copy">
                     <strong>Hạn mức Token AI</strong>
                     <small>{{ aiQuotaShortText }}</small>
                   </div>
-                  <span class="util-arrow">›</span>
+                  <AdminIcon name="chevron-right" :size="17" class="util-arrow-ico" />
                 </router-link>
 
                 <button v-if="!isInstalledApp" type="button" class="msheet-util-row" @click="openInstallModal">
-                  <span class="util-ico">📱</span>
+                  <span class="util-ico tone-green"><AdminIcon name="smartphone" :size="18" /></span>
                   <div class="util-copy">
                     <strong>Cài App Android / APK</strong>
-                    <small>Tải file APK hoặc cài 1 chạm lên màn hình chính</small>
+                    <small>Tải file APK hoặc cài trực tiếp lên màn hình chính</small>
                   </div>
-                  <span class="util-cta green">Tải</span>
+                  <span class="util-cta">Tải</span>
                 </button>
 
                 <router-link to="/" target="_blank" class="msheet-util-row" @click="closeMobileSheet">
-                  <span class="util-ico">🌐</span>
+                  <span class="util-ico tone-blue"><AdminIcon name="globe" :size="18" /></span>
                   <div class="util-copy">
                     <strong>Mở Trang Khách Hàng</strong>
                     <small>Xem giao diện website amek.io.vn</small>
                   </div>
-                  <span class="util-arrow">›</span>
+                  <AdminIcon name="chevron-right" :size="17" class="util-arrow-ico" />
                 </router-link>
               </div>
 
@@ -786,6 +789,8 @@ const handlePwaInstallClick = async () => {
 }
 const sidebarCollapsed = ref(false)
 const isFullBleedPage = computed(() => route.path.startsWith('/admin/customer-map'))
+const isDashboardPage = computed(() => route.path === '/admin/dashboard' || route.path === '/admin')
+const isMobileImmersiveTop = computed(() => isFullBleedPage.value || isDashboardPage.value)
 
 const festiveIcon = computed(() => {
   switch (festiveStore.effectiveTheme) {
@@ -2106,7 +2111,7 @@ const handleLogout = async () => {
 }
 
 /* ========================================================
-   MOBILE NATIVE HEADER, BOTTOM BAR & UTILITIES SHEET (<= 768px)
+   XANH SM MOBILE NATIVE SHELL, ELEVATED CENTER TAB & SERVICES HUB (<= 768px)
    ======================================================== */
 .mobile-live-dot,
 .bc-mobile-title,
@@ -2116,13 +2121,14 @@ const handleLogout = async () => {
 }
 
 @media (max-width: 768px) {
-  /* Ẩn sidebar đen kiểu desktop trên điện thoại, thay bằng Mobile Bottom Sheet gọn sáng */
   .admin-sidebar,
-  .sidebar-backdrop {
+  .sidebar-backdrop,
+  .mobile-menu-trigger {
     display: none !important;
   }
 
-  .mobile-menu-trigger {
+  /* Ẩn topbar trên Trang chủ (có Hero Xanh SM riêng) và Bản đồ (tràn viền 100%) */
+  .admin-shell.is-mobile-immersive .admin-topbar {
     display: none !important;
   }
 
@@ -2130,8 +2136,8 @@ const handleLogout = async () => {
     padding: 0 14px;
     height: 54px;
     background: #ffffff;
-    border-bottom: 1px solid #e8edf4;
-    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.04);
+    border-bottom: none;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
   }
 
   .topbar-left {
@@ -2150,9 +2156,9 @@ const handleLogout = async () => {
 
   .bc-mobile-title {
     display: inline-block;
-    font-size: 1.05rem;
+    font-size: 1.06rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     color: #0f172a;
   }
 
@@ -2165,13 +2171,13 @@ const handleLogout = async () => {
   }
 
   .mobile-live-dot.online {
-    background: #16a34a;
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    background: #00b1a9;
+    box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.2);
   }
 
   .mobile-live-dot.offline {
     background: #f59e0b;
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
   }
 
   .topbar-right {
@@ -2179,7 +2185,6 @@ const handleLogout = async () => {
     flex-shrink: 0;
   }
 
-  /* Ẩn toàn bộ nút phụ gây rối trên header mobile (đã gom sạch vào Menu Sheet) */
   .db-indicator,
   .topbar-geo-pill,
   .topbar-festive-btn,
@@ -2198,11 +2203,11 @@ const handleLogout = async () => {
     align-items: center;
     gap: 5px;
     height: 36px;
-    padding: 0 12px;
+    padding: 0 13px;
     border-radius: 999px;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1d4ed8;
+    background: #e6f8f7;
+    border: none;
+    color: #00827c;
     font-size: 0.78rem;
     font-weight: 800;
     text-decoration: none;
@@ -2215,8 +2220,8 @@ const handleLogout = async () => {
     padding: 0;
     justify-content: center;
     border-radius: 50%;
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
+    background: #f2f5f8 !important;
+    border: none !important;
     color: #334155 !important;
   }
 
@@ -2226,41 +2231,45 @@ const handleLogout = async () => {
   }
 
   .admin-viewport {
-    padding: 12px 12px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 12px 14px calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #f2f5f8;
   }
 
-  .admin-viewport.is-full-bleed {
+  .admin-viewport.is-full-bleed,
+  .admin-viewport.is-hero-bleed {
     padding: 0 !important;
   }
 
   .admin-toast {
-    top: max(62px, calc(env(safe-area-inset-top) + 58px));
+    top: max(16px, calc(env(safe-area-inset-top) + 12px));
     right: 12px;
     width: calc(100vw - 24px);
+    border-radius: 18px;
   }
 
-  /* Thanh điều hướng dưới sạch, rộng dễ bấm bằng ngón cái */
+  /* Thanh điều hướng dưới phong cách Xanh SM với nút Bản đồ nổi ở giữa */
   .admin-mobile-tabbar {
-    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    height: calc(66px + env(safe-area-inset-bottom, 0px));
     background: rgba(255, 255, 255, 0.98);
-    border-top: 1px solid #e6ebf2;
-    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.05);
+    border-top: none;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.07);
     padding: 4px 6px env(safe-area-inset-bottom, 0px);
+    overflow: visible;
   }
 
   .mobile-tab-item {
     flex: 1;
     min-width: 0;
-    padding: 6px 4px 8px;
+    padding: 6px 2px 8px;
     gap: 4px;
-    color: #64748b;
+    color: #7c8aa0;
     font-size: 0.67rem;
     font-weight: 700;
   }
 
   .mobile-tab-item.router-link-active,
   .mobile-tab-item.is-menu-active {
-    color: #1d4ed8;
+    color: #009991;
     font-weight: 800;
   }
 
@@ -2270,60 +2279,104 @@ const handleLogout = async () => {
     position: absolute;
     top: 2px;
     bottom: auto;
-    width: 24px;
+    width: 22px;
     height: 3px;
     border-radius: 999px;
-    background: #2563eb;
+    background: #00b1a9;
     box-shadow: none;
     animation: none;
+  }
+
+  /* Nút Bản đồ tròn nổi Xanh SM ở chính giữa thanh dưới */
+  .mobile-tab-item.is-center-fab {
+    position: relative;
+    padding-top: 0;
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .mobile-tab-item.is-center-fab::after {
+    display: none !important;
+  }
+
+  .center-fab-circle {
+    width: 50px;
+    height: 50px;
+    margin-top: -22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #00c4bb 0%, #008f88 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(0, 177, 169, 0.38), 0 0 0 4px #ffffff;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .mobile-tab-item.is-center-fab.router-link-active .center-fab-circle {
+    background: linear-gradient(135deg, #00d2c8 0%, #007d77 100%);
+    box-shadow: 0 10px 24px rgba(0, 177, 169, 0.48), 0 0 0 4px #e6f8f7;
+    transform: translateY(-2px);
+  }
+
+  .mobile-tab-item.is-center-fab span:last-child {
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: #008c85;
   }
 
   .mobile-badge {
     top: -6px;
     right: -13px;
+    background: #ff3b30;
     font-size: 0.56rem;
     padding: 1px 5px;
     border: 2px solid #ffffff;
-    box-shadow: 0 2px 5px rgba(239, 68, 68, 0.35);
+    box-shadow: 0 2px 6px rgba(255, 59, 48, 0.35);
   }
 
-  /* Bottom Sheet Menu & Tiện Ích */
+  /* Bottom Sheet Tiện Ích & Dịch Vụ Xanh SM */
   .mobile-sheet-backdrop {
     display: flex;
     position: fixed;
     inset: 0;
     z-index: 2500;
-    background: rgba(15, 23, 42, 0.52);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(11, 19, 32, 0.5);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     align-items: flex-end;
   }
 
   .mobile-sheet-panel {
     width: 100%;
-    max-height: 86dvh;
-    background: #f8fafc;
-    border-radius: 24px 24px 0 0;
+    max-height: 88dvh;
+    background: #f2f5f8;
+    border-radius: 26px 26px 0 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.22);
+    box-shadow: 0 -16px 48px rgba(11, 19, 32, 0.25);
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .msheet-hero-head {
+    background: linear-gradient(135deg, #00b8b0 0%, #008882 100%);
+    color: #ffffff;
+    padding-bottom: 14px;
   }
 
   .mobile-sheet-handle {
     display: flex;
     justify-content: center;
     padding: 10px 0 6px;
-    background: #ffffff;
     cursor: pointer;
   }
 
   .mobile-sheet-handle span {
-    width: 40px;
+    width: 38px;
     height: 4px;
     border-radius: 999px;
-    background: #cbd5e1;
+    background: rgba(255, 255, 255, 0.45);
   }
 
   .msheet-header {
@@ -2331,25 +2384,24 @@ const handleLogout = async () => {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 6px 16px 14px;
-    background: #ffffff;
-    border-bottom: 1px solid #e8edf4;
+    padding: 4px 16px 2px;
   }
 
   .msheet-profile {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 12px;
     min-width: 0;
   }
 
   .msheet-avatar {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-    background: linear-gradient(135deg, #d6a43e, #a87319);
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
     color: #ffffff;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     font-weight: 800;
     display: flex;
     align-items: center;
@@ -2363,9 +2415,9 @@ const handleLogout = async () => {
 
   .msheet-user-meta strong {
     display: block;
-    font-size: 0.94rem;
+    font-size: 0.98rem;
     font-weight: 800;
-    color: #0f172a;
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2375,7 +2427,7 @@ const handleLogout = async () => {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 3px;
+    margin-top: 4px;
   }
 
   .msheet-db-chip {
@@ -2384,32 +2436,27 @@ const handleLogout = async () => {
     gap: 5px;
     font-size: 0.7rem;
     font-weight: 700;
-    padding: 2px 8px;
+    padding: 2px 9px;
     border-radius: 999px;
-  }
-
-  .msheet-db-chip.online {
-    background: #f0fdf4;
-    color: #15803d;
-    border: 1px solid #bbf7d0;
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
   }
 
   .msheet-db-chip.offline {
-    background: #fffbeb;
-    color: #b45309;
-    border: 1px solid #fde68a;
+    background: rgba(254, 243, 199, 0.25);
+    color: #fef3c7;
   }
 
   .msheet-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: currentColor;
+    background: #86efac;
   }
 
   .msheet-sync-time {
     font-size: 0.7rem;
-    color: #64748b;
+    color: rgba(255, 255, 255, 0.85);
     font-weight: 600;
   }
 
@@ -2417,9 +2464,9 @@ const handleLogout = async () => {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #f1f5f9;
+    background: rgba(255, 255, 255, 0.18);
     border: none;
-    color: #475569;
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2430,97 +2477,101 @@ const handleLogout = async () => {
     flex: 1;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 14px 16px 22px;
+    padding: 16px 16px 24px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
 
   .msheet-section-title {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #64748b;
-    padding: 2px 2px 0;
+    letter-spacing: 0.02em;
+    color: #475569;
+    padding: 0 4px;
   }
 
   .msheet-tile-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
 
   .msheet-tile {
     position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    min-height: 54px;
-    padding: 11px 12px;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 8px 12px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
+    border: none;
+    border-radius: 18px;
     color: #0f172a;
     text-decoration: none;
-    font-size: 0.84rem;
-    font-weight: 700;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    font-size: 0.76rem;
+    font-weight: 750;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
   }
 
   .msheet-tile.router-link-active {
-    background: #eff6ff;
-    border-color: #2563eb;
-    color: #1d4ed8;
+    background: #e6f8f7;
+    color: #007d77;
+    box-shadow: 0 0 0 1.5px #00b1a9;
   }
 
   .msheet-tile-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
     background: #f1f5f9;
+    color: #334155;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.05rem;
     flex-shrink: 0;
   }
 
-  .msheet-tile.tone-blue .msheet-tile-ico { background: #eff6ff; }
-  .msheet-tile.tone-amber .msheet-tile-ico { background: #fffbeb; }
-  .msheet-tile.tone-orange .msheet-tile-ico { background: #fff7ed; }
-  .msheet-tile.tone-purple .msheet-tile-ico { background: #faf5ff; }
-  .msheet-tile.tone-gold .msheet-tile-ico { background: #fefce8; }
-  .msheet-tile.tone-green .msheet-tile-ico { background: #f0fdf4; }
+  .msheet-tile.tone-teal .msheet-tile-ico { background: #e6f8f7; color: #00948d; }
+  .msheet-tile.tone-blue .msheet-tile-ico { background: #ebf4ff; color: #2563eb; }
+  .msheet-tile.tone-amber .msheet-tile-ico { background: #fff7e6; color: #d97706; }
+  .msheet-tile.tone-orange .msheet-tile-ico { background: #fff1e8; color: #ea580c; }
+  .msheet-tile.tone-purple .msheet-tile-ico { background: #f3ecff; color: #7c3aed; }
+  .msheet-tile.tone-gold .msheet-tile-ico { background: #fef9e7; color: #b45309; }
+  .msheet-tile.tone-green .msheet-tile-ico { background: #e9fbf0; color: #16a34a; }
+  .msheet-tile.tone-slate .msheet-tile-ico { background: #eef2f6; color: #475569; }
 
   .msheet-tile-name {
-    flex: 1;
-    min-width: 0;
     line-height: 1.25;
   }
 
   .msheet-tile-badge {
-    font-size: 0.68rem;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 0.64rem;
     font-weight: 800;
-    padding: 2px 7px;
+    padding: 1px 6px;
     border-radius: 999px;
     background: #f1f5f9;
     color: #475569;
-    flex-shrink: 0;
   }
 
   .msheet-tile-badge.alert {
-    background: #ef4444;
+    background: #ff3b30;
     color: #ffffff;
   }
 
   .msheet-util-list {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    border: none;
+    border-radius: 20px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
   }
 
   .msheet-util-row {
@@ -2528,7 +2579,7 @@ const handleLogout = async () => {
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 13px 14px;
+    padding: 14px 15px;
     background: transparent;
     border: none;
     border-bottom: 1px solid #f1f5f9;
@@ -2544,16 +2595,21 @@ const handleLogout = async () => {
   }
 
   .util-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: #f1f5f9;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #f2f5f8;
+    color: #334155;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1rem;
     flex-shrink: 0;
   }
+
+  .util-ico.tone-teal { background: #e6f8f7; color: #00948d; }
+  .util-ico.tone-purple { background: #f3ecff; color: #7c3aed; }
+  .util-ico.tone-green { background: #e9fbf0; color: #16a34a; }
+  .util-ico.tone-blue { background: #ebf4ff; color: #2563eb; }
 
   .util-copy {
     flex: 1;
@@ -2564,8 +2620,8 @@ const handleLogout = async () => {
   }
 
   .util-copy strong {
-    font-size: 0.86rem;
-    font-weight: 700;
+    font-size: 0.87rem;
+    font-weight: 750;
     color: #0f172a;
   }
 
@@ -2580,31 +2636,25 @@ const handleLogout = async () => {
   .util-cta {
     font-size: 0.74rem;
     font-weight: 800;
-    color: #1d4ed8;
-    background: #eff6ff;
-    padding: 5px 10px;
+    color: #00827c;
+    background: #e6f8f7;
+    padding: 6px 12px;
     border-radius: 999px;
     flex-shrink: 0;
   }
 
-  .util-cta.green {
-    color: #047857;
-    background: #ecfdf5;
-  }
-
-  .util-arrow {
-    font-size: 1.25rem;
+  .util-arrow-ico {
     color: #94a3b8;
-    font-weight: 600;
+    flex-shrink: 0;
   }
 
   .msheet-logout-btn {
     width: 100%;
-    height: 46px;
-    border-radius: 14px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #dc2626;
+    height: 48px;
+    border-radius: 999px;
+    background: #fff1f2;
+    border: none;
+    color: #e11d48;
     font-size: 0.88rem;
     font-weight: 800;
     display: flex;
@@ -2622,7 +2672,7 @@ const handleLogout = async () => {
 
   .mobile-sheet-slide-enter-active .mobile-sheet-panel,
   .mobile-sheet-slide-leave-active .mobile-sheet-panel {
-    transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1);
+    transition: transform 0.28s cubic-bezier(0.2, 0.85, 0.25, 1);
   }
 
   .mobile-sheet-slide-enter-from,

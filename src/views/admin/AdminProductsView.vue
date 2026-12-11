@@ -149,13 +149,15 @@
           <div class="adm-m-actions">
             <button
               type="button"
-              :class="['adm-m-act-btn', product.inStock !== false ? 'call' : '']"
+              :class="['adm-m-act-btn', product.inStock !== false ? 'primary' : '']"
               @click="toggleStockQuick(product)"
             >
-              {{ product.inStock !== false ? '● Sẵn hàng' : '○ Đặt trước' }}
+              <AdminIcon name="check" :size="14" />
+              <span>{{ product.inStock !== false ? 'Sẵn hàng' : 'Đặt trước' }}</span>
             </button>
-            <button type="button" class="adm-m-act-btn primary" @click="openEditModal(product)">
-              ✏️ Sửa / Sale
+            <button type="button" class="adm-m-act-btn call" @click="openEditModal(product)">
+              <AdminIcon name="edit" :size="14" />
+              <span>Sửa / Sale</span>
             </button>
             <button
               v-if="getProductDiscount(product) > 0"
@@ -163,12 +165,12 @@
               class="adm-m-act-btn sale"
               @click="turnOffSale(product)"
             >
-              Tắt Sale
+              <span>Tắt Sale</span>
             </button>
             <button
               type="button"
               class="adm-m-act-btn danger"
-              style="max-width: 46px;"
+              style="max-width: 44px; padding: 0;"
               @click="handleDelete(product.id)"
               aria-label="Xóa thiết bị"
             >

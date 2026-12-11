@@ -280,6 +280,48 @@
       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
     </template>
 
+    <!-- Arrow Right -->
+    <template v-else-if="name === 'arrow-right'">
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </template>
+
+    <!-- Arrow Left -->
+    <template v-else-if="name === 'arrow-left'">
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </template>
+
+    <!-- Chevron Right -->
+    <template v-else-if="name === 'chevron-right'">
+      <polyline points="9 18 15 12 9 6" />
+    </template>
+
+    <!-- Map Pin / Location -->
+    <template v-else-if="name === 'pin'">
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+      <circle cx="12" cy="10" r="3" />
+    </template>
+
+    <!-- Smartphone / Mobile App -->
+    <template v-else-if="name === 'smartphone'">
+      <rect x="5" y="2" width="14" height="20" rx="2.5" />
+      <line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2.4" />
+    </template>
+
+    <!-- Sparkles / Festive -->
+    <template v-else-if="name === 'sparkles'">
+      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
+    </template>
+
+    <!-- Grid / Services -->
+    <template v-else-if="name === 'grid'">
+      <rect x="3" y="3" width="7" height="7" rx="2" />
+      <rect x="14" y="3" width="7" height="7" rx="2" />
+      <rect x="14" y="14" width="7" height="7" rx="2" />
+      <rect x="3" y="14" width="7" height="7" rx="2" />
+    </template>
+
     <!-- Fallback Dot -->
     <template v-else>
       <circle cx="12" cy="12" r="4" />

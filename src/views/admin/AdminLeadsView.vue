@@ -130,7 +130,8 @@
             :class="{ active: showMobileDateFilter || isDateActive }"
             @click="showMobileDateFilter = !showMobileDateFilter"
           >
-            <span>📅 {{ showMobileDateFilter ? 'Ẩn lọc ngày' : (isDateActive ? 'Đang lọc theo ngày' : 'Lọc theo ngày') }}</span>
+            <AdminIcon name="calendar" :size="15" />
+            <span>{{ showMobileDateFilter ? 'Ẩn lọc ngày' : (isDateActive ? 'Đang lọc theo ngày' : 'Lọc theo ngày') }}</span>
           </button>
         </div>
         <p v-if="isDateLoading || dateError" :class="['adm-date-status', { error: dateError }]">
@@ -138,7 +139,7 @@
         </p>
       </div>
 
-      <!-- Thẻ Khách Hàng Chuẩn Mobile App (<= 768px) -->
+      <!-- Thẻ Khách Hàng Phong Cách Xanh SM (<= 768px) -->
       <div class="adm-m-cards mobile-only">
         <article v-for="lead in pagedLeads" :key="`m-${lead.id}`" class="adm-m-card">
           <div class="adm-m-card-top">
@@ -149,21 +150,25 @@
               </div>
             </div>
             <span v-if="lead.id.startsWith('FB-') || (lead.note && lead.note.includes('Facebook'))" class="source-chip fb">
-              💬 FB
+              Facebook
             </span>
-            <span v-else class="source-chip web">🌐 Web</span>
+            <span v-else class="source-chip web">Website</span>
           </div>
 
           <div class="adm-m-meta-row">
-            <span class="adm-m-card-sub">📍 {{ lead.address || 'Chưa cập nhật địa chỉ' }}</span>
+            <span class="adm-m-card-sub">
+              <AdminIcon name="pin" :size="12" />
+              <span>{{ lead.address || 'Chưa cập nhật địa chỉ' }}</span>
+            </span>
             <span v-if="lead.appointmentDate" class="adm-badge adm-badge-blue">
-              📅 {{ formatAppointment(lead.appointmentDate) }}
+              <AdminIcon name="calendar" :size="12" />
+              {{ formatAppointment(lead.appointmentDate) }}
             </span>
           </div>
 
           <div v-if="cleanInterest(lead.interest) || cleanLeadNote(lead.note)" class="adm-m-note">
             <strong>{{ cleanInterest(lead.interest) }}</strong>
-            <strong v-if="lead.dealValue > 0" style="color: #dc2626;"> · {{ formatCurrency(lead.dealValue) }}</strong>
+            <strong v-if="lead.dealValue > 0" style="color: #00827c;"> · {{ formatCurrency(lead.dealValue) }}</strong>
             <span v-if="cleanLeadNote(lead.note)"> — {{ cleanLeadNote(lead.note) }}</span>
           </div>
 
@@ -172,7 +177,7 @@
               :value="lead.status"
               @change="handleStatusChange(lead.id, $event.target.value)"
               :class="['adm-status-select', getStatusClass(lead.status)]"
-              style="flex: 1; height: 36px; font-size: 0.78rem;"
+              style="flex: 1; height: 38px; font-size: 0.79rem;"
             >
               <option value="MOI">Mới tiếp nhận</option>
               <option value="DA_GOI">Đã gọi tư vấn</option>
@@ -184,7 +189,7 @@
               v-if="isSuperAdmin"
               type="button"
               class="adm-m-act-btn danger"
-              style="width: 40px; height: 36px; flex: none; padding: 0;"
+              style="width: 38px; height: 38px; flex: none; padding: 0;"
               @click="handleDelete(lead.id)"
               aria-label="Xóa hồ sơ"
             >
@@ -194,7 +199,8 @@
 
           <div class="adm-m-actions">
             <a :href="`tel:${cleanPhone(lead.phone)}`" class="adm-m-act-btn call">
-              📞 Gọi
+              <AdminIcon name="phone" :size="14" />
+              <span>Gọi</span>
             </a>
             <a
               :href="`https://zalo.me/${cleanPhone(lead.phone)}`"
@@ -202,21 +208,24 @@
               rel="noopener noreferrer"
               class="adm-m-act-btn zalo"
             >
-              💬 Zalo
+              <AdminIcon name="message" :size="14" />
+              <span>Zalo</span>
             </a>
             <button
               type="button"
               class="adm-m-act-btn"
               @click="copyPhoneToClipboard(lead.phone, lead.id)"
             >
-              {{ copiedPhoneId === lead.id ? '✓ Chép' : '📋 SĐT' }}
+              <AdminIcon :name="copiedPhoneId === lead.id ? 'check' : 'copy'" :size="14" />
+              <span>{{ copiedPhoneId === lead.id ? 'Đã chép' : 'Chép' }}</span>
             </button>
             <button
               type="button"
               class="adm-m-act-btn primary"
               @click="openEditModal(lead)"
             >
-              ✏️ Sửa
+              <AdminIcon name="edit" :size="14" />
+              <span>Sửa</span>
             </button>
           </div>
         </article>

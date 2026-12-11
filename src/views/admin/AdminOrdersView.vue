@@ -132,7 +132,10 @@
             <span :class="['adm-badge', ord.paymentMethod === 'COD' ? 'adm-badge-gold' : 'adm-badge-blue']">
               {{ ord.paymentMethod === 'COD' ? 'Thu hộ COD' : 'VietQR CK' }}
             </span>
-            <span class="adm-m-card-sub">📍 {{ ord.shippingAddress }}</span>
+            <span class="adm-m-card-sub">
+              <AdminIcon name="pin" :size="12" />
+              <span>{{ ord.shippingAddress }}</span>
+            </span>
           </div>
 
           <div class="adm-m-note">
@@ -146,7 +149,7 @@
               :value="ord.status"
               @change="updateStatus(ord.id, $event.target.value)"
               :class="['adm-status-select', getStatusClass(ord.status)]"
-              style="flex: 1; height: 36px; font-size: 0.78rem;"
+              style="flex: 1; height: 38px; font-size: 0.79rem;"
             >
               <option value="MOI">Đơn mới</option>
               <option value="DA_XAC_NHAN">Đã xác nhận</option>
@@ -158,7 +161,7 @@
               v-if="isSuperAdmin"
               type="button"
               class="adm-m-act-btn danger"
-              style="width: 40px; height: 36px; flex: none; padding: 0;"
+              style="width: 38px; height: 38px; flex: none; padding: 0;"
               @click="handleDelete(ord.id)"
               aria-label="Xóa đơn hàng"
             >
@@ -168,7 +171,8 @@
 
           <div class="adm-m-actions">
             <a :href="`tel:${cleanPhone(ord.customerPhone)}`" class="adm-m-act-btn call">
-              📞 Gọi
+              <AdminIcon name="phone" :size="14" />
+              <span>Gọi</span>
             </a>
             <a
               :href="`https://zalo.me/${cleanPhone(ord.customerPhone)}`"
@@ -176,10 +180,12 @@
               rel="noopener noreferrer"
               class="adm-m-act-btn zalo"
             >
-              💬 Zalo
+              <AdminIcon name="message" :size="14" />
+              <span>Zalo</span>
             </a>
             <button type="button" class="adm-m-act-btn primary" @click="selectedOrder = ord">
-              📄 Phiếu đơn
+              <AdminIcon name="printer" :size="14" />
+              <span>Phiếu đơn</span>
             </button>
           </div>
         </article>
