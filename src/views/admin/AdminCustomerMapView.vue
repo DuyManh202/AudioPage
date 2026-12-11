@@ -121,6 +121,14 @@
               <button v-if="keyword" type="button" class="clear-btn" @click="keyword = ''" aria-label="Xóa tìm kiếm">✕</button>
             </div>
 
+            <!-- Lọc khu vực (Tỉnh / Thành phố) -->
+            <select v-model="selectedArea" class="map-area-select" aria-label="Lọc theo khu vực khách hàng">
+              <option value="ALL">📍 Mọi khu vực ({{ mapAreaTotalCount }})</option>
+              <option v-for="opt in mapAreaOptions" :key="opt.key" :value="opt.key">
+                {{ opt.label }} ({{ opt.count }})
+              </option>
+            </select>
+
             <!-- Tab lọc Nguồn: Wrap gọn gàng, hiển thị đủ 100% 5 tab không bị cắt -->
             <div class="source-filter-tabs">
               <button
@@ -443,8 +451,15 @@
             </div>
           </div>
 
-          <!-- Bộ lọc 1 hàng duy nhất: Nguồn & Trạng thái cực kỳ trực quan -->
+          <!-- Bộ lọc 1 hàng duy nhất: Khu vực, Nguồn & Trạng thái cực kỳ trực quan -->
           <div class="xanhsm-combined-chips">
+            <button
+              type="button"
+              :class="['xanhsm-chip', 'area', { active: selectedArea !== 'ALL' }]"
+              @click="showAreaSheet = true"
+            >
+              📍 {{ areaFilterLabel(selectedArea) }}<template v-if="selectedArea !== 'ALL'"> ({{ visibleCustomers.length }})</template>
+            </button>
             <button
               type="button"
               :class="['xanhsm-chip', { active: sourceFilter === 'ALL' }]"
@@ -1355,6 +1370,13 @@
         </div>
       </div>
     </transition>
+    <AreaFilterSheet
+      :open="showAreaSheet"
+      v-model="selectedArea"
+      :options="mapAreaOptions"
+      :total-count="mapAreaTotalCount"
+      @close="showAreaSheet = false"
+    />
   </div>
 </template>
 
@@ -1364,6 +1386,8 @@ import { useRouter, useRoute } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { apiRequest } from '../../utils/api'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
+import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 
 const VIETNAM_PROVINCES_LIST = [
   { name: 'Phu Tho', displayName: 'Phú Thọ', lat: 21.32, lng: 105.40 },
@@ -1411,6 +1435,8 @@ const keyword = ref('')
 const mobileSearchDropdownOpen = ref(false)
 const visitFilter = ref('ALL')
 const sourceFilter = ref('ALL') // 'ALL' | 'CUSTOM' | 'FACEBOOK' | 'LEAD'
+const selectedArea = ref('ALL')
+const showAreaSheet = ref(false)
 const busy = ref(false)
 const visitBusy = ref(false)
 const locationBusy = ref(false)
@@ -1518,13 +1544,17 @@ const currentFilteredTotal = computed(() => sourceFilteredCustomers.value.length
 const currentFilteredVisited = computed(() => sourceFilteredCustomers.value.filter(c => c.visitedAt).length)
 const currentFilteredUnvisited = computed(() => currentFilteredTotal.value - currentFilteredVisited.value)
 
+const mapAreaOptions = computed(() => buildAreaOptions(sourceFilteredCustomers.value))
+const mapAreaTotalCount = computed(() => sourceFilteredCustomers.value.length)
+
 const visibleCustomers = computed(() => {
   const term = keyword.value.trim().toLocaleLowerCase('vi')
   const reference = deliveryLocation.value || origin
   return sourceFilteredCustomers.value.filter(c => {
     const matchesTerm = !term || `${c.customerName} ${c.phone} ${c.address} ${c.province} ${c.interest} ${c.notes} ${c.sourceAdName}`.toLocaleLowerCase('vi').includes(term)
     const matchesVisit = visitFilter.value === 'ALL' || (visitFilter.value === 'VISITED' ? Boolean(c.visitedAt) : !c.visitedAt)
-    return matchesTerm && matchesVisit
+    const matchesArea = matchesAreaFilter(c, selectedArea.value)
+    return matchesTerm && matchesVisit && matchesArea
   }).sort((a, b) => distanceBetween(reference, a) - distanceBetween(reference, b))
 })
 
@@ -1533,6 +1563,11 @@ const unvisitedCount = computed(() => customers.value.length - visitedCount.valu
 const nearestOrders = computed(() => deliveryLocation.value ? deliveryOrders.value.map(order => ({ ...order, distanceKm: distanceBetween(deliveryLocation.value, order) })).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 5) : [])
 
 watch(visibleCustomers, renderMarkers)
+watch(selectedArea, () => {
+  nextTick(() => {
+    fitAllMarkers()
+  })
+})
 watch([deliveryOrders, deliveryLocation], renderMarkers)
 watch(keyword, (val) => {
   if (isMobile.value) {
@@ -4601,6 +4636,23 @@ onBeforeUnmount(() => {
 /* ========================================================
    CSS NGUỒN ĐIỂM (SOURCE FILTER & CUSTOM POINTS)
    ======================================================== */
+.map-area-select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+.map-area-select:focus {
+  border-color: #00b1a9;
+  box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.14);
+}
 .source-filter-tabs {
   display: flex;
   flex-wrap: wrap;

@@ -111,6 +111,15 @@
     <section class="xsm-mobile-utilities">
       <!-- Hàng nút thao tác nhanh 1 chạm -->
       <div class="xsm-quick-pills">
+        <button
+          v-if="can('leads')"
+          type="button"
+          :class="['xsm-qpill', { primary: homeSelectedArea !== 'ALL' }]"
+          @click="showHomeAreaSheet = true"
+        >
+          <AdminIcon name="pin" :size="15" />
+          <span>{{ areaFilterLabel(homeSelectedArea) }}<template v-if="homeSelectedArea !== 'ALL'"> ({{ homeFilteredWaitingCount }})</template></span>
+        </button>
         <router-link v-if="can('leads')" to="/admin/leads?action=new" class="xsm-qpill primary">
           <AdminIcon name="plus" :size="15" />
           <span>Lưu khách mới</span>
@@ -566,6 +575,13 @@
       </div>
     </div>
     </div>
+    <AreaFilterSheet
+      :open="showHomeAreaSheet"
+      v-model="homeSelectedArea"
+      :options="homeAreaOptions"
+      :total-count="homeAreaTotalCount"
+      @close="showHomeAreaSheet = false"
+    />
   </div>
 </template>
 
@@ -576,7 +592,9 @@ import { useAdminStore } from '../../stores/adminStore'
 import { useAuthStore } from '../../stores/authStore'
 import { canAccess } from '../../utils/permissions'
 import { formatCurrency } from '../../utils/formatters'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
+import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 
 const router = useRouter()
 const adminStore = useAdminStore()
@@ -584,12 +602,25 @@ const authStore = useAuthStore()
 const can = (perm) => canAccess(authStore.currentUser?.role, perm)
 const mobileQuickSearch = ref('')
 const markingLeadId = ref(null)
+const homeSelectedArea = ref('ALL')
+const showHomeAreaSheet = ref(false)
 
-const waitingLeadsQueue = computed(() => {
+const baseWaitingLeads = computed(() => {
   const valid = adminStore.validLeads || adminStore.leads || []
   const fresh = valid.filter(l => l.status === 'MOI')
-  return (fresh.length > 0 ? fresh : valid).slice(0, 6)
+  return fresh.length > 0 ? fresh : valid
 })
+
+const homeAreaOptions = computed(() => buildAreaOptions(baseWaitingLeads.value))
+const homeAreaTotalCount = computed(() => baseWaitingLeads.value.length)
+
+const homeFilteredWaitingLeads = computed(() => {
+  return baseWaitingLeads.value.filter(l => matchesAreaFilter(l, homeSelectedArea.value))
+})
+
+const homeFilteredWaitingCount = computed(() => homeFilteredWaitingLeads.value.length)
+
+const waitingLeadsQueue = computed(() => homeFilteredWaitingLeads.value.slice(0, 6))
 
 const initialsOf = (name) => {
   const parts = String(name || 'KH').trim().split(/\s+/)

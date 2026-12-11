@@ -118,6 +118,15 @@
         <div class="xsm-filter-pills">
           <button
             type="button"
+            :class="['xsm-fpill', { active: selectedArea !== 'ALL' }]"
+            @click="showAreaSheet = true"
+          >
+            <AdminIcon name="pin" :size="13" />
+            <span>{{ areaFilterLabel(selectedArea) }}</span>
+            <b v-if="selectedArea !== 'ALL'">({{ visibleLeads.length }})</b>
+          </button>
+          <button
+            type="button"
             :class="['xsm-fpill', { active: adminStore.leadFilterStatus === 'ALL' }]"
             @click="adminStore.leadFilterStatus = 'ALL'"
           >
@@ -190,6 +199,13 @@
               ✕
             </button>
           </div>
+
+          <select v-model="selectedArea" class="adm-select-filter" aria-label="Lọc theo khu vực khách hàng">
+            <option value="ALL">Mọi khu vực ({{ leadAreaTotalCount }})</option>
+            <option v-for="opt in leadAreaOptions" :key="opt.key" :value="opt.key">
+              {{ opt.label }} ({{ opt.count }})
+            </option>
+          </select>
 
           <select v-model="adminStore.leadFilterStatus" class="adm-select-filter" aria-label="Lọc trạng thái tư vấn">
             <option value="ALL">Mọi trạng thái ({{ adminStore.totalLeadsCount }})</option>
@@ -618,6 +634,13 @@
         </div>
       </div>
     </Teleport>
+    <AreaFilterSheet
+      :open="showAreaSheet"
+      v-model="selectedArea"
+      :options="leadAreaOptions"
+      :total-count="leadAreaTotalCount"
+      @close="showAreaSheet = false"
+    />
   </div>
 </template>
 
@@ -628,7 +651,9 @@ import { useAdminStore, isValidViMobilePhone } from '../../stores/adminStore'
 import { useAuthStore } from '../../stores/authStore'
 import { formatCurrency } from '../../utils/formatters'
 import { exportRowsToCsv } from '../../utils/csvExport'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
+import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 import { useApiDateFilter } from '../../composables/useApiDateFilter'
 
 const adminStore = useAdminStore()
@@ -637,11 +662,12 @@ if (route.query.phone) adminStore.leadSearchKeyword = String(route.query.phone)
 const authStore = useAuthStore()
 const isSuperAdmin = computed(() => authStore.currentUser?.role === 'SUPER_ADMIN')
 const showMobileDateFilter = ref(false)
+const selectedArea = ref('ALL')
+const showAreaSheet = ref(false)
 const dateFilter = useApiDateFilter('/admin/leads', computed(() => adminStore.validLeads))
 const { fromDate, toDate, rows: dateRows, isActive: isDateActive, isLoading: isDateLoading, error: dateError, clearDates } = dateFilter
 
-// Chỉ hiển thị các khách hàng có số điện thoại Việt Nam hợp lệ
-const visibleLeads = computed(() => {
+const baseLeadsBeforeArea = computed(() => {
   let list = []
   if (isDateActive.value) {
     const keyword = adminStore.leadSearchKeyword.toLowerCase().trim()
@@ -657,6 +683,14 @@ const visibleLeads = computed(() => {
   return list.filter(l => isValidViMobilePhone(l.phone))
 })
 
+const leadAreaOptions = computed(() => buildAreaOptions(baseLeadsBeforeArea.value))
+const leadAreaTotalCount = computed(() => baseLeadsBeforeArea.value.length)
+
+// Chỉ hiển thị các khách hàng có số điện thoại Việt Nam hợp lệ và đúng khu vực đã chọn
+const visibleLeads = computed(() => {
+  return baseLeadsBeforeArea.value.filter(l => matchesAreaFilter(l, selectedArea.value))
+})
+
 // Doanh thu từ các hợp đồng đã chốt
 const closedRevenue = computed(() => {
   return visibleLeads.value
@@ -667,6 +701,7 @@ const closedRevenue = computed(() => {
 // Phân trang (Pagination)
 const currentPage = ref(1)
 const pageSize = ref(20)
+watch(selectedArea, () => { currentPage.value = 1 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(visibleLeads.value.length / pageSize.value)))
 

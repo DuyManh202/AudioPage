@@ -70,14 +70,21 @@
           </div>
         </div>
 
-        <!-- Bộ lọc Kênh & Trạng thái cuộn ngang mượt mà -->
+        <!-- Bộ lọc Khu vực, Kênh & Trạng thái cuộn ngang mượt mà -->
         <div class="ms-filter-strip">
+          <button
+            type="button"
+            :class="['ms-pill-chip', { active: selectedArea !== 'ALL' }]"
+            @click="showAreaSheet = true"
+          >
+            📍 {{ areaFilterLabel(selectedArea) }}<b v-if="selectedArea !== 'ALL'"> {{ visibleCustomers.length }}</b>
+          </button>
           <button
             type="button"
             :class="['ms-pill-chip', { active: channelFilter === 'ALL' }]"
             @click="channelFilter = 'ALL'"
           >
-            🌐 Tất cả <b>{{ customers.length }}</b>
+            Tất cả <b>{{ customers.length }}</b>
           </button>
           <button
             type="button"
@@ -722,6 +729,12 @@
         </div>
 
         <div class="fb-source-row">
+          <select v-model="selectedArea" class="fb-source-select" aria-label="Lọc khu vực khách hàng">
+            <option value="ALL">📍 Tất cả khu vực ({{ fbAreaTotalCount }})</option>
+            <option v-for="opt in fbAreaOptions" :key="opt.key" :value="opt.key">
+              {{ opt.label }} ({{ opt.count }})
+            </option>
+          </select>
           <select v-model="adFilter" class="fb-source-select" aria-label="Lọc nguồn quảng cáo">
             <option value="ALL">Tất cả nguồn quảng cáo</option>
             <option value="NONE">Chưa xác định quảng cáo</option>
@@ -1654,6 +1667,13 @@
         </div>
       </div>
     </Transition>
+    <AreaFilterSheet
+      :open="showAreaSheet"
+      v-model="selectedArea"
+      :options="fbAreaOptions"
+      :total-count="fbAreaTotalCount"
+      @close="showAreaSheet = false"
+    />
   </div>
 </template>
 
@@ -1664,9 +1684,13 @@ import { useAdminStore } from '../../stores/adminStore'
 import { apiRequest } from '../../utils/api'
 import { exportRowsToCsv } from '../../utils/csvExport'
 import { VIETNAM_PROVINCES } from '../../../server/vietnamProvinces.js'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
+import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 const adminStore = useAdminStore()
 const channelFilter = ref('ALL') // 'ALL' | 'MESSENGER' | 'COMMENT'
+const selectedArea = ref('ALL')
+const showAreaSheet = ref(false)
 const customers = ref([]), newArrivals = ref([]), selected = ref(null), showCreate = ref(false), busy = ref(false), syncBusy = ref(false), error = ref(''), orderSyncNotice = ref(''), keyword = ref(''), filter = ref('ALL'), adFilter = ref('ALL'), messageBody = ref(''), messageDirection = ref('OUT'), messengerConnected = ref(false), aiEnabled = ref(false), commentAiEnabled = ref(true), lastSyncedAt = ref(''), syncError = ref(''), ads = ref([]), adsBusy = ref(false), adsError = ref(''), adsConfigured = ref(false), autoMatchingBusy = ref(false), autoMatchNotice = ref(''), resetMatchingBusy = ref(false)
 const isMobile = ref(false)
 const mobileChatActive = ref(false)
@@ -1998,10 +2022,14 @@ const formatSnippet = (c) => {
   return text.replace(/^\[Bình luận Facebook\]:\s*/i, '').trim()
 }
 
+const fbAreaOptions = computed(() => buildAreaOptions(customers.value))
+const fbAreaTotalCount = computed(() => customers.value.length)
+
 const visibleCustomers = computed(() => customers.value.filter(c => {
   if (channelFilter.value === 'MESSENGER' && !isMessengerCustomer(c)) return false
   if (channelFilter.value === 'COMMENT' && !isCommentCustomer(c)) return false
   if (filter.value !== 'ALL' && c.status !== filter.value) return false
+  if (!matchesAreaFilter(c, selectedArea.value)) return false
   if (adFilter.value !== 'ALL') {
     if (adFilter.value === 'NONE') {
       if (c.sourceAdId) return false
@@ -2011,7 +2039,7 @@ const visibleCustomers = computed(() => customers.value.filter(c => {
   }
   if (keyword.value.trim()) {
     const kw = keyword.value.trim().toLowerCase()
-    const target = `${c.customerName} ${c.phone} ${c.interest} ${c.lastMessage || ''} ${c.facebookId} ${c.sourceAdName || ''} ${c.sourceCampaignName || ''} ${c.sourceAdId || ''}`.toLowerCase()
+    const target = `${c.customerName} ${c.phone} ${c.province || ''} ${c.address || ''} ${c.interest} ${c.lastMessage || ''} ${c.facebookId} ${c.sourceAdName || ''} ${c.sourceCampaignName || ''} ${c.sourceAdId || ''}`.toLowerCase()
     if (!target.includes(kw)) return false
   }
   return true
