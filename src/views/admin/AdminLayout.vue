@@ -252,11 +252,33 @@
           <div class="breadcrumb-trail">
             <span class="bc-root">Tú Audio CRM</span>
             <span class="bc-sep">/</span>
-            <span class="bc-current">{{ currentRouteTitle }}</span>
+            <span :class="['mobile-live-dot', adminStore.dbConnected ? 'online' : 'offline']" :title="adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ'"></span>
+            <span class="bc-current bc-desktop-title">{{ currentRouteTitle }}</span>
+            <span class="bc-current bc-mobile-title">{{ mobileRouteTitle }}</span>
           </div>
         </div>
 
         <div class="topbar-right">
+          <!-- Nút chuyển nhanh 1 chạm trên Mobile (không rối mắt) -->
+          <router-link
+            v-if="can('work-schedule') && !route.path.includes('work-schedule')"
+            to="/admin/work-schedule"
+            class="mobile-quick-pill"
+            @click="hapticClick"
+          >
+            <span aria-hidden="true">📅</span>
+            <span>Lịch</span>
+          </router-link>
+          <router-link
+            v-else-if="can('customer-map') && route.path.includes('work-schedule')"
+            to="/admin/customer-map"
+            class="mobile-quick-pill"
+            @click="hapticClick"
+          >
+            <span aria-hidden="true">🗺️</span>
+            <span>Bản đồ</span>
+          </router-link>
+
           <router-link
             v-if="can('leads') && adminStore.newLeadsCount > 0"
             to="/admin/leads"
@@ -474,12 +496,160 @@
           <span>Khách CRM</span>
         </router-link>
 
-        <button type="button" class="mobile-tab-item" @click="openMenuDrawer" aria-label="Mở tất cả menu">
+        <button
+          type="button"
+          :class="['mobile-tab-item', { 'is-menu-active': mobileNavOpen || isSecondaryMobileRoute }]"
+          @click="openMenuDrawer"
+          aria-label="Mở tất cả menu và tiện ích"
+        >
           <AdminIcon name="menu" :size="20" />
           <span>Menu</span>
         </button>
       </nav>
     </div>
+
+    <!-- Bảng Menu & Tiện Ích Gọn Gàng Cho Mobile (<= 768px) -->
+    <Teleport to="body">
+      <Transition name="mobile-sheet-slide">
+        <div
+          v-if="mobileNavOpen"
+          class="mobile-sheet-backdrop"
+          @click.self="mobileNavOpen = false"
+        >
+          <div class="mobile-sheet-panel" role="dialog" aria-modal="true" aria-label="Menu và tiện ích quản trị">
+            <div class="mobile-sheet-handle" @click="mobileNavOpen = false">
+              <span></span>
+            </div>
+
+            <!-- Hồ sơ & Trạng thái kết nối -->
+            <div class="msheet-header">
+              <div class="msheet-profile">
+                <div class="msheet-avatar">{{ userInitials }}</div>
+                <div class="msheet-user-meta">
+                  <strong>{{ authStore.currentUser?.full_name || 'Quản trị viên' }}</strong>
+                  <div class="msheet-status-row">
+                    <span :class="['msheet-db-chip', adminStore.dbConnected ? 'online' : 'offline']">
+                      <i class="msheet-dot"></i>
+                      {{ adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ' }}
+                    </span>
+                    <span v-if="adminStore.lastSyncedAt" class="msheet-sync-time">{{ adminStore.lastSyncedAt }}</span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="msheet-close-btn" @click="mobileNavOpen = false" aria-label="Đóng menu">
+                <AdminIcon name="x" :size="18" />
+              </button>
+            </div>
+
+            <div class="msheet-scroll">
+              <!-- Lưới phân hệ chính dạng ô lớn dễ bấm 1 ngón -->
+              <div class="msheet-section-title">Quản lý &amp; Bán hàng</div>
+              <div class="msheet-tile-grid">
+                <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="msheet-tile tone-blue" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">📅</span>
+                  <span class="msheet-tile-name">Lịch hỗ trợ</span>
+                </router-link>
+
+                <router-link v-if="can('orders')" to="/admin/orders" class="msheet-tile tone-amber" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">🛒</span>
+                  <span class="msheet-tile-name">Đơn mua lẻ</span>
+                  <span v-if="adminStore.newOrdersCount > 0" class="msheet-tile-badge alert">{{ adminStore.newOrdersCount }}</span>
+                  <span v-else-if="adminStore.orders.length > 0" class="msheet-tile-badge">{{ adminStore.orders.length }}</span>
+                </router-link>
+
+                <router-link v-if="can('products')" to="/admin/products" class="msheet-tile tone-orange" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">🔊</span>
+                  <span class="msheet-tile-name">Kho loa &amp; Sale</span>
+                  <span class="msheet-tile-badge">{{ adminStore.products.length }}</span>
+                </router-link>
+
+                <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="msheet-tile tone-purple" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">🤖</span>
+                  <span class="msheet-tile-name">Trợ lý AI</span>
+                </router-link>
+
+                <router-link v-if="can('combos')" to="/admin/combos" class="msheet-tile tone-gold" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">📦</span>
+                  <span class="msheet-tile-name">Gói dàn</span>
+                  <span class="msheet-tile-badge">{{ adminStore.combos.length }}</span>
+                </router-link>
+
+                <router-link v-if="can('trade-ins')" to="/admin/trade-ins" class="msheet-tile tone-green" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">♻️</span>
+                  <span class="msheet-tile-name">Thu cũ đổi mới</span>
+                  <span v-if="adminStore.pendingTradeInsCount > 0" class="msheet-tile-badge alert">{{ adminStore.pendingTradeInsCount }}</span>
+                </router-link>
+
+                <router-link v-if="can('articles')" to="/admin/articles" class="msheet-tile tone-slate" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">✍️</span>
+                  <span class="msheet-tile-name">Bài viết SEO</span>
+                </router-link>
+
+                <router-link v-if="can('festive-effects')" to="/admin/festive-effects" class="msheet-tile tone-gold" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">{{ festiveIcon }}</span>
+                  <span class="msheet-tile-name">Lễ hội ({{ festiveShortLabel }})</span>
+                </router-link>
+
+                <router-link v-if="can('users')" to="/admin/users" class="msheet-tile tone-slate" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">👥</span>
+                  <span class="msheet-tile-name">Nhân sự</span>
+                </router-link>
+
+                <router-link v-if="can('audit-logs')" to="/admin/audit-logs" class="msheet-tile tone-slate" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico">🕘</span>
+                  <span class="msheet-tile-name">Lịch sử</span>
+                </router-link>
+              </div>
+
+              <!-- Tiện ích hệ thống (gom gọn các nút từng gây rối trên thanh trên cùng) -->
+              <div class="msheet-section-title">Tiện ích nhanh</div>
+              <div class="msheet-util-list">
+                <button type="button" class="msheet-util-row" @click="requestPreciseGps(true)">
+                  <span class="util-ico">{{ cachedAdminGeo?.isGps ? '🎯' : '📍' }}</span>
+                  <div class="util-copy">
+                    <strong>Định vị GPS</strong>
+                    <small>{{ isLocatingGps ? 'Đang dò tọa độ GPS...' : (currentGeoLabel || 'Bấm để cập nhật vị trí') }}</small>
+                  </div>
+                  <span class="util-cta">Cập nhật</span>
+                </button>
+
+                <router-link v-if="can('ai-chat') && aiQuota" to="/admin/ai-chat" class="msheet-util-row" @click="closeMobileSheet">
+                  <span class="util-ico">⚡</span>
+                  <div class="util-copy">
+                    <strong>Hạn mức Token AI</strong>
+                    <small>{{ aiQuotaShortText }}</small>
+                  </div>
+                  <span class="util-arrow">›</span>
+                </router-link>
+
+                <button v-if="!isInstalledApp" type="button" class="msheet-util-row" @click="openInstallModal">
+                  <span class="util-ico">📱</span>
+                  <div class="util-copy">
+                    <strong>Cài App Android / APK</strong>
+                    <small>Tải file APK hoặc cài 1 chạm lên màn hình chính</small>
+                  </div>
+                  <span class="util-cta green">Tải</span>
+                </button>
+
+                <router-link to="/" target="_blank" class="msheet-util-row" @click="closeMobileSheet">
+                  <span class="util-ico">🌐</span>
+                  <div class="util-copy">
+                    <strong>Mở Trang Khách Hàng</strong>
+                    <small>Xem giao diện website amek.io.vn</small>
+                  </div>
+                  <span class="util-arrow">›</span>
+                </router-link>
+              </div>
+
+              <button type="button" class="msheet-logout-btn" @click="handleMobileLogout">
+                <AdminIcon name="logout" :size="17" />
+                <span>Đăng xuất tài khoản</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- Modal Cấu Hình Dịp Lễ Hội (TGDD Style) -->
     <FestiveSettingsModal />
@@ -953,6 +1123,43 @@ const currentRouteTitle = computed(() => {
   if (route.path.includes('combos')) return 'Cấu Hình Gói Dàn Karaoke'
   return 'Tổng Quan Điều Hành'
 })
+
+const mobileRouteTitle = computed(() => {
+  if (route.path.includes('articles')) return 'Bài viết SEO'
+  if (route.path.includes('ai-chat')) return 'Trợ lý AI'
+  if (route.path.includes('festive-effects')) return 'Hiệu ứng lễ hội'
+  if (route.path.includes('work-schedule')) return 'Lịch hỗ trợ'
+  if (route.path.includes('facebook-care')) return 'Facebook'
+  if (route.path.includes('customer-map')) return 'Bản đồ khách'
+  if (route.path.includes('leads')) return 'Khách CRM'
+  if (route.path.includes('orders')) return 'Đơn mua lẻ'
+  if (route.path.includes('trade-ins')) return 'Thu cũ đổi mới'
+  if (route.path.includes('users')) return 'Nhân sự'
+  if (route.path.includes('audit-logs')) return 'Lịch sử'
+  if (route.path.includes('products')) return 'Kho loa & Sale'
+  if (route.path.includes('combos')) return 'Gói dàn'
+  return 'Tổng quan'
+})
+
+const isSecondaryMobileRoute = computed(() => {
+  const p = route.path
+  return !(
+    p.includes('dashboard') ||
+    p.includes('facebook-care') ||
+    p.includes('customer-map') ||
+    p.includes('leads')
+  )
+})
+
+const closeMobileSheet = () => {
+  hapticClick()
+  mobileNavOpen.value = false
+}
+
+const handleMobileLogout = async () => {
+  mobileNavOpen.value = false
+  await handleLogout()
+}
 
 const userInitials = computed(() => {
   const name = authStore.currentUser?.full_name || 'TA'
@@ -1898,74 +2105,534 @@ const handleLogout = async () => {
   }
 }
 
-@media (max-width: 680px) {
+/* ========================================================
+   MOBILE NATIVE HEADER, BOTTOM BAR & UTILITIES SHEET (<= 768px)
+   ======================================================== */
+.mobile-live-dot,
+.bc-mobile-title,
+.mobile-quick-pill,
+.mobile-sheet-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Ẩn sidebar đen kiểu desktop trên điện thoại, thay bằng Mobile Bottom Sheet gọn sáng */
+  .admin-sidebar,
+  .sidebar-backdrop {
+    display: none !important;
+  }
+
+  .mobile-menu-trigger {
+    display: none !important;
+  }
+
   .admin-topbar {
-    padding: 0 10px;
-    height: 52px;
+    padding: 0 14px;
+    height: 54px;
+    background: #ffffff;
+    border-bottom: 1px solid #e8edf4;
+    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.04);
   }
 
   .topbar-left {
     gap: 8px;
     min-width: 0;
-    flex-shrink: 1;
+    flex: 1;
   }
 
-  .topbar-right {
-    gap: 6px;
+  .breadcrumb-trail {
+    gap: 8px;
+  }
+
+  .bc-desktop-title {
+    display: none !important;
+  }
+
+  .bc-mobile-title {
+    display: inline-block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+  }
+
+  .mobile-live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
     flex-shrink: 0;
   }
 
-  .topbar-geo-pill {
-    max-width: 100px;
-    padding: 0 8px;
-    height: 30px;
+  .mobile-live-dot.online {
+    background: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
   }
 
-  .topbar-geo-pill .geo-text {
-    max-width: 62px;
-    font-size: 0.67rem;
+  .mobile-live-dot.offline {
+    background: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
   }
 
-  .topbar-sync-btn span {
-    display: none;
+  .topbar-right {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Ẩn toàn bộ nút phụ gây rối trên header mobile (đã gom sạch vào Menu Sheet) */
+  .db-indicator,
+  .topbar-geo-pill,
+  .topbar-festive-btn,
+  .topbar-app-btn,
+  .topbar-store-btn,
+  .topbar-logout,
+  .topbar-quota-pill,
+  .topbar-alert-pill,
+  .topbar-order-pill,
+  .hide-sm {
+    display: none !important;
+  }
+
+  .mobile-quick-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
   .topbar-sync-btn {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     justify-content: center;
     border-radius: 50%;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #334155 !important;
   }
 
-  .topbar-store-btn,
-  .topbar-logout {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
-  }
-
-  .db-label,
-  .hide-sm,
-  .topbar-alert-pill {
-    display: none;
-  }
-
-  .db-indicator {
-    padding: 0 8px;
-    height: 28px;
+  .topbar-sync-btn span,
+  .topbar-sync-btn .live-pulse-dot {
+    display: none !important;
   }
 
   .admin-viewport {
-    padding: 12px;
+    padding: 12px 12px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .admin-viewport.is-full-bleed {
+    padding: 0 !important;
   }
 
   .admin-toast {
-    top: max(60px, calc(env(safe-area-inset-top) + 54px));
-    right: 10px;
-    width: calc(100vw - 20px);
+    top: max(62px, calc(env(safe-area-inset-top) + 58px));
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+
+  /* Thanh điều hướng dưới sạch, rộng dễ bấm bằng ngón cái */
+  .admin-mobile-tabbar {
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.98);
+    border-top: 1px solid #e6ebf2;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.05);
+    padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-tab-item {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 4px 8px;
+    gap: 4px;
+    color: #64748b;
+    font-size: 0.67rem;
+    font-weight: 700;
+  }
+
+  .mobile-tab-item.router-link-active,
+  .mobile-tab-item.is-menu-active {
+    color: #1d4ed8;
+    font-weight: 800;
+  }
+
+  .mobile-tab-item.router-link-active::after,
+  .mobile-tab-item.is-menu-active::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: auto;
+    width: 24px;
+    height: 3px;
+    border-radius: 999px;
+    background: #2563eb;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .mobile-badge {
+    top: -6px;
+    right: -13px;
+    font-size: 0.56rem;
+    padding: 1px 5px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 5px rgba(239, 68, 68, 0.35);
+  }
+
+  /* Bottom Sheet Menu & Tiện Ích */
+  .mobile-sheet-backdrop {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    align-items: flex-end;
+  }
+
+  .mobile-sheet-panel {
+    width: 100%;
+    max-height: 86dvh;
+    background: #f8fafc;
+    border-radius: 24px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.22);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-sheet-handle {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 6px;
+    background: #ffffff;
+    cursor: pointer;
+  }
+
+  .mobile-sheet-handle span {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+  }
+
+  .msheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 16px 14px;
+    background: #ffffff;
+    border-bottom: 1px solid #e8edf4;
+  }
+
+  .msheet-profile {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .msheet-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #d6a43e, #a87319);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .msheet-user-meta {
+    min-width: 0;
+  }
+
+  .msheet-user-meta strong {
+    display: block;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .msheet-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+  }
+
+  .msheet-db-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .msheet-db-chip.online {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+  }
+
+  .msheet-db-chip.offline {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+  }
+
+  .msheet-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .msheet-sync-time {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .msheet-close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    border: none;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .msheet-scroll {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 16px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .msheet-section-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    padding: 2px 2px 0;
+  }
+
+  .msheet-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .msheet-tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 54px;
+    padding: 11px 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    color: #0f172a;
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  }
+
+  .msheet-tile.router-link-active {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+
+  .msheet-tile-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+
+  .msheet-tile.tone-blue .msheet-tile-ico { background: #eff6ff; }
+  .msheet-tile.tone-amber .msheet-tile-ico { background: #fffbeb; }
+  .msheet-tile.tone-orange .msheet-tile-ico { background: #fff7ed; }
+  .msheet-tile.tone-purple .msheet-tile-ico { background: #faf5ff; }
+  .msheet-tile.tone-gold .msheet-tile-ico { background: #fefce8; }
+  .msheet-tile.tone-green .msheet-tile-ico { background: #f0fdf4; }
+
+  .msheet-tile-name {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .msheet-tile-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    flex-shrink: 0;
+  }
+
+  .msheet-tile-badge.alert {
+    background: #ef4444;
+    color: #ffffff;
+  }
+
+  .msheet-util-list {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .msheet-util-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 13px 14px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+    text-decoration: none;
+    color: #0f172a;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .msheet-util-row:last-child {
+    border-bottom: none;
+  }
+
+  .util-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .util-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .util-copy strong {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .util-copy small {
+    font-size: 0.74rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .util-cta {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #1d4ed8;
+    background: #eff6ff;
+    padding: 5px 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .util-cta.green {
+    color: #047857;
+    background: #ecfdf5;
+  }
+
+  .util-arrow {
+    font-size: 1.25rem;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  .msheet-logout-btn {
+    width: 100%;
+    height: 46px;
+    border-radius: 14px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-size: 0.88rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    margin-top: 2px;
+  }
+
+  .mobile-sheet-slide-enter-active,
+  .mobile-sheet-slide-leave-active {
+    transition: opacity 0.22s ease;
+  }
+
+  .mobile-sheet-slide-enter-active .mobile-sheet-panel,
+  .mobile-sheet-slide-leave-active .mobile-sheet-panel {
+    transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+
+  .mobile-sheet-slide-enter-from,
+  .mobile-sheet-slide-leave-to {
+    opacity: 0;
+  }
+
+  .mobile-sheet-slide-enter-from .mobile-sheet-panel,
+  .mobile-sheet-slide-leave-to .mobile-sheet-panel {
+    transform: translateY(100%);
   }
 }
 

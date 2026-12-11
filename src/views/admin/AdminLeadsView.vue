@@ -119,19 +119,115 @@
             <option value="HUY">Đã hủy</option>
           </select>
 
-          <div class="adm-date-filter">
+          <div class="adm-date-filter" :class="{ 'mobile-date-collapsed': !showMobileDateFilter }">
             <label><span>Từ ngày</span><input v-model="fromDate" type="date" aria-label="Ngày bắt đầu lọc khách tư vấn" /></label>
             <label><span>Đến ngày</span><input v-model="toDate" type="date" aria-label="Ngày kết thúc lọc khách tư vấn" /></label>
             <button type="button" class="adm-date-clear" :disabled="!isDateActive" @click="clearDates">Xóa ngày</button>
           </div>
+          <button
+            type="button"
+            class="adm-m-filter-toggle mobile-only"
+            :class="{ active: showMobileDateFilter || isDateActive }"
+            @click="showMobileDateFilter = !showMobileDateFilter"
+          >
+            <span>📅 {{ showMobileDateFilter ? 'Ẩn lọc ngày' : (isDateActive ? 'Đang lọc theo ngày' : 'Lọc theo ngày') }}</span>
+          </button>
         </div>
         <p v-if="isDateLoading || dateError" :class="['adm-date-status', { error: dateError }]">
           {{ dateError || 'Đang tải danh sách theo ngày từ máy chủ…' }}
         </p>
       </div>
 
-      <!-- Bảng danh sách khách -->
-      <div class="adm-table-wrap">
+      <!-- Thẻ Khách Hàng Chuẩn Mobile App (<= 768px) -->
+      <div class="adm-m-cards mobile-only">
+        <article v-for="lead in pagedLeads" :key="`m-${lead.id}`" class="adm-m-card">
+          <div class="adm-m-card-top">
+            <div style="min-width: 0; flex: 1;">
+              <div class="adm-m-card-title">{{ lead.name }}</div>
+              <div class="adm-m-card-sub">
+                {{ formatDisplayPhone(lead.phone) }} · {{ formatLeadDate(lead.createdAt) }}
+              </div>
+            </div>
+            <span v-if="lead.id.startsWith('FB-') || (lead.note && lead.note.includes('Facebook'))" class="source-chip fb">
+              💬 FB
+            </span>
+            <span v-else class="source-chip web">🌐 Web</span>
+          </div>
+
+          <div class="adm-m-meta-row">
+            <span class="adm-m-card-sub">📍 {{ lead.address || 'Chưa cập nhật địa chỉ' }}</span>
+            <span v-if="lead.appointmentDate" class="adm-badge adm-badge-blue">
+              📅 {{ formatAppointment(lead.appointmentDate) }}
+            </span>
+          </div>
+
+          <div v-if="cleanInterest(lead.interest) || cleanLeadNote(lead.note)" class="adm-m-note">
+            <strong>{{ cleanInterest(lead.interest) }}</strong>
+            <strong v-if="lead.dealValue > 0" style="color: #dc2626;"> · {{ formatCurrency(lead.dealValue) }}</strong>
+            <span v-if="cleanLeadNote(lead.note)"> — {{ cleanLeadNote(lead.note) }}</span>
+          </div>
+
+          <div class="adm-m-meta-row" style="justify-content: space-between;">
+            <select
+              :value="lead.status"
+              @change="handleStatusChange(lead.id, $event.target.value)"
+              :class="['adm-status-select', getStatusClass(lead.status)]"
+              style="flex: 1; height: 36px; font-size: 0.78rem;"
+            >
+              <option value="MOI">Mới tiếp nhận</option>
+              <option value="DA_GOI">Đã gọi tư vấn</option>
+              <option value="HEN_THU_TAI_NHA">Lịch thử tại nhà</option>
+              <option value="DA_CHOT">Đã bàn giao chốt</option>
+              <option value="HUY">Đã hủy</option>
+            </select>
+            <button
+              v-if="isSuperAdmin"
+              type="button"
+              class="adm-m-act-btn danger"
+              style="width: 40px; height: 36px; flex: none; padding: 0;"
+              @click="handleDelete(lead.id)"
+              aria-label="Xóa hồ sơ"
+            >
+              <AdminIcon name="trash" :size="15" />
+            </button>
+          </div>
+
+          <div class="adm-m-actions">
+            <a :href="`tel:${cleanPhone(lead.phone)}`" class="adm-m-act-btn call">
+              📞 Gọi
+            </a>
+            <a
+              :href="`https://zalo.me/${cleanPhone(lead.phone)}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="adm-m-act-btn zalo"
+            >
+              💬 Zalo
+            </a>
+            <button
+              type="button"
+              class="adm-m-act-btn"
+              @click="copyPhoneToClipboard(lead.phone, lead.id)"
+            >
+              {{ copiedPhoneId === lead.id ? '✓ Chép' : '📋 SĐT' }}
+            </button>
+            <button
+              type="button"
+              class="adm-m-act-btn primary"
+              @click="openEditModal(lead)"
+            >
+              ✏️ Sửa
+            </button>
+          </div>
+        </article>
+
+        <div v-if="!isDateLoading && !dateError && visibleLeads.length === 0" class="adm-m-empty">
+          Không có hồ sơ khách hàng nào phù hợp với bộ lọc hiện tại.
+        </div>
+      </div>
+
+      <!-- Bảng danh sách khách (Desktop) -->
+      <div class="adm-table-wrap desktop-only">
         <table class="adm-table leads-table">
           <thead>
             <tr>
@@ -450,6 +546,7 @@ const route = useRoute()
 if (route.query.phone) adminStore.leadSearchKeyword = String(route.query.phone)
 const authStore = useAuthStore()
 const isSuperAdmin = computed(() => authStore.currentUser?.role === 'SUPER_ADMIN')
+const showMobileDateFilter = ref(false)
 const dateFilter = useApiDateFilter('/admin/leads', computed(() => adminStore.validLeads))
 const { fromDate, toDate, rows: dateRows, isActive: isDateActive, isLoading: isDateLoading, error: dateError, clearDates } = dateFilter
 

@@ -117,7 +117,72 @@
         </div>
       </div>
 
-      <div class="adm-table-wrap">
+      <!-- Thẻ Sản Phẩm Chuẩn Mobile App (<= 768px) -->
+      <div class="adm-m-cards mobile-only">
+        <article v-for="product in filteredProducts" :key="`m-prod-${product.id}`" class="adm-m-card">
+          <div style="display: flex; gap: 11px; align-items: flex-start;">
+            <div class="prod-thumb" style="width: 64px; height: 64px; flex-shrink: 0;">
+              <img :src="product.image" :alt="product.name" loading="lazy" />
+            </div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+              <div class="adm-m-card-title" style="font-size: 0.9rem;">{{ product.name }}</div>
+              <div class="adm-m-meta-row">
+                <span class="adm-badge adm-badge-blue">{{ getCategoryName(product.category) }}</span>
+                <span v-if="Number(product.price) > 0 && getProductDiscount(product) > 0" class="adm-badge adm-badge-sale">
+                  -{{ getProductDiscount(product) }}%
+                </span>
+              </div>
+              <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+                <strong class="selling-price" style="font-size: 0.98rem;">
+                  {{ Number(product.price) > 0 ? formatCurrency(product.price) : 'Liên hệ' }}
+                </strong>
+                <span
+                  v-if="Number(product.price) > 0 && getProductDiscount(product) > 0"
+                  class="orig-strike"
+                >
+                  {{ formatCurrency(product.originalPrice) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-m-actions">
+            <button
+              type="button"
+              :class="['adm-m-act-btn', product.inStock !== false ? 'call' : '']"
+              @click="toggleStockQuick(product)"
+            >
+              {{ product.inStock !== false ? '● Sẵn hàng' : '○ Đặt trước' }}
+            </button>
+            <button type="button" class="adm-m-act-btn primary" @click="openEditModal(product)">
+              ✏️ Sửa / Sale
+            </button>
+            <button
+              v-if="getProductDiscount(product) > 0"
+              type="button"
+              class="adm-m-act-btn sale"
+              @click="turnOffSale(product)"
+            >
+              Tắt Sale
+            </button>
+            <button
+              type="button"
+              class="adm-m-act-btn danger"
+              style="max-width: 46px;"
+              @click="handleDelete(product.id)"
+              aria-label="Xóa thiết bị"
+            >
+              <AdminIcon name="trash" :size="15" />
+            </button>
+          </div>
+        </article>
+
+        <div v-if="filteredProducts.length === 0" class="adm-m-empty">
+          Không tìm thấy thiết bị nào khớp với bộ lọc hiện tại.
+        </div>
+      </div>
+
+      <div class="adm-table-wrap desktop-only">
         <table class="adm-table">
           <thead>
             <tr>
@@ -251,7 +316,7 @@
         <div class="adm-modal-head">
           <div>
             <h3>{{ editingId ? 'Chỉnh Sửa Thiết Bị & Cài Đặt Sale' : 'Thêm Thiết Bị Mới Vào Kho' }}</h3>
-            <p>Mọi thay đổi được đồng bộ trực tiếp lên Aiven PostgreSQL và hiển thị ngay ngoài trang khách hàng</p>
+            <p>Mọi thay đổi được đồng bộ trực tiếp lên MariaDB Hosting và hiển thị ngay ngoài trang khách hàng</p>
           </div>
           <button type="button" class="adm-modal-close" @click="closeModal" aria-label="Đóng">
             <AdminIcon name="x" :size="18" />

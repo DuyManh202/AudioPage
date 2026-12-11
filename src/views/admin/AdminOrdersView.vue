@@ -117,7 +117,79 @@
         </p>
       </div>
 
-      <div class="adm-table-wrap">
+      <!-- Thẻ Đơn Hàng Chuẩn Mobile App (<= 768px) -->
+      <div class="adm-m-cards mobile-only">
+        <article v-for="ord in filteredOrders" :key="`m-ord-${ord.id}`" class="adm-m-card">
+          <div class="adm-m-card-top">
+            <div style="min-width: 0; flex: 1;">
+              <div class="adm-m-card-title">{{ ord.customerName }}</div>
+              <div class="adm-m-card-sub">{{ shortCode(ord.id) }} · {{ ord.createdAt }}</div>
+            </div>
+            <strong class="ord-total">{{ formatCurrency(ord.totalAmount) }}</strong>
+          </div>
+
+          <div class="adm-m-meta-row">
+            <span :class="['adm-badge', ord.paymentMethod === 'COD' ? 'adm-badge-gold' : 'adm-badge-blue']">
+              {{ ord.paymentMethod === 'COD' ? 'Thu hộ COD' : 'VietQR CK' }}
+            </span>
+            <span class="adm-m-card-sub">📍 {{ ord.shippingAddress }}</span>
+          </div>
+
+          <div class="adm-m-note">
+            <span v-for="(it, idx) in ord.items" :key="idx">
+              {{ idx > 0 ? ' · ' : '' }}<strong>{{ it.quantity }}x</strong> {{ it.name }}
+            </span>
+          </div>
+
+          <div class="adm-m-meta-row" style="justify-content: space-between;">
+            <select
+              :value="ord.status"
+              @change="updateStatus(ord.id, $event.target.value)"
+              :class="['adm-status-select', getStatusClass(ord.status)]"
+              style="flex: 1; height: 36px; font-size: 0.78rem;"
+            >
+              <option value="MOI">Đơn mới</option>
+              <option value="DA_XAC_NHAN">Đã xác nhận</option>
+              <option value="DANG_GIAO">Đang vận chuyển</option>
+              <option value="HOAN_THANH">Đã giao thành công</option>
+              <option value="HUY">Đã hủy</option>
+            </select>
+            <button
+              v-if="isSuperAdmin"
+              type="button"
+              class="adm-m-act-btn danger"
+              style="width: 40px; height: 36px; flex: none; padding: 0;"
+              @click="handleDelete(ord.id)"
+              aria-label="Xóa đơn hàng"
+            >
+              <AdminIcon name="trash" :size="15" />
+            </button>
+          </div>
+
+          <div class="adm-m-actions">
+            <a :href="`tel:${cleanPhone(ord.customerPhone)}`" class="adm-m-act-btn call">
+              📞 Gọi
+            </a>
+            <a
+              :href="`https://zalo.me/${cleanPhone(ord.customerPhone)}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="adm-m-act-btn zalo"
+            >
+              💬 Zalo
+            </a>
+            <button type="button" class="adm-m-act-btn primary" @click="selectedOrder = ord">
+              📄 Phiếu đơn
+            </button>
+          </div>
+        </article>
+
+        <div v-if="!isDateLoading && !dateError && filteredOrders.length === 0" class="adm-m-empty">
+          Không tìm thấy đơn đặt mua lẻ nào phù hợp với bộ lọc.
+        </div>
+      </div>
+
+      <div class="adm-table-wrap desktop-only">
         <table class="adm-table">
           <thead>
             <tr>

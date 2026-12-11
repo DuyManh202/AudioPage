@@ -7,7 +7,7 @@
     <div class="login-wrapper">
       <!-- Đầu trang thương hiệu Tú Audio -->
       <div class="login-brand">
-        <BrandLogo theme="dark" :height="56" tagline="HỆ THỐNG ĐIỀU HÀNH BÁN HÀNG & CRM" />
+        <BrandLogo theme="light" :height="56" tagline="HỆ THỐNG ĐIỀU HÀNH BÁN HÀNG & CRM" />
       </div>
 
       <!-- Khối Thẻ Trung Tâm (Chuyển đổi Đăng nhập / Đăng ký) -->

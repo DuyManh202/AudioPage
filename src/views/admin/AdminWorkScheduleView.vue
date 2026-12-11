@@ -2492,30 +2492,48 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .sched-toolbar {
     padding: 12px;
-    border-radius: 14px;
+    border-radius: 16px;
+    gap: 10px;
   }
 
   .toolbar-title {
-    font-size: 1.05rem;
+    display: none;
+  }
+
+  .status-pills-row {
+    gap: 6px;
+  }
+
+  .mini-status-pill {
+    font-size: 0.72rem;
+    padding: 4px 9px;
   }
 
   .toolbar-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .btn-tool.primary {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
     min-height: 44px;
     font-size: 0.9rem;
+    border-radius: 12px;
+    justify-content: center;
   }
 
-  .btn-tool.ghost {
-    flex: 1;
-    padding: 8px 8px;
-    font-size: 0.76rem;
+  .btn-tool.ghost,
+  .btn-tool.icon-only {
+    min-height: 40px;
+    padding: 8px;
+    font-size: 0.78rem;
+    border-radius: 11px;
+    justify-content: center;
   }
 
   .pending-priority-section {

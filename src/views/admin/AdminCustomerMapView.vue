@@ -2229,7 +2229,8 @@ async function loadData() {
     customers.value = response.data || []
     deliveryOrders.value = response.deliveryOrders || []
     try {
-      deliveryLocation.value = JSON.parse(localStorage.getItem('deliveryCurrentLocation') || 'null')
+      const savedLoc = JSON.parse(localStorage.getItem('deliveryCurrentLocation') || 'null')
+      deliveryLocation.value = isLocationInVietnam(savedLoc) ? savedLoc : null
     } catch {
       deliveryLocation.value = null
     }
@@ -2282,18 +2283,34 @@ function stopLocationTracking() {
   trackingLocation.value = false
 }
 
+function isLocationInVietnam(loc) {
+  if (!loc) return false
+  const lat = Number(loc.lat)
+  const lng = Number(loc.lng)
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 8 && lat <= 24 && lng >= 102 && lng <= 110.5
+}
+
 function startLocationTracking() {
   if (!navigator.geolocation || locationWatchId !== null) return
   error.value = ''
   locationBusy.value = true
   locationWatchId = navigator.geolocation.watchPosition(
     position => {
-      deliveryLocation.value = {
+      const nextLoc = {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
         accuracy: Math.round(position.coords.accuracy || 0),
         updatedAt: new Date().toISOString()
       }
+      if (!isLocationInVietnam(nextLoc)) {
+        // Máy ảo hoặc VPN thường trả tọa độ mặc định ở Mỹ -> giữ tâm bản đồ tại Tú Audio Việt Nam
+        deliveryLocation.value = null
+        localStorage.removeItem('deliveryCurrentLocation')
+        trackingLocation.value = false
+        locationBusy.value = false
+        return
+      }
+      deliveryLocation.value = nextLoc
       localStorage.setItem('deliveryCurrentLocation', JSON.stringify(deliveryLocation.value))
       trackingLocation.value = true
       locationBusy.value = false
@@ -3625,10 +3642,10 @@ onBeforeUnmount(() => {
 @media (max-width: 860px) {
   .customer-map-page.mobile-app-mode {
     position: fixed !important;
-    top: 64px !important;
+    top: 70px !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: 0 !important;
     width: 100vw !important;
     max-width: 100vw !important;
     height: auto !important;
@@ -3638,6 +3655,13 @@ onBeforeUnmount(() => {
     z-index: 50 !important;
     background: #e2e8f0;
     touch-action: none;
+  }
+
+  @media (max-width: 768px) {
+    .customer-map-page.mobile-app-mode {
+      top: 54px !important;
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    }
   }
 
   .xanhsm-app-container {

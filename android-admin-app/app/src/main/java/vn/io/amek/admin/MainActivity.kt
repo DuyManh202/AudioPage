@@ -26,6 +26,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : AppCompatActivity() {
@@ -76,7 +80,23 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+
+        val rootContainer: View = findViewById(R.id.rootContainer)
+        val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = true
+        insetsController.isAppearanceLightNavigationBars = true
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
 
         webView = findViewById(R.id.webView)
         swipeRefresh = findViewById(R.id.swipeRefresh)
@@ -99,11 +119,16 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "$userAgentString TuAudioAdminApp/1.0"
+            userAgentString = "$userAgentString TuAudioAdminApp/1.1"
         }
 
-        // Chỉ cho phép kéo-tải-lại khi trang đang cuộn ở trên cùng (tránh cấn khi kéo bản đồ Leaflet)
-        swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
+        // Khóa kéo-tải-lại trên màn Bản đồ / Facebook chat (tránh cấn khi kéo bản đồ hoặc cuộn tin nhắn)
+        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            val currentUrl = webView.url ?: ""
+            val isInteractiveCanvas = currentUrl.contains("/admin/customer-map") ||
+                currentUrl.contains("/admin/facebook-care")
+            isInteractiveCanvas || webView.scrollY > 0
+        }
         swipeRefresh.setColorSchemeColors(0xFF2563EB.toInt(), 0xFF059669.toInt())
         swipeRefresh.setOnRefreshListener {
             offlineView.visibility = View.GONE

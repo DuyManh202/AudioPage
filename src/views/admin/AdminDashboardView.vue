@@ -1,7 +1,37 @@
 <template>
   <div class="adm-page">
+    <!-- Lối tắt nhanh 1 chạm cho Mobile App (<= 768px) -->
+    <div class="dash-mobile-shortcuts">
+      <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="m-shortcut-tile tone-blue">
+        <span class="m-shortcut-ico">📅</span>
+        <strong>Lịch hỗ trợ</strong>
+      </router-link>
+      <router-link v-if="can('customer-map')" to="/admin/customer-map" class="m-shortcut-tile tone-teal">
+        <span class="m-shortcut-ico">🗺️</span>
+        <strong>Bản đồ khách</strong>
+      </router-link>
+      <router-link v-if="can('leads')" to="/admin/leads" class="m-shortcut-tile tone-red">
+        <span class="m-shortcut-ico">📞</span>
+        <strong>Khách CRM</strong>
+        <span v-if="adminStore.newLeadsCount > 0" class="m-shortcut-badge">{{ adminStore.newLeadsCount }}</span>
+      </router-link>
+      <router-link v-if="can('orders')" to="/admin/orders" class="m-shortcut-tile tone-amber">
+        <span class="m-shortcut-ico">🛒</span>
+        <strong>Đơn mua lẻ</strong>
+        <span v-if="adminStore.newOrdersCount > 0" class="m-shortcut-badge">{{ adminStore.newOrdersCount }}</span>
+      </router-link>
+      <router-link v-if="can('products')" to="/admin/products" class="m-shortcut-tile tone-orange">
+        <span class="m-shortcut-ico">🔊</span>
+        <strong>Kho loa</strong>
+      </router-link>
+      <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="m-shortcut-tile tone-purple">
+        <span class="m-shortcut-ico">🤖</span>
+        <strong>Trợ lý AI</strong>
+      </router-link>
+    </div>
+
     <!-- Đầu trang Tổng quan -->
-    <div class="adm-page-head">
+    <div class="adm-page-head dash-desktop-head">
       <div>
         <h1 class="adm-page-title">Bảng Điều Khiển Điều Hành</h1>
         <p class="adm-page-sub">
@@ -196,7 +226,7 @@
           </router-link>
         </div>
 
-        <div class="adm-table-wrap">
+        <div class="adm-table-wrap desktop-only">
           <table class="adm-table">
             <thead>
               <tr>
@@ -244,6 +274,38 @@
             </tbody>
           </table>
         </div>
+
+        <!-- Mobile Cards: Khách Tư Vấn Mới Nhất -->
+        <div class="adm-m-cards mobile-only">
+          <div v-for="lead in recentLeads" :key="`m-lead-${lead.id}`" class="adm-m-card">
+            <div class="adm-m-card-top">
+              <div>
+                <div class="adm-m-card-title">{{ lead.name }}</div>
+                <div class="adm-m-card-sub">📍 {{ lead.address || 'Chưa rõ khu vực' }} • {{ lead.createdAt }}</div>
+              </div>
+              <span :class="['adm-badge', getLeadBadgeClass(lead.status)]">
+                {{ getLeadStatusLabel(lead.status) }}
+              </span>
+            </div>
+            <div v-if="lead.interest" class="adm-m-note">
+              {{ lead.interest }}<strong v-if="lead.dealValue > 0"> · {{ formatCurrency(lead.dealValue) }}</strong>
+            </div>
+            <div class="adm-m-actions">
+              <a :href="`tel:${cleanPhone(lead.phone)}`" class="adm-m-act-btn call">
+                📞 {{ lead.phone }}
+              </a>
+              <a
+                :href="`https://zalo.me/${cleanPhone(lead.phone)}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="adm-m-act-btn zalo"
+              >
+                💬 Zalo
+              </a>
+            </div>
+          </div>
+          <div v-if="recentLeads.length === 0" class="adm-m-empty">Chưa có yêu cầu tư vấn nào.</div>
+        </div>
       </div>
 
       <!-- Bảng Đơn đặt mua lẻ gần nhất -->
@@ -258,7 +320,7 @@
           </router-link>
         </div>
 
-        <div class="adm-table-wrap">
+        <div class="adm-table-wrap desktop-only">
           <table class="adm-table">
             <thead>
               <tr>
@@ -293,6 +355,24 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Mobile Cards: Đơn Đặt Mua Lẻ Gần Nhất -->
+        <div class="adm-m-cards mobile-only">
+          <div v-for="ord in recentOrders" :key="`m-ord-${ord.id}`" class="adm-m-card">
+            <div class="adm-m-card-top">
+              <div>
+                <div class="adm-m-card-title">{{ ord.customerName }}</div>
+                <div class="adm-m-card-sub">{{ ord.createdAt }}</div>
+              </div>
+              <strong class="gold-num">{{ formatCurrency(ord.totalAmount) }}</strong>
+            </div>
+            <div class="adm-m-meta-row">
+              <span class="adm-badge adm-badge-slate">{{ ord.paymentMethod === 'COD' ? 'Thu hộ COD' : 'VietQR CK' }}</span>
+              <span :class="['adm-badge', getOrderBadgeClass(ord.status)]">{{ getOrderStatusLabel(ord.status) }}</span>
+            </div>
+          </div>
+          <div v-if="recentOrders.length === 0" class="adm-m-empty">Chưa có đơn hàng giỏ hàng nào.</div>
         </div>
       </div>
     </div>
@@ -668,7 +748,67 @@ const getOrderStatusLabel = (st) => ({
   }
 }
 
-@media (max-width: 680px) {
+.dash-mobile-shortcuts {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .dash-desktop-head {
+    display: none;
+  }
+  .dash-mobile-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .m-shortcut-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 6px;
+    background: #ffffff;
+    border: 1px solid #e6ebf2;
+    border-radius: 15px;
+    text-decoration: none;
+    color: #0f172a;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  .m-shortcut-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+  }
+  .m-shortcut-tile.tone-blue .m-shortcut-ico { background: #eff6ff; }
+  .m-shortcut-tile.tone-teal .m-shortcut-ico { background: #ecfeff; }
+  .m-shortcut-tile.tone-red .m-shortcut-ico { background: #fef2f2; }
+  .m-shortcut-tile.tone-amber .m-shortcut-ico { background: #fffbeb; }
+  .m-shortcut-tile.tone-orange .m-shortcut-ico { background: #fff7ed; }
+  .m-shortcut-tile.tone-purple .m-shortcut-ico { background: #faf5ff; }
+  .m-shortcut-tile strong {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .m-shortcut-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
   .alerts-strip {
     gap: 6px;
   }
@@ -676,18 +816,20 @@ const getOrderStatusLabel = (st) => ({
     flex-wrap: wrap;
     gap: 6px;
     padding: 10px 12px;
+    border-radius: 14px;
   }
   .op-cta {
     margin-left: 0;
     font-size: 0.76rem;
   }
   .q-stat-row {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
     gap: 8px;
+    padding: 10px 11px;
   }
-  .q-stat-row .adm-badge {
-    align-self: flex-start;
+  .q-left span {
+    display: none;
   }
 }
 </style>
