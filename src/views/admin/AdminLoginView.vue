@@ -1213,17 +1213,29 @@ const handleRegister = async () => {
     box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08) !important;
   }
 
-  .input-wrap input {
-    height: 48px !important;
+  .input-wrap {
+    height: 50px !important;
     border-radius: 14px !important;
-    background: #f4f7fa !important;
-    border-color: transparent !important;
+    background: #f2f5f8 !important;
+    border: 1.5px solid transparent !important;
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .input-wrap input:focus {
+  .input-wrap:focus-within {
     background: #ffffff !important;
     border-color: #00b1a9 !important;
-    box-shadow: 0 0 0 3px rgba(0, 177, 169, 0.16) !important;
+    box-shadow: 0 0 0 3.5px rgba(0, 177, 169, 0.16) !important;
+  }
+
+  .input-wrap input {
+    height: 100% !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .custom-chk {
+    accent-color: #00b1a9;
   }
 
   .submit-action-btn {
