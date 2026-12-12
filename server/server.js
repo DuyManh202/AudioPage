@@ -6667,8 +6667,14 @@ app.post('/api/v1/admin/festive-settings', authenticateAdmin, authorizeRoles('SU
 })
 
 // Tự động đảm bảo cột bảo mật cần thiết tồn tại trên CSDL MariaDB/MySQL khi khởi động
+const SCHEMA_VERSION_KEY = '__schema_ready_v20261212'
 const ensureDatabaseSchema = async () => {
   try {
+    // Bỏ qua 45+ câu lệnh ALTER TABLE khóa metadata nếu schema hiện tại đã được khởi tạo trước đó
+    const verCheck = await query('SELECT value FROM system_settings WHERE `key` = $1 LIMIT 1', [SCHEMA_VERSION_KEY]).catch(() => ({ rows: [] }))
+    if (verCheck.rows.length > 0) {
+      return
+    }
     await query(`CREATE TABLE IF NOT EXISTS system_settings (
       \`key\` VARCHAR(100) PRIMARY KEY,
       value JSON NOT NULL,
@@ -7013,6 +7019,10 @@ const ensureDatabaseSchema = async () => {
     } catch (seedErr) {
       console.warn('⚠️ Lỗi nạp combo mặc định:', seedErr.message)
     }
+    await query(
+      'INSERT INTO system_settings (`key`, value) VALUES ($1, $2) ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = CURRENT_TIMESTAMP',
+      [SCHEMA_VERSION_KEY, JSON.stringify({ ready: true, at: new Date().toISOString() })]
+    ).catch(() => {})
   } catch (err) {
     console.error('⚠️ Cảnh báo kiểm tra schema khi khởi động:', err.message)
   }
@@ -7060,24 +7070,28 @@ app.post('/api/v1/admin/security/unban-ip', authenticateAdmin, authorizeRoles('S
 // Đăng ký API Lịch Công Tác & Đặt Lịch Hẹn (Work Schedule & Google Calendar Sync)
 registerScheduleRoutes(app, { query, jwtSecret: JWT_SECRET })
 
-// Khởi chạy máy chủ
-ensureDatabaseSchema().finally(() => {
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT}`)
+// Khởi chạy máy chủ NGAY LẬP TỨC (không chặn app.listen chờ DDL ALTER TABLE để LiteSpeed/Passenger phản hồi < 100ms, tránh 503)
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT}`)
+  ensureDatabaseSchema().finally(() => {
     if (canReadFacebookPageInbox()) {
-      syncFacebookConversations({ force: true }).catch(err => console.warn('[Startup FB Sync Error]:', err.message))
-      syncFacebookPageComments({ force: true }).catch(err => console.warn('[Startup FB Comment Sync Error]:', err.message))
+      setTimeout(() => {
+        syncFacebookConversations({ force: true }).catch(err => console.warn('[Startup FB Sync Error]:', err.message))
+      }, 2500).unref()
+      setTimeout(() => {
+        syncFacebookPageComments({ force: true }).catch(err => console.warn('[Startup FB Comment Sync Error]:', err.message))
+      }, 6500).unref()
     }
-    setInterval(() => {
-      if (canReadFacebookPageInbox()) {
-        syncFacebookConversations().catch(err => console.warn('[Interval FB Sync Error]:', err.message))
-      }
-    }, 10000).unref()
-    setInterval(() => {
-      if (canReadFacebookPageInbox()) {
-        syncFacebookPageComments().catch(err => console.warn('[Interval FB Comment Sync Error]:', err.message))
-      }
-    }, 15000).unref()
   })
+  setInterval(() => {
+    if (canReadFacebookPageInbox()) {
+      syncFacebookConversations().catch(err => console.warn('[Interval FB Sync Error]:', err.message))
+    }
+  }, 20000).unref()
+  setInterval(() => {
+    if (canReadFacebookPageInbox()) {
+      syncFacebookPageComments().catch(err => console.warn('[Interval FB Comment Sync Error]:', err.message))
+    }
+  }, 30000).unref()
 })
 
