@@ -53,7 +53,9 @@ function buildPoolConfig() {
   return {
     ...base,
     waitForConnections: true,
-    connectionLimit: Number(process.env.DB_POOL_MAX || 10),
+    connectionLimit: Number(process.env.DB_POOL_MAX || 4),
+    maxIdle: 2,
+    idleTimeout: 25000,
     queueLimit: 0,
     charset: 'utf8mb4',
     timezone: 'Z',
@@ -74,6 +76,12 @@ function buildPoolConfig() {
 }
 
 export const pool = mysql.createPool(buildPoolConfig())
+
+// Ép toàn bộ session MariaDB dùng UTC (+00:00) khớp 100% với timezone: 'Z' của mysql2 và UTC từ Meta Graph API,
+// tránh lệch +7 tiếng giữa CURRENT_TIMESTAMP của Tenten với Date.toISOString() làm tin nhắn AI đứng sau tin nhắn khách.
+pool.pool.on('connection', (conn) => {
+  conn.query("SET time_zone = '+00:00'", () => {})
+})
 
 function normalizeParam(val) {
   if (val === undefined) return null
@@ -241,21 +249,46 @@ function normalizeRow(row) {
   return row
 }
 
-async function execOn(runner, text, params) {
+const isTransientDbError = (err) => {
+  const code = String(err?.code || '')
+  const msg = String(err?.message || '')
+  return (
+    code === 'ER_USER_LIMIT_REACHED' ||
+    code === 'ER_CON_COUNT_ERROR' ||
+    code === 'ECONNRESET' ||
+    code === 'PROTOCOL_CONNECTION_LOST' ||
+    msg.includes('max_user_connections') ||
+    msg.includes('Too many connections') ||
+    msg.includes('ECONNRESET')
+  )
+}
+
+async function execOn(runner, text, params, allowRetry = false) {
   const { sql, params: boundParams } = prepareSqlAndParams(text, params)
-  const [result] = await runner.query(sql, boundParams)
-  if (Array.isArray(result)) {
-    const rows = result.map(normalizeRow)
-    return { rows, rowCount: rows.length }
-  }
-  return {
-    rows: [],
-    rowCount: Number(result?.affectedRows || 0),
-    insertId: result?.insertId
+  const maxAttempts = allowRetry ? 4 : 1
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const [result] = await runner.query(sql, boundParams)
+      if (Array.isArray(result)) {
+        const rows = result.map(normalizeRow)
+        return { rows, rowCount: rows.length }
+      }
+      return {
+        rows: [],
+        rowCount: Number(result?.affectedRows || 0),
+        insertId: result?.insertId
+      }
+    } catch (err) {
+      if (attempt < maxAttempts && isTransientDbError(err)) {
+        await new Promise(resolve => setTimeout(resolve, 250 * attempt * attempt))
+        continue
+      }
+      throw err
+    }
   }
 }
 
-export const query = (text, params) => execOn(pool, text, params)
+export const query = (text, params) => execOn(pool, text, params, true)
 
 export async function withTransaction(work) {
   const conn = await pool.getConnection()

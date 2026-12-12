@@ -1396,7 +1396,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       return
     }
     const [customerResult, humanCheckResult, historyResult] = await Promise.all([
-      query('SELECT customer_name, facebook_id, phone, interest, notes, status, assigned_to, ai_enabled FROM facebook_care_customers WHERE id=$1', [customerId]),
+      query('SELECT customer_name, facebook_id, phone, province, address, location_manually_set, interest, notes, status, assigned_to, ai_enabled FROM facebook_care_customers WHERE id=$1', [customerId]),
       query(`
         SELECT id, created_by, created_at, body 
         FROM facebook_care_messages 
@@ -1953,8 +1953,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     }
 
     const sentPayload = await sendFacebookText(psid, reply)
-    await query('INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,\'OUT\',\'AI Tú Audio\',$4)', [randomUUID(), customerId, reply, sentPayload?.message_id || null])
-    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [reply, customerId])
+    const sentAtIso = new Date().toISOString()
+    await query('INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at) VALUES ($1,$2,$3,\'OUT\',\'AI Tú Audio\',$4,$5)', [randomUUID(), customerId, reply, sentPayload?.message_id || null, sentAtIso])
+    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [reply, sentAtIso, customerId])
     await query(`
       INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
       VALUES ($1, $2, 'facebook_messenger', $3, $4, 'SENT')
@@ -1962,19 +1963,12 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
   } catch (err) {
     console.error('[Facebook AI] Auto reply failed:', err.message)
     const errMsg = String(err.message || '')
-    const isPermanentWindowError = errMsg.includes('(#10)') || errMsg.includes('ngoài khoảng thời gian cho phép') || errMsg.includes('(#551)')
     await query(`
       INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, error_message, sent_status)
       VALUES ($1, $2, 'facebook_messenger', $3, $4, 'FAILED')
     `, [randomUUID(), customerId, latestText || '', errMsg.slice(0, 500)]).catch(() => {})
-    if (isPermanentWindowError) {
-      await query(`
-        UPDATE facebook_care_customers
-        SET ai_enabled = FALSE,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1
-      `, [customerId]).catch(() => {})
-    }
+    // KHÔNG tự động khóa vĩnh viễn ai_enabled = FALSE khi gặp lỗi tạm thời (#551)/(10)
+    // vì khi khách chủ động nhắn lại trong Messenger, cửa sổ 24h sẽ tự mở lại và AI cần phản hồi bình thường.
     await query(`
       UPDATE facebook_care_customers 
       SET status='CHO_PHAN_HOI', 
@@ -1983,9 +1977,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
             WHEN COALESCE(notes,'') = '' THEN '[AI chưa trả lời được; cần nhân viên xử lý]'
             ELSE CONCAT(notes, '\\n[AI chưa trả lời được; cần nhân viên xử lý]')
           END, 
-          updated_at=CURRENT_TIMESTAMP 
+          updated_at=$2
       WHERE id=$1
-    `, [customerId]).catch(() => {})
+    `, [customerId, new Date().toISOString()]).catch(() => {})
   } finally {
     await releaseDbLease(replyLeaseKey, replyLeaseOwner)
     fbAutoReplyInFlight.delete(customerId)
