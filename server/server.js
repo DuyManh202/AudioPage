@@ -2066,12 +2066,13 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
             const custRes = await query('SELECT id FROM facebook_care_customers WHERE facebook_id=$1', [String(psid)])
             if (custRes.rows[0]) {
               const custId = custRes.rows[0].id
+              const echoAtIso = new Date().toISOString()
               await query(
-                `INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id)
-                 VALUES ($1, $2, $3, 'OUT', 'Nhân viên Page', $4)`,
-                [randomUUID(), custId, echoText, echoMid]
+                `INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at)
+                 VALUES ($1, $2, $3, 'OUT', 'Nhân viên Page', $4, $5)`,
+                [randomUUID(), custId, echoText, echoMid, echoAtIso]
               ).catch(() => {})
-              await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [echoText, custId]).catch(() => {})
+              await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [echoText, echoAtIso, custId]).catch(() => {})
             }
           }
           continue
@@ -2159,11 +2160,12 @@ app.post('/api/v1/facebook/webhook', async (req, res) => {
         }).catch(() => {})
         if (!text) continue
         const platformMessageId = event.message?.mid || (event.timestamp ? `postback-${psid}-${event.timestamp}` : `event-${randomUUID()}`)
-        const inserted = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, attachments)
-          VALUES ($1,$2,$3,'IN',$4,$5,$6)
+        const inboundAtIso = event.timestamp ? new Date(Number(event.timestamp)).toISOString() : new Date().toISOString()
+        const inserted = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, attachments, created_at)
+          VALUES ($1,$2,$3,'IN',$4,$5,$6,$7)
           ON DUPLICATE KEY UPDATE
             attachments = CASE WHEN VALUES(attachments) IS NOT NULL AND JSON_LENGTH(VALUES(attachments)) > 0 THEN VALUES(attachments) ELSE facebook_care_messages.attachments END
-          RETURNING id`, [randomUUID(), customer.rows[0].id, text, resolvedName, platformMessageId, JSON.stringify(webhookAttachments)])
+          RETURNING id`, [randomUUID(), customer.rows[0].id, text, resolvedName, platformMessageId, JSON.stringify(webhookAttachments), inboundAtIso])
         if (inserted.rows[0]) {
           autoReplyToFacebookCustomer(customer.rows[0].id, psid).catch(err => {
             console.warn('[Webhook AutoReply] Lỗi phản hồi khách', customer.rows[0]?.id, err.message)
@@ -6166,8 +6168,9 @@ app.post('/api/v1/admin/facebook-care/:id/messages', authenticateAdmin, authoriz
     const direction = req.body.direction === 'OUT' ? 'OUT' : 'IN'
     if (!body) return res.status(400).json({ success: false, message: 'Nội dung ghi nhận không được để trống.' })
     const id = randomUUID()
-    const result = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING *`, [id, req.params.id, body, direction, req.admin.name])
-    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [body, req.params.id])
+    const msgAtIso = new Date().toISOString()
+    const result = await query(`INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`, [id, req.params.id, body, direction, req.admin.name, msgAtIso])
+    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [body, msgAtIso, req.params.id])
     res.status(201).json({ success: true, data: { id, body, direction, createdAt: result.rows[0].created_at } })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
@@ -6220,8 +6223,9 @@ app.post('/api/v1/admin/facebook-care/:id/send', authenticateAdmin, authorizeRol
       }
       return res.status(502).json({ success: false, message: err.message || 'Meta chưa nhận tin nhắn. Hãy kiểm tra quyền Page và token.' })
     }
-    const saved = await query("INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id) VALUES ($1,$2,$3,'OUT',$4,$5) ON DUPLICATE KEY UPDATE created_by=VALUES(created_by) RETURNING id, body, direction, created_at", [randomUUID(), customer.id, text, req.admin.name, sentPayload?.message_id || null])
-    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2', [text, customer.id])
+    const replyAtIso = new Date().toISOString()
+    const saved = await query("INSERT INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at) VALUES ($1,$2,$3,'OUT',$4,$5,$6) ON DUPLICATE KEY UPDATE created_by=VALUES(created_by) RETURNING id, body, direction, created_at", [randomUUID(), customer.id, text, req.admin.name, sentPayload?.message_id || null, replyAtIso])
+    await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [text, replyAtIso, customer.id])
     res.status(201).json({ success: true, data: { id: saved.rows[0].id, body: text, direction: 'OUT', createdAt: saved.rows[0].created_at } })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })

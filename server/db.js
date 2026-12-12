@@ -53,9 +53,7 @@ function buildPoolConfig() {
   return {
     ...base,
     waitForConnections: true,
-    connectionLimit: Number(process.env.DB_POOL_MAX || 4),
-    maxIdle: 2,
-    idleTimeout: 25000,
+    connectionLimit: Number(process.env.DB_POOL_MAX || 6),
     queueLimit: 0,
     charset: 'utf8mb4',
     timezone: 'Z',
@@ -76,12 +74,6 @@ function buildPoolConfig() {
 }
 
 export const pool = mysql.createPool(buildPoolConfig())
-
-// Ép toàn bộ session MariaDB dùng UTC (+00:00) khớp 100% với timezone: 'Z' của mysql2 và UTC từ Meta Graph API,
-// tránh lệch +7 tiếng giữa CURRENT_TIMESTAMP của Tenten với Date.toISOString() làm tin nhắn AI đứng sau tin nhắn khách.
-pool.pool.on('connection', (conn) => {
-  conn.query("SET time_zone = '+00:00'", () => {})
-})
 
 function normalizeParam(val) {
   if (val === undefined) return null
