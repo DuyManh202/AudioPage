@@ -8,6 +8,7 @@ on:
       - 'server/**/*.js'
       - 'server/**/*.mjs'
       - 'server/package.json'
+      - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 
 jobs:
@@ -17,7 +18,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Validate server JavaScript syntax
         run: |
@@ -25,8 +26,10 @@ jobs:
           node --check server/aiChat.js
           node --check server/facebookCommentHandler.js
           node --check server/aiConsultantV2.js
+          node --check server/leadFlowMachine.js
+          node --check server/leadFlowMigration.js
 
-      - name: Upload changed backend files & restart Passenger via cPanel UAPI
+      - name: Upload backend files & restart Passenger via cPanel UAPI
         env:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST || 'ng-shost103.tenten.vn' }}
           CPANEL_USER: ${{ secrets.CPANEL_USER || 't8yze5f4qrvx' }}
@@ -38,12 +41,8 @@ jobs:
             exit 1
           fi
 
-          # Determine which files in server/ changed (or upload all core files on manual dispatch)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            FILES=$(find server -maxdepth 2 -type f \( -name "*.js" -o -name "*.mjs" -o -name "package.json" \) ! -path "server/node_modules/*")
-          else
-            FILES=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- 'server/*.js' 'server/*.mjs' 'server/data/*.js' 'server/package.json' || true)
-          fi
+          # Always sync all core backend JS modules so multi-commit pushes never leave missing/stale imports on cPanel
+          FILES=$(find server -maxdepth 2 -type f \( -name "*.js" -o -name "*.mjs" -o -name "package.json" \) ! -path "server/node_modules/*" ! -path "server/tests/*" | sort)
 
           if [ -z "$FILES" ]; then
             echo "No backend files changed."
