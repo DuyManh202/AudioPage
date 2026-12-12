@@ -11,7 +11,7 @@ import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
 import { handleFacebookComment, deleteFacebookComment } from './facebookCommentHandler.js'
-import { getAiReply, checkReply, buildGeminiPromptV2, analyzeFacebookCustomerSlots, buildMissingInfoQuestion, extractPhoneNumber, validateVietnamesePhone, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA } from './aiConsultantV2.js'
+import { getAiReply, checkReply, buildGeminiPromptV2, analyzeFacebookCustomerSlots, buildMissingInfoQuestion, classifyLeadInterest, extractPhoneNumber, validateVietnamesePhone, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA } from './aiConsultantV2.js'
 import { getAiPsychologicalTrainingContext, clearAiPsychologicalTrainingCache } from './aiPsychologicalTraining.js'
 import { extractCustomerInterest } from './interestExtractor.js'
 import { dispatchOtpEmail, maskEmail } from './emailService.js'
@@ -1565,16 +1565,27 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
           [newlyProvidedPhone, customerId]
         ).catch(dbErr => console.error('[Facebook AI] Lưu SĐT khách thất bại:', dbErr.message))
 
+        const slotsOnPhone = analyzeFacebookCustomerSlots({
+          customer,
+          realMsgs,
+          latestText,
+          hasPhone: true,
+          findProvinceFn: findProvince
+        })
+        const allCustomerInText = realMsgs.filter(m => m.direction === 'IN').map(m => m.body || '').join(' ') + ' ' + latestText
+        const leadInterest = classifyLeadInterest(allCustomerInText, slotsOnPhone.supportNeedType)
+        const leadAreaResolved = (slotsOnPhone.areaLabel || customer.address || customer.province || '').trim()
+
         try {
           const leadId = `FB-${customerId.replace(/^FB-/, '')}`.slice(0, 50)
           const leadName = customer.customer_name || ('Khách Facebook ' + newlyProvidedPhone.slice(-4))
-          const leadAddress = (customer.address || customer.province || '').trim()
           const leadAdName = (customer.source_ad_name || '').trim()
           const leadNote = [
             leadAdName ? `QC: ${leadAdName}` : '',
             `SĐT/Zalo: ${newlyProvidedPhone}`,
             `Tin nhắn: "${latestText}"`
           ].filter(Boolean).join(' · ')
+          const nowIso = new Date().toISOString()
 
           const existingLead = await query('SELECT id, notes FROM leads WHERE phone = $1 LIMIT 1', [newlyProvidedPhone])
           if (existingLead.rows.length > 0) {
@@ -1584,25 +1595,37 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
             await query(`
               UPDATE leads SET
                 name = CASE WHEN name IS NULL OR name = '' OR name LIKE 'Khách Facebook %' THEN $1 ELSE name END,
-                notes = $2,
+                address = COALESCE(NULLIF(address, ''), $2),
+                interest = COALESCE(NULLIF($3, ''), interest),
+                notes = $4,
                 status = 'MOI',
-                created_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP
-              WHERE id = $3
-            `, [leadName, updatedNotes, curId])
+                updated_at = $5
+              WHERE id = $6
+            `, [leadName, leadAreaResolved, leadInterest, updatedNotes, nowIso, curId])
           } else {
             await query(`
               INSERT INTO leads (id, name, phone, address, interest, room_info, status, deal_value, notes, created_at, updated_at)
-              VALUES ($1, $2, $3, $4, 'Tư vấn âm thanh qua Facebook', '', 'MOI', 0, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              VALUES ($1, $2, $3, $4, $5, '', 'MOI', 0, $6, $7, $7)
               ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
                 phone = VALUES(phone),
+                address = COALESCE(NULLIF(leads.address, ''), VALUES(address)),
+                interest = VALUES(interest),
                 notes = VALUES(notes),
                 status = 'MOI',
-                created_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP
-            `, [leadId, leadName, newlyProvidedPhone, leadAddress, leadNote])
+                updated_at = $7
+            `, [leadId, leadName, newlyProvidedPhone, leadAreaResolved, leadInterest, leadNote, nowIso])
           }
+
+          await query('UPDATE facebook_care_customers SET interest = $1 WHERE id = $2', [leadInterest, customerId]).catch(() => {})
+
+          sendAdminPushNotification({
+            type: 'facebook_lead_phone',
+            title: `📞 Khách FB vừa cho SĐT: ${leadName}`,
+            body: `${newlyProvidedPhone}${leadAreaResolved ? ` (${leadAreaResolved})` : ''} · ${leadInterest}`,
+            url: '/admin/leads',
+            tag: `fb-phone-${newlyProvidedPhone}`
+          }).catch(() => {})
         } catch (leadPushErr) {
           console.error('[Facebook AI] Lỗi đẩy SĐT vào Leads:', leadPushErr.message)
         }
@@ -1616,13 +1639,6 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         const hasZaloGroupInHistory = realMsgs.some(
           m => m.direction === 'OUT' && /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(m.body || '')
         )
-        const slotsOnPhone = analyzeFacebookCustomerSlots({
-          customer,
-          realMsgs,
-          latestText,
-          hasPhone: true,
-          findProvinceFn: findProvince
-        })
         const missingAfterPhoneQ = (!slotsOnPhone.hasArea || (!slotsOnPhone.hasProblem && !slotsOnPhone.hasSupportNeed)) && !slotsOnPhone.alreadyAskedQualification
           ? buildMissingInfoQuestion(slotsOnPhone)
           : ''
@@ -7070,6 +7086,107 @@ app.post('/api/v1/admin/security/unban-ip', authenticateAdmin, authorizeRoles('S
 // Đăng ký API Lịch Công Tác & Đặt Lịch Hẹn (Work Schedule & Google Calendar Sync)
 registerScheduleRoutes(app, { query, jwtSecret: JWT_SECRET })
 
+// Tự động nhắc khéo ĐÚNG 1 LẦN sau 25 phút nếu khách im lặng sau Nhịp 1 chưa để lại SĐT
+// Chỉ chạy trong khung giờ 08:00 - 21:30 giờ Việt Nam, trong cửa sổ 24h Meta, dừng nếu nhân sự thật đã nhắn
+let fbFollowUpInFlight = false
+const runFacebookIdleFollowUp = async () => {
+  if (fbFollowUpInFlight || !isFacebookMessengerConfigured()) return
+  const aiEnabled = await isFacebookAiEnabled()
+  if (!aiEnabled) return
+
+  // Kiểm tra khung giờ Việt Nam (UTC+7): chỉ gửi từ 08:00 đến 21:30
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000)
+  const vnMinutes = vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()
+  if (vnMinutes < 8 * 60 || vnMinutes > 21 * 60 + 30) return
+
+  fbFollowUpInFlight = true
+  const leaseKey = '__lease_fb_idle_followup'
+  let leaseOwner = null
+  try {
+    leaseOwner = await acquireDbLease(leaseKey, 180000)
+    if (!leaseOwner) return
+
+    const testOnly = await isFacebookAiTestOnly()
+    const cutoffMinIso = new Date(Date.now() - 25 * 60 * 1000).toISOString()
+    const cutoffMaxIso = new Date(Date.now() - 18 * 60 * 60 * 1000).toISOString()
+
+    // Tìm tối đa 3 khách chưa có SĐT, AI vừa nhắn Nhịp 1 cách đây 25 phút - 18 giờ và khách chưa nhắn lại
+    const candidates = await query(`
+      SELECT c.id, c.customer_name, c.facebook_id, c.province, c.address
+      FROM facebook_care_customers c
+      WHERE c.facebook_id IS NOT NULL AND c.facebook_id != ''
+        AND (c.phone IS NULL OR c.phone = '')
+        AND c.ai_enabled = 1
+        AND (c.assigned_to IS NULL OR c.assigned_to = '')
+        AND c.status NOT IN ('HOAN_THANH', 'HUY')
+        AND c.updated_at <= $1
+        AND c.updated_at >= $2
+        AND NOT EXISTS (
+          SELECT 1 FROM facebook_care_messages fm
+          WHERE fm.customer_id = c.id AND fm.created_by = 'AI Tú Audio (Nhắc hẹn)'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM facebook_care_messages hm
+          WHERE hm.customer_id = c.id
+            AND hm.direction = 'OUT'
+            AND hm.created_by IS NOT NULL
+            AND hm.created_by NOT LIKE '%AI%'
+            AND hm.created_by NOT LIKE '%Tú Audio Page%'
+        )
+      ORDER BY c.updated_at DESC
+      LIMIT 3
+    `, [cutoffMinIso, cutoffMaxIso])
+
+    for (const cust of candidates.rows) {
+      if (testOnly && !isWhitelistedTestCustomer(cust, cust.id, cust.facebook_id)) continue
+      const hist = await query(
+        'SELECT direction, body, created_by, created_at FROM facebook_care_messages WHERE customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 12',
+        [cust.id]
+      )
+      const real = hist.rows.filter(m => !isSystemFacebookNotice(m.body))
+      if (!real.length) continue
+      const newest = real[0]
+      if (newest.direction !== 'OUT' || newest.created_by !== 'AI Tú Audio') continue
+
+      const newestOutMs = new Date(newest.created_at).getTime()
+      const ageMin = (Date.now() - newestOutMs) / 60000
+      if (ageMin < 25 || ageMin > 18 * 60) continue
+
+      const lastIn = real.find(m => m.direction === 'IN')
+      if (!lastIn) continue
+      const lastInAgeHours = (Date.now() - new Date(lastIn.created_at).getTime()) / (60 * 60 * 1000)
+      if (lastInAgeHours > 23) continue
+
+      // Nếu khách đã từng gửi SĐT trong lịch sử tin nhắn thì bỏ qua
+      const hasAnyPhone = real.some(m => m.direction === 'IN' && validateVietnamesePhone(m.body || '')?.isValid)
+      if (hasAnyPhone) continue
+
+      const followUpMsg = `Dạ bác rảnh nhắn em xin số Zalo${cust.province || cust.address ? '' : ' và khu vực nhà mình'} (hoặc vào nhóm Zalo hỗ trợ bên dưới) để anh Tú gọi trao đổi nhanh cho bác đỡ phải nhắn dài nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo`
+      try {
+        const sent = await sendFacebookText(cust.facebook_id, followUpMsg)
+        const nowIso = new Date().toISOString()
+        await query(
+          "INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at) VALUES ($1,$2,$3,'OUT','AI Tú Audio (Nhắc hẹn)',$4,$5)",
+          [randomUUID(), cust.id, followUpMsg, sent?.message_id || null, nowIso]
+        )
+        await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [followUpMsg, nowIso, cust.id])
+        await query(
+          "INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status) VALUES ($1,$2,'facebook_followup','[Auto Follow-up 25p]',$3,'SENT')",
+          [randomUUID(), cust.id, followUpMsg]
+        ).catch(() => {})
+        console.log(`[Facebook AI Follow-up] Đã gửi 1 tin nhắc khéo sau 25p cho khách ${cust.customer_name} (${cust.id}).`)
+      } catch (sendErr) {
+        console.warn(`[Facebook AI Follow-up] Bỏ qua khách ${cust.id}:`, sendErr.message)
+      }
+    }
+  } catch (err) {
+    console.warn('[Facebook AI Follow-up Error]:', err.message)
+  } finally {
+    await releaseDbLease(leaseKey, leaseOwner)
+    fbFollowUpInFlight = false
+  }
+}
+
 // Khởi chạy máy chủ NGAY LẬP TỨC (không chặn app.listen chờ DDL ALTER TABLE để LiteSpeed/Passenger phản hồi < 100ms, tránh 503)
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT}`)
@@ -7093,5 +7210,10 @@ app.listen(PORT, '0.0.0.0', () => {
       syncFacebookPageComments().catch(err => console.warn('[Interval FB Comment Sync Error]:', err.message))
     }
   }, 30000).unref()
+  setInterval(() => {
+    if (canReadFacebookPageInbox()) {
+      runFacebookIdleFollowUp().catch(err => console.warn('[Interval FB Follow-up Error]:', err.message))
+    }
+  }, 300000).unref()
 })
 

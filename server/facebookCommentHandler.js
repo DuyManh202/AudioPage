@@ -3,8 +3,9 @@ import { query } from './db.js'
 import { phoneFromMessage, addressFromMessage } from './aiChat.js'
 import { findProvince } from './vietnamProvinces.js'
 import { getAiPsychologicalTrainingContext } from './aiPsychologicalTraining.js'
-import { verifyAndCleanOutput, TEMPLATES } from './aiConsultantV2.js'
+import { verifyAndCleanOutput, classifyLeadInterest, TEMPLATES } from './aiConsultantV2.js'
 import { recordAiTokenUsage } from './aiUsageTracker.js'
+import { sendAdminPushNotification } from './pushNotifier.js'
 
 /**
  * Xử lý bình luận từ Facebook Webhook (Tự động kéo khách vào Messenger, trả lời cmt và ẩn SĐT)
@@ -92,17 +93,30 @@ export const handleFacebookComment = async ({
         console.warn('[FB Comment Hide Error]:', err.message)
       })
 
-      // Lưu khách vào CRM
+      // Lưu khách vào CRM (kèm tọa độ Bản đồ + phân loại 2 nhóm khách)
       const customerId = `FB-CMT-${detectedPhone}`
+      const leadInterest = classifyLeadInterest(cleanMsg)
       await saveCustomerToCrm({
         customerId,
         name: userName,
         phone: detectedPhone,
         message: cleanMsg,
         province: inferredProvince?.displayName || null,
+        lat: inferredProvince?.lat || null,
+        lng: inferredProvince?.lng || null,
         address: inferredAddress || null,
+        interest: leadInterest,
         source: 'FACEBOOK_COMMENT_PHONE'
       })
+
+      // Bắn Thông báo Popup ngay về điện thoại nhân sự để gọi trong 5 phút
+      sendAdminPushNotification({
+        type: 'facebook_comment_phone',
+        title: `📞 Khách bình luận để lại SĐT: ${userName}`,
+        body: `${detectedPhone}${inferredProvince?.displayName ? ` (${inferredProvince.displayName})` : ''} · ${leadInterest} — "${cleanMsg.slice(0, 90)}"`,
+        url: '/admin/leads',
+        tag: `fb-cmt-phone-${detectedPhone}`
+      }).catch(() => {})
 
       // Trả lời công khai dưới comment
       const publicText = `Dạ em Tú đã nhận được số điện thoại của anh/bác rồi ạ, lát nữa bên em sẽ chủ động gọi điện tư vấn trực tiếp cho anh/bác nhé ạ!`
@@ -145,13 +159,22 @@ Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
     const isTradeInQuery = /(thu cũ|thu mua|đổi mới|lên đời|đổi các|thanh lý|bán lại dàn|thu cu|thu mua|doi moi|len doi|doi cac)/i.test(lower)
     const isAddressQuery = /(^|[\s,.\-?!])(ở đâu|địa chỉ|chỗ nào|o dau|dia chi)([\s,.\-?!]|$)/i.test(lower)
     const isPriceQuery = /(^|[\s,.\-?!])(giá|bao nhiêu|nhiêu tiền|báo giá|bao nhieu|nhieu tien)([\s,.\-?!]|$)/i.test(lower) && !/(gia đình|gia dinh|tham gia|đánh giá|danh gia)/i.test(lower)
-    const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong)([\s,.\-?!]|$)/i.test(lower)
-    const isCompliment = /^(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi)$/i.test(lower.trim())
+    const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong|chỉnh giúp|chinh giup|chỉnh vang|chinh vang|căn chỉnh|can chinh)([\s,.\-?!]|$)/i.test(lower)
+    const isPortableSpeaker = /(loa kéo|loa keo|lò kéo|lo keo|kéo di động)/i.test(lower)
+    const isIbShort = /^(\.+|ib|inbox|qt|quan tâm|quan tam|chấm|cham|tư vấn|tu van|giá|gia|\?+)$/i.test(lower.trim())
+    const isCompliment = /^(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi|quá hay|chuẩn quá|chuan qua|đỉnh quá|dinh qua|👍+|❤️+|👏+)$/i.test(lower.trim())
 
-    if (isScheduleQuery || isHomeServiceQuery) {
+    if (isPortableSpeaker) {
+      publicReplyText = 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo bác ạ. Em cảm ơn bác nhé!'
+      skipAppendLinks = true
+    } else if (isIbShort) {
+      publicReplyText = 'Dạ em Tú Audio đã nhắn tin riêng qua Messenger cho bác rồi ạ, bác kiểm tra hộp thư chờ để em hỗ trợ nhanh nhất nhé!'
+      skipAppendLinks = true
+    } else if (isScheduleQuery || isHomeServiceQuery) {
       publicReplyText = COMMENT_SUPPORT_FULL
     } else if (isTradeInQuery) {
-      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi hoặc chọn 1 trong 2 link dưới đây để được anh Tú Audio hỗ trợ nhanh nhất nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
+      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác kiểm tra tin nhắn Messenger hoặc đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi (hoặc vào nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo) nhé ạ!`
+      skipAppendLinks = true
     } else if (isAddressQuery) {
       publicReplyText = TEMPLATES.C01_DIA_CHI
     } else if (isPriceQuery) {
@@ -277,15 +300,47 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
       text: publicReplyText
     })
 
-    // 6. Ghi nhận vào CRM để nhân viên biết khách này đến từ bình luận
+    // 5.5 KÉO KHÁCH BÌNH LUẬN VÀO MESSENGER (PRIVATE REPLY CÓ CHỌN LỌC — CHỈ KHÁCH MỚI CHƯA INBOX & CÓ NHU CẦU THẬT)
+    let privateSent = false
+    let privateReplyText = ''
+    const shouldPullToMessenger = (
+      !hasExistingChat &&
+      !isCompliment &&
+      !isPortableSpeaker &&
+      (isIbShort || isScheduleQuery || isHomeServiceQuery || isTradeInQuery || isAddressQuery || isPriceQuery || cleanMsg.length >= 4)
+    )
+    if (shouldPullToMessenger) {
+      privateReplyText = inferredProvince?.displayName
+        ? `Dạ em Tú Audio chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Nhà bác ở ${inferredProvince.displayName} dàn đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`
+        : `Dạ em Tú Audio chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Bác đang ở khu vực nào, dàn nhà mình đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`
+
+      const privRes = await sendPrivateReply({
+        commentId,
+        userId: null, // Dùng comment_id chuẩn Meta Private Reply API để tránh lỗi (#551)
+        pageId,
+        pageToken,
+        graphVersion,
+        text: privateReplyText
+      })
+      privateSent = Boolean(privRes?.success)
+      if (privateSent) {
+        console.log(`[FB Comment Private Reply] Đã kéo khách ${userName} (cmt=${commentId}) vào Messenger thành công.`)
+      }
+    }
+
+    // 6. Ghi nhận vào CRM để nhân viên biết khách này đến từ bình luận (kèm tọa độ & nhóm khách)
     const tempCustomerId = `FB-CMT-${userId || randomUUID().slice(0, 8)}`
+    const commentInterest = classifyLeadInterest(cleanMsg)
     await saveCustomerToCrm({
       customerId: tempCustomerId,
       name: userName,
       phone: null,
       message: `[Bình luận Facebook]: ${cleanMsg}`,
       province: inferredProvince?.displayName || null,
-      address: null,
+      lat: inferredProvince?.lat || null,
+      lng: inferredProvince?.lng || null,
+      address: inferredAddress || null,
+      interest: commentInterest,
       source: 'FACEBOOK_COMMENT'
     })
 
@@ -293,10 +348,11 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
       success: Boolean(publicResult?.success),
       replyId: publicResult?.id || null,
       error: publicResult?.error || null,
-      action: 'PUBLIC_REPLY_AND_PULL_MESSENGER',
+      action: privateSent ? 'PUBLIC_AND_PRIVATE_REPLY' : 'PUBLIC_REPLY_ONLY',
       hasExistingChat,
-      privateSent: false,
-      publicReplyText
+      privateSent,
+      publicReplyText,
+      privateReplyText
     }
   } catch (err) {
     console.error('[handleFacebookComment Error]:', err.message)
@@ -482,39 +538,45 @@ function generateSalesResponse({ customerName = 'bác', commentText = '', hasExi
 /**
  * Lưu khách hàng vào CRM hệ thống
  */
-async function saveCustomerToCrm({ customerId, name, phone, message, province, address, source }) {
+async function saveCustomerToCrm({ customerId, name, phone, message, province, lat = null, lng = null, address, interest = null, source }) {
   try {
+    const nowIso = new Date().toISOString()
     await query(`
       INSERT INTO facebook_care_customers
-        (id, customer_name, phone, status, last_message, source_type, province, address, created_at, updated_at)
-      VALUES ($1, $2, $3, 'MOI', $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        (id, customer_name, phone, status, last_message, source_type, province, location_lat, location_lng, address, interest, created_at, updated_at)
+      VALUES ($1, $2, $3, 'MOI', $4, $5, $6, $7, $8, $9, $10, $11, $11)
       ON DUPLICATE KEY UPDATE
         customer_name = CASE WHEN VALUES(customer_name) IS NOT NULL THEN VALUES(customer_name) ELSE facebook_care_customers.customer_name END,
         phone = COALESCE(VALUES(phone), facebook_care_customers.phone),
         last_message = VALUES(last_message),
-        province = COALESCE(VALUES(province), facebook_care_customers.province),
+        province = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.province ELSE COALESCE(VALUES(province), facebook_care_customers.province) END,
+        location_lat = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lat ELSE COALESCE(VALUES(location_lat), facebook_care_customers.location_lat) END,
+        location_lng = CASE WHEN facebook_care_customers.location_manually_set = 1 THEN facebook_care_customers.location_lng ELSE COALESCE(VALUES(location_lng), facebook_care_customers.location_lng) END,
         address = COALESCE(VALUES(address), facebook_care_customers.address),
-        updated_at = CURRENT_TIMESTAMP
-    `, [customerId, name, phone, message, source, province, address])
+        interest = COALESCE(NULLIF(VALUES(interest), ''), facebook_care_customers.interest),
+        updated_at = $11
+    `, [customerId, name, phone, message, source, province, lat, lng, address, interest, nowIso])
 
     if (phone) {
+      const resolvedInterest = interest || 'Khách để lại SĐT trên bình luận bài viết Facebook'
       const existing = await query(`SELECT id, notes FROM leads WHERE phone = $1 LIMIT 1`, [phone])
       if (existing.rows.length > 0) {
         const currentNotes = existing.rows[0].notes || ''
         const newNote = 'Khách bình luận trên Fanpage: ' + message
         const updatedNotes = currentNotes.includes(message) ? currentNotes : (currentNotes ? currentNotes + ' · ' + newNote : newNote).slice(0, 2000)
-        await query(`UPDATE leads SET notes = $1, created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [updatedNotes, existing.rows[0].id])
+        await query(`UPDATE leads SET notes = $1, interest = COALESCE(NULLIF($2, ''), interest), address = COALESCE(NULLIF(address, ''), $3), updated_at = $4 WHERE id = $5`, [updatedNotes, resolvedInterest, address || province || '', nowIso, existing.rows[0].id])
       } else {
         await query(`
           INSERT INTO leads (id, name, phone, address, interest, status, notes, created_at, updated_at)
-          VALUES ($1, $2, $3, $4, $5, 'MOI', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          VALUES ($1, $2, $3, $4, $5, 'MOI', $6, $7, $7)
         `, [
           'LD-' + randomUUID(),
           name,
           phone,
           address || province || 'Facebook Comment Lead',
-          'Khách để lại SĐT trên bình luận bài viết Facebook',
-          'Khách bình luận trên Fanpage: ' + message
+          resolvedInterest,
+          'Khách bình luận trên Fanpage: ' + message,
+          nowIso
         ]).catch(() => {})
       }
     }

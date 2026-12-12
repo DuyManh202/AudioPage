@@ -118,104 +118,109 @@ export const GEMINI_REPLY_SCHEMA = {
 }
 
 /**
- * 16 CẶP VÍ DỤ FEW-SHOT TINH GỌN CHUẨN NGHIỆP VỤ TÚ AUDIO (TỐI ƯU TỐC ĐỘ PHẢN HỒI)
+ * 16 CẶP VÍ DỤ FEW-SHOT CHUẨN LUỒNG 2 NHỊP TÚ AUDIO
+ * - GIAI ĐOẠN 1: Hỏi vấn đề dàn + khu vực + nhu cầu hỗ trợ TRƯỚC (chưa xin số Zalo)
+ * - GIAI ĐOẠN 2: Sau khi khách trả lời (hoặc đã đủ thông tin) -> Xin số Zalo + mời vào nhóm Zalo hỗ trợ
+ * - ĐÃ CÓ SĐT: Tuyệt đối không xin lại số
  */
 export const FEW_SHOT_EXAMPLES = [
-  // 1. Khách hỏi mua sản phẩm khác -> gợi ý mẫu sẵn & xin Zalo (không gửi link lịch)
-  {
-    input: 'Bên shop có bán loa BMB 2000SE bãi xịn không?',
-    hasPhone: false,
-    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng mà anh tham khảo ạ. Dòng này bên em sẵn loa AMEK CF-12 bass 30cm hát rất sáng tiếng, anh cho em xin số Zalo em gửi chi tiết ưu đãi nhé!'
-  },
-  // 2. Khách hỏi mua vang cơ lai số -> gợi ý DBacoustic & xin Zalo
-  {
-    input: 'Tư vấn cho anh đang muốn mua vang b3 vang cơ lai số',
-    hasPhone: false,
-    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng ạ. Dòng vang cơ lai số bên em có sẵn DBacoustic KM320PLUS Premium và KM350PRO V2 Premium chống hú rất hay, anh cho em xin số Zalo em gửi chi tiết báo giá nhé!'
-  },
-  // 3. Khách hỏi đẩy công suất
-  {
-    input: 'Bên mình có cục đẩy công suất nào đánh đôi loa bass 30 không?',
-    hasPhone: false,
-    reply: 'Dạ bên em có đẩy AMEK D-750 và DBacoustic EA3106 Premium chuyên trị bass 30 anh nhé. Anh cho em xin số Zalo em gửi thông tin chi tiết qua nhé!'
-  },
-  // 4. Khách hỏi dịch vụ căn chỉnh tại nhà -> mềm mại, xin Zalo + tách dòng 2 link
+  // 1. GIAI ĐOẠN 1 - Khách hỏi chỉnh dàn tại nhà (chưa có khu vực & lỗi dàn) -> Hỏi khu vực + vấn đề trước
   {
     input: 'Bên mình có nhận căn chỉnh dàn karaoke tại nhà không shop?',
+    stage: 'GIAI_DOAN_1',
     hasPhone: false,
-    reply: 'Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ bên em CÓ qua tận nhà căn chỉnh giúp bác ạ! Bác cho em hỏi nhà mình đang ở khu vực nào và bộ dàn hiện đang gặp vấn đề gì (hú rít, hát nặng hay tiếng chưa hay) ạ?'
   },
-  // 5. Khách hỏi thử dàn tại nhà -> mềm mại, xin Zalo + tách dòng 2 link
+  // 2. GIAI ĐOẠN 1 - Khách hỏi mua loa/vang nhưng chưa rõ nhu cầu phòng & khu vực
   {
-    input: 'Bên em có mang dàn đến nhà cho anh hát thử không?',
+    input: 'Tư vấn cho anh đang muốn mua vang b3 vang cơ lai số',
+    stage: 'GIAI_DOAN_1',
     hasPhone: false,
-    reply: 'Dạ bên em có mang dàn qua tận nhà cho bác hát thử ạ! Bác nhắn em xin số Zalo và khu vực để anh Tú sắp xếp nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng và sẵn dòng vang cơ lai số DBacoustic KM320PLUS Premium, KM350PRO V2 Premium chống hú rất hay. Bác đang ở khu vực nào và dàn nhà mình hiện đang ghép loa gì ạ?'
   },
-  // 6. Khách hỏi giá căn chỉnh (Bước 1)
+  // 3. GIAI ĐOẠN 1 - Khách báo hú rít / mic nặng (chưa rõ khu vực & muốn chỉnh hay nâng cấp)
   {
-    input: 'Căn chỉnh vang số tại nhà giá bao nhiêu tiền vậy shop?',
+    input: 'Dàn nhà em hát hú rít và nặng mic quá, có cách nào xử lý không shop?',
+    stage: 'GIAI_DOAN_1',
     hasPhone: false,
-    reply: 'Dạ bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây gửi ảnh bộ dàn để anh Tú xem rồi báo cụ thể cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
+    reply: 'Dạ dàn bị hú rít là do dải mic chưa khớp phòng, bên em xử lý triệt để được bác ạ! Bác đang ở khu vực nào và muốn anh Tú qua tận nhà căn chỉnh hay nâng cấp vang số ạ?'
   },
-  // 7. Khách gặng hỏi giá căn chỉnh (Bước 2)
+  // 4. GIAI ĐOẠN 1 - Khách hỏi địa chỉ showroom
+  {
+    input: 'Showroom cửa hàng mình ở đâu vậy em?',
+    stage: 'GIAI_DOAN_1',
+    hasPhone: false,
+    reply: 'Dạ em làm việc toàn miền Bắc và miền Trung, cơ sở ở Vĩnh Phúc bác nhé. Bác đang ở khu vực nào và dàn nhà mình đang gặp vấn đề gì ạ?'
+  },
+  // 5. GIAI ĐOẠN 1 - Khách gửi ảnh bộ dàn nhưng chưa rõ khu vực & lỗi
+  {
+    input: '[Khách gửi hình ảnh bộ dàn]',
+    stage: 'GIAI_DOAN_1',
+    hasPhone: false,
+    reply: 'Dạ em đã nhận được ảnh bộ dàn của bác rồi ạ! Bác đang ở khu vực nào và dàn nhà mình đang gặp vấn đề gì cần hỗ trợ ạ?'
+  },
+  // 6. GIAI ĐOẠN 2 - Khách đã trả lời khu vực + vấn đề (xin số Zalo + mời nhóm Zalo & lịch)
+  {
+    input: 'Mình ở Bắc Ninh, dàn hát bị hú rít nặng mic muốn qua nhà chỉnh',
+    stage: 'GIAI_DOAN_2',
+    hasPhone: false,
+    reply: 'Dạ bên em có qua tận nhà ở Bắc Ninh căn chỉnh chống hú, nhẹ mic giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+  },
+  // 7. GIAI ĐOẠN 2 - Khách mua thiết bị đã rõ nhu cầu (xin số Zalo + mời nhóm Zalo, KHÔNG gửi link lịch)
+  {
+    input: 'Mình ở Hải Phòng, muốn mua cục đẩy đánh đôi loa bass 30',
+    stage: 'GIAI_DOAN_2',
+    hasPhone: false,
+    reply: 'Dạ bên em sẵn đẩy AMEK D-750 và DBacoustic EA3106 Premium chuyên trị bass 30 bác nhé. Bác nhắn em xin số Zalo và vào nhóm Zalo hỗ trợ để em gửi báo giá chi tiết ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
+  },
+  // 8. GIAI ĐOẠN 2 - Khách hỏi sản phẩm hãng khác -> gợi ý mẫu sẵn & xin Zalo + nhóm Zalo
+  {
+    input: 'Mình ở Hà Nội, bên shop có bán loa BMB 2000SE bãi xịn không?',
+    stage: 'GIAI_DOAN_2',
+    hasPhone: false,
+    reply: 'Dạ bên em để giá bằng giá thấp nhất trên mạng ạ. Dòng này bên em sẵn loa AMEK CF-12 bass 30cm hát rất sáng tiếng, bác nhắn em xin số Zalo hoặc vào nhóm Zalo em gửi ưu đãi chi tiết nhé:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
+  },
+  // 9. GIAI ĐOẠN 2 - Khách hỏi thử dàn tại nhà đã rõ khu vực
+  {
+    input: 'Mình ở Phú Thọ muốn mang dàn qua nhà hát thử phòng 25m2',
+    stage: 'GIAI_DOAN_2',
+    hasPhone: false,
+    reply: 'Dạ bên em có mang dàn qua tận nhà ở Phú Thọ cho bác hát thử ạ! Bác nhắn em xin số Zalo để anh Tú sắp xếp lịch qua nhé.\n\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
+  },
+  // 10. GIAI ĐOẠN 2 - Khách gặng hỏi giá căn chỉnh
   {
     input: 'Tôi muốn biết giá trước thì mới cho số được, cứ nói tầm bao nhiêu tiền?',
+    stage: 'GIAI_DOAN_2',
     hasPhone: false,
     reply: 'Dạ phí tầm 500k đến 1tr thôi bác ạ, thợ ngoài thường lấy 2 triệu. Bác nhắn em xin số Zalo hoặc chọn giờ ở dưới để anh Tú qua làm giúp mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
   },
-  // 8. Khách ở tỉnh xa hỏi có qua không -> mềm mại, xin Zalo + tách dòng 2 link
+  // 11. ĐÃ CÓ SĐT (hasPhone = true) -> CẤM xin lại
   {
-    input: 'Mình ở Hải Phòng / Quảng Ninh / Nghệ An, xa quá bên bạn có đến được không?',
-    hasPhone: false,
-    reply: 'Dạ bên em đi hỗ trợ khắp miền Bắc và miền Trung bác nhé! Bác nhắn em xin số Zalo hoặc bấm link dưới để anh Tú xếp lịch qua nhà mình ạ:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh'
-  },
-  // 9. Khách báo hú rít / mic nặng
-  {
-    input: 'Dàn nhà em hát hú rít và nặng mic quá, có cách nào xử lý không shop?',
-    hasPhone: false,
-    reply: 'Dạ dàn bị hú rít là do dải mic chưa khớp với phòng bác ạ. Bác nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để anh Tú bắt đúng bệnh cho nhà mình nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo'
-  },
-  // 10. Khách đã cho số Zalo (hasPhone = true) -> CẤM xin lại
-  {
-    input: 'Dàn nhà mình đang dùng amply Jarguar 203N',
+    input: 'Dàn nhà mình đang dùng amply Jarguar 203N ở Vĩnh Yên',
+    stage: 'DA_CO_SDT',
     hasPhone: true,
-    reply: 'Dạ em đã ghi chú dàn nhà mình đang dùng amply Jarguar rồi ạ. Anh chờ chuyên gia Tú Audio liên hệ trao đổi chi tiết phương án nâng cấp cho nhà mình nhé!'
+    reply: 'Dạ em đã ghi chú dàn nhà mình ở Vĩnh Yên đang dùng amply Jarguar rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ trao đổi chi tiết phương án nâng cấp cho nhà mình nhé!'
   },
-  // 11. Khách hỏi sửa loa kéo / đóng thùng loa -> từ chối lịch sự
+  // 12. Từ chối lịch sự loa kéo / đóng thùng loa
   {
     input: 'Bên mình có nhận đóng thùng loa kéo và thay gân loa bass 30 không?',
+    stage: 'GIAI_DOAN_1',
     hasPhone: false,
     reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo hay đóng thùng anh ạ. Em cảm ơn anh nhé!'
   },
-  // 12. Khách hỏi địa chỉ showroom
-  {
-    input: 'Showroom cửa hàng mình ở đâu vậy em?',
-    hasPhone: false,
-    reply: 'Dạ em làm việc toàn miền Bắc và miền Trung, cơ sở ở Vĩnh Phúc anh nhé. Anh đang ở khu vực nào vậy ạ?'
-  },
-  // 13. Khách gửi ảnh/video bộ dàn
-  {
-    input: '[Khách gửi hình ảnh bộ dàn]',
-    hasPhone: false,
-    reply: 'Dạ em đã nhận được ảnh bộ dàn của anh rồi ạ. Anh cho em xin số Zalo để tiện xem kỹ và hỗ trợ cho nhà mình nhé!'
-  },
-  // 14. Thứ tự kết nối nâng tiếng + vang + mic + đẩy
+  // 13. Thứ tự kết nối nâng tiếng + vang + mic + đẩy
   {
     input: 'Chỉ giúp mình kết nối theo thứ tự nào ( míc+vang+nâng tiếng+cục đẩy) để nghe nhạc và hát karaoke cho hay ạ',
+    stage: 'GIAI_DOAN_1',
     hasPhone: false,
     reply: 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
   },
-  // 15. Thu mua dàn cũ / thu cũ đổi mới -> gửi link /thu-cu-doi-moi + xin Zalo
+  // 14. Thu cũ đổi mới ở Giai đoạn 2
   {
-    input: 'Bên mình có thu mua dàn âm thanh cũ ko a',
+    input: 'Mình ở Thanh Hóa muốn đổi bộ loa cũ sang dàn mới',
+    stage: 'GIAI_DOAN_2',
     hasPhone: false,
-    reply: 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Anh đăng ký định giá trực tiếp tại https://www.amek.io.vn/thu-cu-doi-moi hoặc nhắn em xin số Zalo gửi ảnh bộ dàn để bên em báo giá hỗ trợ nhé!'
-  },
-  // 16. Khách hỏi lịch công tác / khi nào đến tỉnh nào -> gửi link /lich-trinh + xin Zalo
-  {
-    input: 'Bao giờ anh đi qua Thanh Hóa vậy, tôi muốn đặt lịch chỉnh dàn?',
-    hasPhone: false,
-    reply: 'Dạ anh xem lịch anh Tú đi các tỉnh và đặt giờ trực tiếp tại đây ạ: https://www.amek.io.vn/lich-trinh — Nếu ngại điền trên web, anh cứ nhắn em xin số Zalo và địa chỉ ngay tại đây để em lên lịch giúp mình nhé!'
+    reply: 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác nhắn em xin số Zalo hoặc vào nhóm Zalo gửi ảnh bộ dàn để anh Tú định giá sát nhất nhé:\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo\n🔹 Định giá thu cũ: https://www.amek.io.vn/thu-cu-doi-moi'
   }
 ]
 
@@ -412,6 +417,40 @@ export function buildMissingInfoQuestion({
 }
 
 /**
+ * PHÂN LOẠI TỰ ĐỘNG 2 NHÓM KHÁCH CHÍNH ĐỔ VỀ CRM (CHIA VIỆC NHÂN SỰ)
+ */
+export function classifyLeadInterest(text = '', supportNeedType = '') {
+  if (supportNeedType === 'can_chinh' || supportNeedType === 'thu_dan' || supportNeedType === 'dat_lich') {
+    return 'Căn chỉnh / Hỗ trợ tận nhà'
+  }
+  if (supportNeedType === 'thu_cu') {
+    return 'Thu cũ đổi mới'
+  }
+  if (supportNeedType === 'mua_thiet_bi') {
+    return 'Mua mới / Nâng cấp thiết bị'
+  }
+  if (supportNeedType === 'dao_tao') {
+    return 'Đào tạo âm thanh'
+  }
+
+  const norm = String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase()
+
+  if (/(thu cu|thu mua|doi moi|doi cac|thanh ly)/.test(norm)) return 'Thu cũ đổi mới'
+  if (/(day nghe|hoc nghe|dao tao|khoa hoc)/.test(norm)) return 'Đào tạo âm thanh'
+  if (/(can chinh|chinh dan|chinh vang|chinh giup|chinh ho|setup|set up|hu rit|nang mic|hat nang|qua nha|tai nha|thu dan|lich trinh|dat lich)/.test(norm)) {
+    return 'Căn chỉnh / Hỗ trợ tận nhà'
+  }
+  if (/(mua |vang |loa |day |micro|mic |sub |combo|bao gia|gia bao nhieu|nang cap|len doi|lap dan|sam dan)/.test(norm)) {
+    return 'Mua mới / Nâng cấp thiết bị'
+  }
+  return 'Tư vấn âm thanh qua Facebook'
+}
+
+/**
  * XÂY DỰNG PROMPT GEMINI RÚT GỌN VỚI 3 NGUYÊN TẮC CỐT LÕI TÚ AUDIO
  */
 export function buildGeminiPromptV2({
@@ -434,7 +473,7 @@ export function buildGeminiPromptV2({
   }
   const missingQuestionHint = buildMissingInfoQuestion(qual)
   const fewShotsText = FEW_SHOT_EXAMPLES.map((ex, idx) =>
-    `Ví dụ ${idx + 1}:
+    `Ví dụ ${idx + 1} (${ex.stage || 'CHUNG'}):
 Khách: "${ex.input}"
 Đã có SĐT: ${ex.hasPhone}
 Trả lời: "${ex.reply}"`
