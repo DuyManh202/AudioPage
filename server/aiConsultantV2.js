@@ -6,12 +6,63 @@
 
 export const FIXED_KNOWLEDGE = {
   brand: 'Tú Audio',
+  province: 'Vĩnh Phúc',
   showroom: 'Số 220 đường Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, tỉnh Vĩnh Phúc',
-  coverage: 'Hỗ trợ lắp đặt, căn chỉnh và giao hàng tận nơi khắp các tỉnh miền Bắc và miền Trung (thường xuyên công tác ghép chuyến tiện đường)',
+  shortLocation: 'Vĩnh Phúc, có đến tận nơi hỗ trợ',
+  coverage: 'Hỗ trợ lắp đặt, căn chỉnh và giao hàng tận nơi khắp các tỉnh miền Bắc và miền Trung',
   hotline: '0984.259.898',
   zalo: '0984.259.898',
   zaloGroup: 'https://www.amek.io.vn/zalo',
+  workingHoursDefault: '8h - 21h',
   warranty: 'Bảo hành chính hãng 1 năm (12 tháng), hỗ trợ kỹ thuật trọn đời'
+}
+
+/**
+ * A5: Che số điện thoại trong log (tránh lộ PII trên console/stdout)
+ */
+export function maskPhonesInLog(text) {
+  if (!text || typeof text !== 'string') return ''
+  return text.replace(/(?:\+?84|0)(?:[\s.\-_]*\d){8,10}/g, (m) => {
+    const digits = m.replace(/\D/g, '')
+    if (digits.length < 9) return m
+    return `${digits.slice(0, 3)}****${digits.slice(-3)}`
+  })
+}
+
+/**
+ * A2: Tách chuỗi trả lời sạch từ JSON của Gemini; nếu vỡ JSON / lộ mã nội bộ -> trả null (không bao giờ in raw JSON ra cho khách)
+ */
+export function parseGeminiReplyJson(rawText) {
+  if (!rawText || typeof rawText !== 'string') return { ok: false, text: '', reason: 'EMPTY_RAW_TEXT' }
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim()
+
+  if (!cleaned) return { ok: false, text: '', reason: 'EMPTY_CLEANED_TEXT' }
+
+  if (cleaned.startsWith('{') || cleaned.includes('"reply"') || cleaned.includes('"phan_hoi"')) {
+    try {
+      const parsed = JSON.parse(cleaned)
+      const val = parsed?.reply || parsed?.message || parsed?.phan_hoi
+      if (typeof val === 'string' && val.trim()) {
+        return { ok: true, text: val.trim() }
+      }
+      return { ok: false, text: '', reason: 'JSON_MISSING_REPLY_FIELD' }
+    } catch {
+      // Thử trích giá trị string JSON hoàn chỉnh duy nhất nếu bị dính ký tự thừa ngoài ngoặc
+      const match = cleaned.match(/"(?:reply|message|phan_hoi)"\s*:\s*"((?:[^"\\]|\\.)+)"/)
+      if (match && match[1]) {
+        try {
+          const unescaped = JSON.parse(`"${match[1]}"`).trim()
+          if (unescaped) return { ok: true, text: unescaped }
+        } catch {}
+      }
+      return { ok: false, text: '', reason: 'MALFORMED_JSON_OUTPUT' }
+    }
+  }
+
+  return { ok: true, text: cleaned }
 }
 
 /**
@@ -206,7 +257,7 @@ export const FEW_SHOT_EXAMPLES = [
     input: 'Bên mình có nhận đóng thùng loa kéo và thay gân loa bass 30 không?',
     stage: 'GIAI_DOAN_1',
     hasPhone: false,
-    reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo hay đóng thùng anh ạ. Em cảm ơn anh nhé!'
+    reply: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo hay đóng thùng bác ạ. Em cảm ơn bác nhé!'
   },
   // 13. Thứ tự kết nối nâng tiếng + vang + mic + đẩy
   {
@@ -509,12 +560,10 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
    - Nếu khách hỏi sản phẩm hãng khác không có trên web: Trả lời tinh thần "Bên em để giá bằng giá thấp nhất trên mạng mà anh tham khảo ạ" và gợi ý dòng tương đương đang sẵn hàng (ví dụ hỏi vang cơ lai số -> gợi ý DBacoustic KM320PLUS Premium / KM350PRO V2 Premium).
    - Khi khách CHỈ hỏi mua lẻ thiết bị (chưa hỏi thử dàn tại nhà, căn chỉnh hay lịch công tác): CHỈ tư vấn ngắn gọn & xin số Zalo để gửi báo giá chi tiết (KHÔNG gửi link /lich-trinh).
 
-2. TẬP TRUNG VỪA XIN SỐ ZALO VỪA GỬI LINK NHÓM ZALO HỖ TRỢ (NGẮN GỌN, TỰ NHIÊN, CẤM DÙNG TỪ "GHÉP CHUYẾN"):
-   - Link nhóm Zalo hỗ trợ trực tiếp của anh Tú Audio: https://www.amek.io.vn/zalo
-   - Khi ĐÃ CÓ số Zalo (hasPhone = true): Tuyệt đối KHÔNG xin số nữa. Xác nhận ngắn gọn và mời vào nhóm Zalo hỗ trợ (nếu trong lịch sử chưa gửi): "Dạ em đã lưu số rồi ạ. Bác vào thêm nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo nhé, chuyên gia Tú Audio sẽ liên hệ tư vấn trực tiếp cho bác ngay ạ!".
-   - Nếu khách CHƯA CHO số Zalo (hasPhone = false): Sau mỗi câu trả lời BẮT BUỘC vừa xin số Zalo nhẹ nhàng VỪA gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://www.amek.io.vn/zalo (trừ khi lịch sử vừa gửi link này rồi):
-     + "Bác cho em xin số Zalo và vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo để anh Tú hỗ trợ nhanh nhất nhé ạ!"
-     + "Bác nhắn em xin số Zalo hoặc vào nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo để em gửi chi tiết cho nhà mình nhé!"
+2. TẬP TRUNG XIN SỐ ĐIỆN THOẠI (NGẮN GỌN, TỰ NHIÊN, XƯNG HÔ EM - BÁC, CẤM DÙNG TỪ "GHÉP CHUYẾN"):
+   - Link nhóm Zalo hỗ trợ của đội kỹ thuật Tú Audio: https://www.amek.io.vn/zalo (CHỈ dùng theo quy định từng bước).
+   - Khi ĐÃ CÓ SĐT (hasPhone = true): Tuyệt đối KHÔNG xin số nữa. Xác nhận ngắn gọn để nhân viên Tú Audio liên hệ hỗ trợ bác ngay ạ!
+   - Tuyệt đối không dùng cụm "anh Tú Audio hỗ trợ", dùng "đội kỹ thuật Tú Audio" hoặc "nhân viên Tú Audio".
    - TUYỆT ĐỐI CẤM dùng từ "ghép chuyến" trong mọi câu trả lời.
    - TUYỆT ĐỐI KHÔNG ghép những lý do dài dòng, khuôn mẫu như "ở Facebook không gửi được vị trí" hay "sợ trôi tin nhắn".
 
@@ -554,7 +603,8 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
    - Cấm tự bịa giá thiết bị khác ngoài giá căn chỉnh đã được quy định ở trên.
    - Cấm tự bịa hứa hẹn gửi video/clip test ruột gan thiết bị.
    - Từ chối lịch sự nếu khách hỏi sửa loa, đóng thùng loa hoặc loa kéo (Tú Audio chuyên dàn karaoke gia đình và vang số).
-   - Xưng "em", gọi khách là "anh".
+   - Xưng "em", gọi khách là "bác" (tuyệt đối không gọi khách là "anh", không viết "anh Tú Audio hỗ trợ", dùng "đội kỹ thuật Tú Audio" hoặc "nhân viên Tú Audio").
+   - Địa chỉ cố định: bên em ở ${FIXED_KNOWLEDGE.province} (${FIXED_KNOWLEDGE.showroom}) và có đến tận nơi hỗ trợ. Tuyệt đối không tự bịa địa chỉ tỉnh/thành khác.
    - Tuyệt đối NGẮN GỌN: tối đa 1-2 câu, dưới 35 từ, nói chuyện tự nhiên mộc mạc như người thật. Cấm viết dài dòng, cấm dùng câu văn mẫu sáo rỗng!
    - Trả về JSON đúng cấu trúc {"reply": "..."}.
 
@@ -579,7 +629,7 @@ Hãy trả về JSON với cấu trúc {"reply": "..."}`
 }
 
 /**
- * BỘ KIỂM ĐỊNH CHECK REPLY (TUÂN THỦ 3 NGUYÊN TẮC TÚ AUDIO)
+ * BỘ KIỂM ĐỊNH CHECK REPLY (A1–A6: TÁCH RIÊNG COMMENT VS MESSENGER, CHẶN JSON/CỤT/SAI ĐỊA CHỈ/XƯNG HÔ)
  * Trả về { ok: true, cleanedReply } hoặc { ok: false, reason: string }
  */
 export function checkReply(reply, {
@@ -588,17 +638,79 @@ export function checkReply(reply, {
   askedPhoneRecently = false,
   originalCustomerPhone = null,
   recentOuts = [],
-  shouldQualifyBeforePhone = false
+  shouldQualifyBeforePhone = false,
+  isComment = false,
+  forbidLinks = false,
+  strictPronouns = true
 } = {}) {
   if (!reply || typeof reply !== 'string') {
     return { ok: false, reason: 'EMPTY_REPLY' }
   }
 
   const trimmed = reply.trim()
+  if (!trimmed) {
+    return { ok: false, reason: 'EMPTY_REPLY' }
+  }
 
-  // 1. Kiểm tra finishReason
+  // 1. Kiểm tra finishReason (chống câu bị cắt cụt do MAX_TOKENS / SAFETY)
   if (finishReason && finishReason !== 'STOP') {
     return { ok: false, reason: 'FINISH_REASON_' + finishReason }
+  }
+
+  // 1.2 A2: Chặn tuyệt đối lộ JSON thô, markdown code block hoặc mã nội bộ hệ thống
+  if (
+    /^\s*[{[]/.test(trimmed) ||
+    /```/.test(trimmed) ||
+    /"(?:reply|phan_hoi|message)"\s*:/.test(trimmed) ||
+    /\b(?:M0[1-9]_|M19|M20_|M23_|C0[1-4]_|PREMATURE_PHONE_REQUEST|FAILED_AFTER_|API_ERROR|GUARDRAIL|LEAD_GROUP_)\w*/.test(trimmed)
+  ) {
+    return { ok: false, reason: 'CONTAINS_RAW_JSON_OR_INTERNAL_CODE' }
+  }
+
+  // 1.3 A1: Tách riêng giọng/định dạng Bình luận (Comment) và Tin nhắn (Messenger)
+  if (isComment) {
+    // Trong bình luận công khai: CẤM xin SĐT công khai (tránh cướp số)
+    if (/(cho em xin số|nhắn em xin số|để lại số điện thoại|cho em xin sđt|gửi số điện thoại|nhắn số zalo)/i.test(trimmed)) {
+      return { ok: false, reason: 'COMMENT_PUBLIC_PHONE_REQUEST' }
+    }
+    // Trong bình luận luồng mới: cấm link ngoài
+    if (forbidLinks && /https?:\/\/\S+/i.test(trimmed)) {
+      return { ok: false, reason: 'COMMENT_FORBIDDEN_LINK' }
+    }
+  } else {
+    // Trong Messenger: CẤM nói giọng bình luận công khai kiểu "nhắn tin riêng cho page / inbox cho page"
+    if (/(nhắn tin riêng cho page|inbox cho page|nhắn tin qua messenger|kiểm tra hộp thư chờ|nhắn vào fanpage)/i.test(trimmed)) {
+      return { ok: false, reason: 'MESSENGER_COMMENT_VOICE_LEAK' }
+    }
+    // Trong luồng mới Messenger: không chèn link trước bước M19/M19B
+    if (forbidLinks && /https?:\/\/\S+/i.test(trimmed)) {
+      return { ok: false, reason: 'MESSENGER_FORBIDDEN_LINK' }
+    }
+  }
+
+  // 1.4 A3: Chặn mô hình tự bịa địa chỉ showroom ở tỉnh/thành khác (chỉ được ở Vĩnh Phúc)
+  const showroomClauses = trimmed.split(/[.!?\n]+/)
+  for (const clause of showroomClauses) {
+    if (/(showroom|cửa hàng|cơ sở|địa chỉ|bên em ở|shop ở)/i.test(clause) && !/vĩnh phúc/i.test(clause)) {
+      if (/(?:hà nội|hồ chí minh|tp\.?\s*hcm|sài gòn|đà nẵng|hải phòng|bắc ninh|thanh hóa|nghệ an|cần thơ|220\s+nguyễn\s+trãi)/i.test(clause)) {
+        return { ok: false, reason: 'FABRICATED_SHOWROOM_ADDRESS' }
+      }
+    }
+  }
+
+  // 1.5 A6: Chặn cụm sai "anh Tú Audio hỗ trợ" và lỗi xưng hô gọi khách là "anh"
+  if (/anh\s+tú\s+audio\s+hỗ\s+trợ/i.test(trimmed)) {
+    return { ok: false, reason: 'FORBIDDEN_PHRASE_ANH_TU_HO_TRO' }
+  }
+  if (strictPronouns) {
+    // Kiểm tra gọi khách là "anh" (loại trừ cụm hợp lệ "anh em" và tên riêng "anh Tú")
+    const strippedValid = trimmed
+      .replace(/\banh\s+em\b/gi, '')
+      .replace(/\banh\s+tú\b/gi, '')
+      .replace(/\b(?:âm\s+thanh|thành|bảo\s+hành|nhanh|xanh|cạnh|sành|lành|mạnh|khánh|danh)\b/gi, '')
+    if (/(?:^|[^\p{L}])(?:chào\s+anh|dạ\s+anh|anh\s+ơi|anh\s+ạ|anh\s+nhé|cho\s+anh|với\s+anh|của\s+anh|anh\s+cho\s+em|anh\s+nhắn|anh\s+đang|anh\s+muốn|anh\s+cần|anh\s+chờ|nhà\s+anh|dàn\s+anh)(?:$|[^\p{L}])/iu.test(strippedValid)) {
+      return { ok: false, reason: 'WRONG_PRONOUN_USE_BAC' }
+    }
   }
 
   // 2. Kiểm tra giá tiền:
@@ -656,18 +768,20 @@ export function checkReply(reply, {
     .replace(/^(dạ\s+(?:em\s+)?(?:chào|cảm ơn)[^.!?…\n]{1,35})[!]/iu, '$1,') // gộp dấu ! sau lời chào ngắn
 
   const sentences = normalizedForSentenceCount.split(/[.!?…]+/).map(s => s.trim()).filter(Boolean)
-  if (sentences.length > 3) {
+  const maxSentences = isComment ? 2 : 3
+  if (sentences.length > maxSentences) {
     return { ok: false, reason: 'TOO_MANY_SENTENCES_' + sentences.length }
   }
 
-  // 8. Đếm số từ (tối đa 75 từ để chứa đủ câu tư vấn + link lịch trình + link nhóm Zalo)
+  // 8. Đếm số từ (Comment tối đa 45 từ, Messenger tối đa 75 từ)
   const wordCount = trimmed.split(/\s+/).length
-  if (wordCount > 75) {
+  const maxWords = isComment ? 45 : 75
+  if (wordCount > maxWords) {
     return { ok: false, reason: 'TOO_MANY_WORDS_' + wordCount }
   }
 
-  // 9. Kiểm tra câu cụt (phải kết thúc bằng dấu câu hợp lệ hoặc URL)
-  if (!/([.!?…ạa]|https?:\/\/\S+)$/iu.test(trimmed)) {
+  // 9. A2: Kiểm tra câu cụt (phải kết thúc bằng dấu câu hợp lệ hoặc URL, không kết thúc bằng dấu phẩy/dấu hai chấm/từ nối lửng)
+  if (!/([.!?…ạ]|https?:\/\/\S+)$/iu.test(trimmed) || /(?:,|;|:|-|\bvà|\bnhưng|\bđể|\bthì|\bnên|\bhoặc)$/iu.test(trimmed)) {
     return { ok: false, reason: 'INCOMPLETE_PUNCTUATION' }
   }
 
@@ -746,22 +860,18 @@ export async function getAiReply({
       finishReason = cand?.finishReason || 'STOP'
       const rawText = cand?.content?.parts?.[0]?.text?.trim() || ''
 
-      // Parse JSON
-      if (rawText.includes('{')) {
-        try {
-          const jsonStr = rawText.replace(/```json/gi, '').replace(/```/g, '').trim()
-          const parsed = JSON.parse(jsonStr)
-          rawReply = parsed.reply || parsed.message || parsed.phan_hoi || rawText
-        } catch {
-          rawReply = rawText
-        }
-      } else {
-        rawReply = rawText
+      // A2: Parse JSON nghiêm ngặt — không bao giờ trả raw JSON ra cho khách
+      const parsedReply = parseGeminiReplyJson(rawText)
+      if (!parsedReply.ok) {
+        console.warn(`[getAiReply] Lần ${attempt} lỗi parse JSON: ${parsedReply.reason}. Raw: "${maskPhonesInLog(rawText).slice(0, 120)}"`)
+        correctionNote = parsedReply.reason
+        continue
       }
+      rawReply = parsedReply.text
     } catch (apiErr) {
-      console.warn(`[getAiReply] Lỗi gọi Gemini attempt ${attempt}:`, apiErr.message)
+      console.warn(`[getAiReply] Lỗi gọi Gemini attempt ${attempt}:`, maskPhonesInLog(apiErr.message))
       if (attempt === maxRetries) {
-        return { ok: false, handoff: true, reason: 'API_ERROR: ' + apiErr.message }
+        return { ok: false, handoff: true, fallback: TEMPLATES.M23_DU_PHONG_LOI, reason: 'API_ERROR: ' + apiErr.message }
       }
       continue
     }
@@ -772,44 +882,91 @@ export async function getAiReply({
       askedPhoneRecently,
       originalCustomerPhone,
       recentOuts,
-      shouldQualifyBeforePhone: Boolean(qualification?.shouldQualifyBeforePhone)
+      shouldQualifyBeforePhone: Boolean(qualification?.shouldQualifyBeforePhone),
+      isComment: false
     })
 
     if (check.ok) {
       return { ok: true, reply: check.cleanedReply, attempts: attempt }
     }
 
-    console.warn(`[getAiReply] Lần ${attempt} không đạt: ${check.reason}. Nội dung: "${rawReply}"`)
+    // A5: Luôn che số điện thoại trước khi ghi log
+    console.warn(`[getAiReply] Lần ${attempt} không đạt: ${check.reason}. Nội dung: "${maskPhonesInLog(rawReply)}"`)
     correctionNote = check.reason
   }
 
-  // Sau 3 lần vẫn không đạt -> Báo handoff cho anh Tú, KHÔNG gửi tin mặc định
+  // Sau 3 lần vẫn không đạt -> Báo handoff nhân sự kèm câu dự phòng M23_DU_PHONG_LOI
   return {
     ok: false,
     handoff: true,
+    fallback: TEMPLATES.M23_DU_PHONG_LOI,
     reason: `FAILED_AFTER_${maxRetries}_ATTEMPTS: ${correctionNote}`
   }
 }
 
 /**
- * HÀM TƯƠNG THÍCH NGƯỢC CHO aiChat.js VÀ facebookCommentHandler.js
+ * A1: Truyền đầy đủ isComment (và các tùy chọn lọc) xuống checkReply để tách riêng định dạng Comment vs Messenger
  */
-export function verifyAndCleanOutput({ rawReply, finishReason, hasPhone, isComment, recentOuts }) {
-  const result = checkReply(rawReply, { finishReason, hasPhone, recentOuts })
+export function verifyAndCleanOutput({
+  rawReply,
+  finishReason = 'STOP',
+  hasPhone = false,
+  isComment = false,
+  recentOuts = [],
+  forbidLinks = false,
+  strictPronouns = true
+} = {}) {
+  const parsed = parseGeminiReplyJson(rawReply)
+  if (!parsed.ok) {
+    return { ok: false, reason: parsed.reason, fallback: TEMPLATES.M23_DU_PHONG_LOI }
+  }
+  const result = checkReply(parsed.text, {
+    finishReason,
+    hasPhone,
+    isComment: Boolean(isComment),
+    recentOuts,
+    forbidLinks,
+    strictPronouns
+  })
   if (result.ok) {
     return { ok: true, cleanedReply: result.cleanedReply }
   }
   return { ok: false, reason: result.reason, fallback: null }
 }
 
+export const ZALO_LINK_BLOCK = '\n\nBác có thể vào nhóm Zalo này để xem ảnh dàn thực tế và nhận hỗ trợ nhanh (không bắt buộc ạ):\n🔹 https://www.amek.io.vn/zalo'
+
 export const TEMPLATES = {
-  M01_CHAO: 'Dạ em chào bác ạ! Bác đang cần tư vấn dàn karaoke gia đình hay hỗ trợ kỹ thuật căn chỉnh vang vậy bác?',
-  M02_DIA_CHI: 'Dạ em ở Vĩnh Phúc anh nhé. Bác đang ở khu vực nào vậy ạ?',
-  M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em lưu số ${phone} rồi ạ. Lát anh Tú liên hệ với bác ngay, bác vào thêm nhóm Zalo này để tiện gửi ảnh dàn và nhận hỗ trợ nhanh nhé:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`,
-  M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ chuyên gia Tú Audio liên hệ với bác sớm nhất nhé ạ!',
-  M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút chuyên gia Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!',
-  C01_DIA_CHI: 'Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
-  C02_HOI_GIA: 'Dạ bên em có đa dạng cấu hình từ bình dân đến cao cấp đánh căng cho gia đình bác nhé. Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
-  C03_TAN_NHA: 'Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!',
-  C04_KHEN_CAM_ON: 'Dạ em Tú cảm ơn bác nhiều ạ! Chúc bác và gia đình luôn có những giây phút ca hát thật vui vẻ nhé ạ!'
+  M01_CHAO: 'Dạ em chào bác ạ! Bác đang cần hỗ trợ căn chỉnh dàn karaoke hay muốn tư vấn mua mới/nâng cấp dàn vậy bác?',
+  M02_DIA_CHI: 'Dạ bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ ạ. Bác đang ở khu vực nào (tỉnh/huyện) để em báo kỹ thuật sắp xếp cho bác nhé ạ?',
+  M03_HOI_KHU_VUC: 'Dạ bác cho em xin khu vực nhà bác (tỉnh/huyện) để bên em sắp xếp người hỗ trợ gần nhất nhé ạ?',
+  M04_HOI_LOI_DAN: 'Dạ dàn nhà bác đang gặp tình trạng nào ạ? (hú rít / tiếng không hay / mất tiếng / khác)',
+  M05_HOI_NHU_CAU: 'Dạ bác đang muốn mua mới, nâng cấp hay đổi dàn cũ lấy dàn mới ạ? Phòng hát nhà bác khoảng bao nhiêu mét vuông ạ?',
+  M06_XIN_SDT: 'Dạ bác cho em xin số điện thoại để nhân viên Tú Audio gọi tư vấn nhanh cho bác nhé ạ?',
+  M07_NHAC_SDT: 'Dạ em nhắn lại phòng bác đang bận tay ạ. Bác để lại số điện thoại giúp em, bên em sẽ gọi hỗ trợ bác ngay nhé ạ!',
+  M08_SDT_SAI: 'Dạ em chưa đọc được số điện thoại này ạ. Bác nhập lại giúp em số gồm 10 chữ số nhé ạ!',
+  M19_DA_NHAN_SDT: (phone) => `Dạ em cảm ơn bác, em đã lưu số ${phone} rồi ạ. Nhân viên Tú Audio sẽ gọi cho bác trong ít phút nữa nhé ạ!`,
+  M19B_DA_NHAN_SDT_NGOAI_GIO: (phone, gio) => `Dạ em cảm ơn bác, em đã lưu số ${phone} rồi ạ. Hiện đã ngoài giờ làm việc (${gio}), sáng mai nhân viên Tú Audio sẽ gọi cho bác sớm nhất nhé ạ!`,
+  M20_DA_CO_SDT_NHAN_TIEP: 'Dạ em đã ghi nhận thông tin của bác rồi ạ. Bác chờ nhân viên Tú Audio liên hệ với bác sớm nhất nhé ạ!',
+  M23_DU_PHONG_LOI: 'Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút, nhân viên Tú Audio sẽ liên hệ hỗ trợ bác ngay nhé ạ!',
+  C01_DIA_CHI: 'Dạ bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác ạ. Bác nhắn tin riêng cho page, em hỗ trợ bác chi tiết ngay nhé ạ!',
+  C02_HOI_GIA: 'Dạ bên em có nhiều cấu hình từ bình dân đến cao cấp ạ. Bác nhắn tin riêng cho page, em báo cấu hình và giá phù hợp phòng nhà bác nhé ạ!',
+  C03_TAN_NHA: 'Dạ em chào bác ạ! Bác nhắn tin riêng cho page, bên em sắp xếp kỹ thuật hỗ trợ tận nơi cho bác nhé ạ!',
+  C04_KHEN_CAM_ON: 'Dạ em cảm ơn bác nhiều ạ! Chúc bác và gia đình luôn có những giây phút ca hát thật vui vẻ nhé ạ!'
+}
+
+/**
+ * Tạo tin nhắn xác nhận đã nhận SĐT (M19 trong giờ / M19B ngoài giờ)
+ * CHỈ nối ZALO_LINK_BLOCK vào cuối khi và chỉ khi zaloGroupLinkEnabled === true.
+ */
+export function buildPhoneReceivedReply({
+  phone,
+  isWithinWorkingHours = true,
+  workingHoursLabel = FIXED_KNOWLEDGE.workingHoursDefault,
+  zaloGroupLinkEnabled = true
+} = {}) {
+  const base = isWithinWorkingHours
+    ? TEMPLATES.M19_DA_NHAN_SDT(phone)
+    : TEMPLATES.M19B_DA_NHAN_SDT_NGOAI_GIO(phone, workingHoursLabel)
+  return zaloGroupLinkEnabled ? `${base}${ZALO_LINK_BLOCK}` : base
 }

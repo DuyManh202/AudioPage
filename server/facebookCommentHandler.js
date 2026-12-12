@@ -8,6 +8,61 @@ import { recordAiTokenUsage } from './aiUsageTracker.js'
 import { sendAdminPushNotification } from './pushNotifier.js'
 
 /**
+ * Tạo câu trả lời bình luận công khai chuẩn (dùng được độc lập trong kiểm thử Phần F.8)
+ * Khi newLeadFlow = true: TUYỆT ĐỐI KHÔNG gắn link nhóm Zalo hay link /lich-trinh, luôn xưng hô "em – bác", mời nhắn tin riêng.
+ */
+export function selectFastCommentReply(cleanMsg, { newLeadFlow = true } = {}) {
+  const lower = String(cleanMsg || '').toLowerCase().trim()
+  const isScheduleQuery = /(lịch công tác|lịch trình|đặt lịch|bao giờ qua|khi nào qua|khi nào về|bao giờ về|có về\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|có qua\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|lịch đi tỉnh|lich cong tac|dat lich)/i.test(lower)
+  const isTradeInQuery = /(thu cũ|thu mua|đổi mới|lên đời|đổi các|thanh lý|bán lại dàn|thu cu|thu mua|doi moi|len doi|doi cac)/i.test(lower)
+  const isAddressQuery = /(^|[\s,.\-?!])(ở đâu|địa chỉ|chỗ nào|o dau|dia chi)([\s,.\-?!]|$)/i.test(lower)
+  const isPriceQuery = /(^|[\s,.\-?!])(giá|bao nhiêu|nhiêu tiền|báo giá|bao nhieu|nhieu tien)([\s,.\-?!]|$)/i.test(lower) && !/(gia đình|gia dinh|tham gia|đánh giá|danh gia)/i.test(lower)
+  const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong|chỉnh giúp|chinh giup|chỉnh vang|chinh vang|căn chỉnh|can chinh)([\s,.\-?!]|$)/i.test(lower)
+  const isPortableSpeaker = /(loa kéo|loa keo|lò kéo|lo keo|kéo di động)/i.test(lower)
+  const isIbShort = /^(\.+|ib|inbox|qt|quan tâm|quan tam|chấm|cham|tư vấn|tu van|giá|gia|\?+)$/i.test(lower)
+  const isCompliment = !isAddressQuery && !isPriceQuery && !isHomeServiceQuery && !isScheduleQuery && !isTradeInQuery && !isPortableSpeaker &&
+    /(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi|quá hay|chuẩn quá|chuan qua|đỉnh quá|dinh qua|👍+|❤️+|👏+)/i.test(lower)
+
+  const flags = {
+    isScheduleQuery,
+    isTradeInQuery,
+    isAddressQuery,
+    isPriceQuery,
+    isHomeServiceQuery,
+    isPortableSpeaker,
+    isIbShort,
+    isCompliment
+  }
+
+  if (isPortableSpeaker) {
+    return { text: 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo bác ạ. Em cảm ơn bác nhé ạ!', skipAppendLinks: true, flags }
+  }
+  if (isCompliment) {
+    return { text: TEMPLATES.C04_KHEN_CAM_ON, skipAppendLinks: true, flags }
+  }
+  if (isIbShort) {
+    return { text: TEMPLATES.C03_TAN_NHA, skipAppendLinks: true, flags }
+  }
+  if (isAddressQuery) {
+    return { text: TEMPLATES.C01_DIA_CHI, skipAppendLinks: Boolean(newLeadFlow), flags }
+  }
+  if (isPriceQuery) {
+    return { text: TEMPLATES.C02_HOI_GIA, skipAppendLinks: Boolean(newLeadFlow), flags }
+  }
+  if (isScheduleQuery || isHomeServiceQuery) {
+    return { text: TEMPLATES.C03_TAN_NHA, skipAppendLinks: Boolean(newLeadFlow), flags }
+  }
+  if (isTradeInQuery) {
+    return {
+      text: 'Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh bác ạ. Bác nhắn tin riêng cho page, nhân viên Tú Audio xem dàn và báo phương án đổi phù hợp cho bác nhé ạ!',
+      skipAppendLinks: true,
+      flags
+    }
+  }
+  return { text: null, skipAppendLinks: Boolean(newLeadFlow), flags }
+}
+
+/**
  * Xử lý bình luận từ Facebook Webhook (Tự động kéo khách vào Messenger, trả lời cmt và ẩn SĐT)
  */
 export const handleFacebookComment = async ({
@@ -21,7 +76,8 @@ export const handleFacebookComment = async ({
   pageToken,
   graphVersion = 'v19.0',
   apiKey = null,
-  model = 'gemini-3.1-flash-lite'
+  model = 'gemini-3.1-flash-lite',
+  newLeadFlow = null
 }) => {
   try {
     if (!commentId || !message || !pageToken) return { skipped: true, reason: 'missing_params' }
@@ -31,11 +87,19 @@ export const handleFacebookComment = async ({
       return { skipped: true, reason: 'is_page_comment' }
     }
 
-    // Kiểm tra cấu hình test_only trong system_settings
+    // Kiểm tra cấu hình test_only và feature flag NEW_LEAD_FLOW trong system_settings
     let testOnly = false
+    let useNewLeadFlow = typeof newLeadFlow === 'boolean'
+      ? newLeadFlow
+      : String(process.env.NEW_LEAD_FLOW || '').toLowerCase() === 'true'
     try {
-      const s = await query("SELECT value FROM system_settings WHERE `key`='facebook_ai_test_only' LIMIT 1")
-      if (s.rows.length > 0) testOnly = Boolean(s.rows[0].value)
+      const s = await query("SELECT `key`, value FROM system_settings WHERE `key` IN ('facebook_ai_test_only', 'new_lead_flow_enabled')")
+      for (const row of s.rows) {
+        if (row.key === 'facebook_ai_test_only') testOnly = Boolean(row.value)
+        if (row.key === 'new_lead_flow_enabled' && typeof newLeadFlow !== 'boolean') {
+          useNewLeadFlow = Boolean(row.value)
+        }
+      }
     } catch (_) {}
 
     if (testOnly) {
@@ -118,97 +182,60 @@ export const handleFacebookComment = async ({
         tag: `fb-cmt-phone-${detectedPhone}`
       }).catch(() => {})
 
-      // Trả lời công khai dưới comment
-      const publicText = `Dạ em Tú đã nhận được số điện thoại của anh/bác rồi ạ, lát nữa bên em sẽ chủ động gọi điện tư vấn trực tiếp cho anh/bác nhé ạ!`
+      // Trả lời công khai dưới comment (chuẩn xưng hô em - bác, nhân viên Tú Audio)
+      const publicText = 'Dạ em đã nhận được số điện thoại của bác rồi ạ, nhân viên Tú Audio sẽ chủ động gọi điện tư vấn trực tiếp cho bác ngay nhé ạ!'
       await sendPublicCommentReply({ commentId, pageToken, graphVersion, text: publicText }).catch(console.warn)
 
       return { success: true, action: 'PHONE_CAPTURED_AND_HIDDEN', phone: detectedPhone, hasExistingChat }
     }
 
-    // 4. Nếu KHÔNG có SĐT: Áp dụng Kịch bản 2.0 + tích hợp 2 link nhóm Zalo & Lịch trình
-    const COMMENT_SUPPORT_FULL = `Em chào bác ạ! Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
+    // 4. Nếu KHÔNG có SĐT:
+    // Khi NEW_LEAD_FLOW bật: TUYỆT ĐỐI KHÔNG gắn link Zalo / lịch trình trong bình luận, chỉ mời nhắn tin riêng (C01-C04).
+    const COMMENT_SUPPORT_FULL = useNewLeadFlow
+      ? TEMPLATES.C03_TAN_NHA
+      : `Em chào bác ạ! Để được đội kỹ thuật Tú Audio hỗ trợ âm thanh sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
 
-🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo
-🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
-
-Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
-
-    const COMMENT_SUPPORT_CTA_BLOCK = `Để được anh Tú Audio hỗ trợ âm thanh và xếp lịch tận nơi sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:
-
-🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo
-🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh
-
-Bác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
+    const COMMENT_SUPPORT_CTA_BLOCK = `Để được đội kỹ thuật Tú Audio hỗ trợ âm thanh sớm nhất, bác chọn giúp em 1 trong 2 link dưới đây nhé:\n\n🔹 Vào nhóm Zalo hỗ trợ trực tiếp: https://www.amek.io.vn/zalo\n🔹 Xem lịch trình & điền địa điểm, thời gian đặt lịch: https://www.amek.io.vn/lich-trinh\n\nBác cần hỗ trợ thêm cứ nhắn em nhé ạ!`
 
     const appendCommentSupportLinks = (text) => {
       const clean = String(text || '').trim()
       if (!clean) return COMMENT_SUPPORT_FULL
+      if (useNewLeadFlow) return clean
       if ((clean.includes('amek.io.vn/zalo') || clean.includes('zalo.me/g/nkldaegobemzqfzapesn')) && clean.includes('amek.io.vn/lich-trinh')) {
         return clean
       }
       return `${clean}\n\n${COMMENT_SUPPORT_CTA_BLOCK}`
     }
 
-    let publicReplyText = null
-    let skipAppendLinks = false
+    const fastMatch = selectFastCommentReply(cleanMsg, { newLeadFlow: useNewLeadFlow })
+    let publicReplyText = fastMatch.text
+    let skipAppendLinks = fastMatch.skipAppendLinks
+    const {
+      isScheduleQuery,
+      isTradeInQuery,
+      isAddressQuery,
+      isPriceQuery,
+      isHomeServiceQuery,
+      isPortableSpeaker,
+      isIbShort,
+      isCompliment
+    } = fastMatch.flags
 
-    // Nhận diện nhanh các ý định phổ biến trên bình luận (Lịch trình, Thu cũ, Địa chỉ, Giá, Tận nhà, Khen)
-    // SỬ DỤNG RANH GIỚI TỪ \b ĐỂ TRÁNH BẮT NHẦM "gia đình", "tham gia", "đánh giá"...
-    const lower = cleanMsg.toLowerCase()
-    const isScheduleQuery = /(lịch công tác|lịch trình|đặt lịch|bao giờ qua|khi nào qua|khi nào về|bao giờ về|có về\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|có qua\s+[^\s?!.,]{2,}\s*(?:không|ko|k\b)|lịch đi tỉnh|lich cong tac|dat lich)/i.test(lower)
-    const isTradeInQuery = /(thu cũ|thu mua|đổi mới|lên đời|đổi các|thanh lý|bán lại dàn|thu cu|thu mua|doi moi|len doi|doi cac)/i.test(lower)
-    const isAddressQuery = /(^|[\s,.\-?!])(ở đâu|địa chỉ|chỗ nào|o dau|dia chi)([\s,.\-?!]|$)/i.test(lower)
-    const isPriceQuery = /(^|[\s,.\-?!])(giá|bao nhiêu|nhiêu tiền|báo giá|bao nhieu|nhieu tien)([\s,.\-?!]|$)/i.test(lower) && !/(gia đình|gia dinh|tham gia|đánh giá|danh gia)/i.test(lower)
-    const isHomeServiceQuery = /(^|[\s,.\-?!])(tận nhà|tận nơi|về nhà|xuống nhà|đến nhà|có chỉnh không|có làm không|có đi không|co chinh khong|co lam khong|co di khong|chỉnh giúp|chinh giup|chỉnh vang|chinh vang|căn chỉnh|can chinh)([\s,.\-?!]|$)/i.test(lower)
-    const isPortableSpeaker = /(loa kéo|loa keo|lò kéo|lo keo|kéo di động)/i.test(lower)
-    const isIbShort = /^(\.+|ib|inbox|qt|quan tâm|quan tam|chấm|cham|tư vấn|tu van|giá|gia|\?+)$/i.test(lower.trim())
-    const isCompliment = /^(hay quá|cảm ơn|tuyệt vời|đẹp quá|ok shop|cam on|tuyet voi|quá hay|chuẩn quá|chuan qua|đỉnh quá|dinh qua|👍+|❤️+|👏+)$/i.test(lower.trim())
-
-    if (isPortableSpeaker) {
-      publicReplyText = 'Dạ Tú Audio chuyên dàn karaoke gia đình và vang số chứ không làm loa kéo bác ạ. Em cảm ơn bác nhé!'
-      skipAppendLinks = true
-    } else if (isIbShort) {
-      publicReplyText = 'Dạ em Tú Audio đã nhắn tin riêng qua Messenger cho bác rồi ạ, bác kiểm tra hộp thư chờ để em hỗ trợ nhanh nhất nhé!'
-      skipAppendLinks = true
-    } else if (isScheduleQuery || isHomeServiceQuery) {
-      publicReplyText = COMMENT_SUPPORT_FULL
-    } else if (isTradeInQuery) {
-      publicReplyText = `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh ạ. Bác kiểm tra tin nhắn Messenger hoặc đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi (hoặc vào nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo) nhé ạ!`
-      skipAppendLinks = true
-    } else if (isAddressQuery) {
-      publicReplyText = TEMPLATES.C01_DIA_CHI
-    } else if (isPriceQuery) {
-      publicReplyText = TEMPLATES.C02_HOI_GIA
-    } else if (isCompliment) {
-      publicReplyText = TEMPLATES.C04_KHEN_CAM_ON
-      skipAppendLinks = true
-    }
-
-    // Nếu có Gemini API Key và chưa khớp mẫu nhanh, dùng Gemini sinh câu trả lời đúng chuẩn Bản 2.0
+    // Nếu có Gemini API Key và chưa khớp mẫu nhanh, dùng Gemini sinh câu trả lời ngắn gọn chuẩn xưng hô em - bác
     if (!publicReplyText && apiKey) {
       try {
-        const aiPrompt = `Bạn là trợ lý tư vấn âm thanh của Tú Audio (Hotline/Zalo: 0984.259.898).
-Khách hàng vừa để lại BÌNH LUẬN CÔNG KHAI trên bài viết video Facebook của anh Tú:
+        const aiPrompt = `Bạn là trợ lý tư vấn âm thanh của Tú Audio (Cơ sở cố định: Vĩnh Phúc, có đến tận nơi hỗ trợ).
+Khách hàng vừa để lại BÌNH LUẬN CÔNG KHAI trên bài viết Facebook:
 Tên khách: "${userName}"
 Nội dung bình luận: "${cleanMsg}"
 
-NGUYÊN TẮC TƯ VẤN CỦA ANH TÚ (BẮT BUỘC TUÂN THỦ 100%):
-1. PHONG CÁCH: Gần gũi, ngọt ngào, minh bạch, nhiệt tình, xưng "em", gọi "bác" hoặc "anh" (theo tên khách). Tuyệt đối KHÔNG trả lời khô khan hay rập khuôn như robot.
-2. NGUYÊN TẮC ĐỊA CHỈ: Tuyệt đối KHÔNG đọc cả địa chỉ chi tiết "showroom số 220 Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên... có chỗ đỗ ô tô" khiến khách thấy xa xôi rồi bỏ đi. Chỉ cần nói: "Dạ em ở Vĩnh Phúc và có đến tận nơi hỗ trợ các bác nhé", sau đó hỏi khách đang ở khu vực nào và dàn nhà mình đang dùng những thiết bị gì.
-3. CHỦ ĐỘNG TƯ VẤN & XIN ẢNH BỘ DÀN / SĐT ĐỂ HỖ TRỢ:
-   - Khách hỏi căn chỉnh (amply, vang số x5/x12, nâng tiếng, đẩy...): Trả lời bên em có đến tận nơi căn chỉnh cho nhà mình, hỏi dàn đang hát nặng hay rú rít sao, xin khách chụp gửi ảnh bộ dàn qua Messenger hoặc kết bạn Zalo 0984.259.898 để em xem hỗ trợ.
-   - Khách hỏi địa chỉ: Nói em ở Vĩnh Phúc và đến tận nơi hỗ trợ, hỏi khách ở đâu và xin gửi ảnh dàn qua Messenger hoặc Zalo 0984.259.898.
-   - Khách hỏi giá: Trả lời bên em có đủ các dòng phù hợp từng mức đầu tư cho gia đình, hỏi nhu cầu đang tìm thiết bị gì và mời nhắn Messenger/Zalo để em gửi chi tiết.
-   - Khách hỏi lỗi/bệnh âm thanh (hú rít, rè, mất mic): Đồng cảm, giải thích ngắn gọn nguyên nhân và xin ảnh mặt sau/cổng cắm để hướng dẫn.
-   - Khách hỏi thứ tự kết nối / đấu nối bộ dàn có nâng tiếng (mic + vang + nâng tiếng + cục đẩy): BẮT BUỘC trả lời đúng kỹ thuật: "Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ." (Cấm chỉ cắm vang xuống nâng tiếng).
-   - Khách hỏi thu mua dàn âm thanh cũ / thu cũ đổi mới: Khẳng định bên em CÓ nhận thu mua dàn cũ và thu cũ đổi mới, gửi link đăng ký định giá tại https://www.amek.io.vn/thu-cu-doi-moi kèm mời khách gửi ảnh bộ dàn qua Messenger hoặc Zalo 0984.259.898 để em xem định giá hỗ trợ (tuyệt đối cấm từ chối và KHÔNG xin khách để lại SĐT công khai dưới bình luận).
-   - Khách hỏi căn chỉnh tận nhà, thử dàn tại nhà, hoặc hỏi lịch công tác / khi nào qua tỉnh nào / có về tỉnh nào không / muốn đặt lịch: Gửi link xem lịch & đặt lịch trực tiếp tại https://www.amek.io.vn/lich-trinh kèm mời nhắn Messenger hoặc Zalo 0984.259.898 để em sắp xếp lịch (KHÔNG xin khách để lại SĐT công khai dưới bình luận).
-   - Khách hỏi dạy nghề / đào tạo / khóa học / học chỉnh vang: Khẳng định bên em CÓ nhận đào tạo (cấm từ chối), KHÔNG tự tư vấn chi tiết khóa học, mời bác gọi hoặc nhắn trực tiếp Zalo anh Tú 0984.259.898 để anh Tú trao đổi cụ thể.
-   - Khách hỏi mua thiết bị (vang cơ lai số, vang số, loa, đẩy, micro...): Bên em sẵn hàng chính hãng AMEK, Acoustic MMG và đầy đủ hệ sinh thái DBacoustic (vang cơ lai số KM320PLUS / KM350PRO V2, vang số S700 PRO / UK-3000 Pro, đẩy, micro, loa/sub DBacoustic — đã niêm yết giá trên web amek.io.vn, tuyệt đối không tự bịa giá), mời nhắn Messenger hoặc Zalo 0984.259.898 để báo giá tốt nhất (KHÔNG gửi link /lich-trinh khi khách chỉ hỏi mua lẻ).
-4. ĐỘ DÀI & CẤU TRÚC: CHỈ trả lời đúng trọng tâm câu hỏi của khách trong 1 câu ngắn gọn (dưới 30 từ), tình cảm, KHÔNG cần nhắc lại link nhóm Zalo hay link lịch trình (hệ thống sẽ tự động gắn 2 link hỗ trợ ngay bên dưới câu trả lời của bạn).
-5. TUYỆT ĐỐI CẤM: Không bịa giá thiết bị, không tự hẹn giờ qua nhà, không hứa hẹn dứt điểm, không dùng từ "Khách Facebook".
+NGUYÊN TẮC BẮT BUỘC:
+1. XƯNG HÔ: Luôn xưng "em", gọi khách là "bác" (TUYỆT ĐỐI không gọi khách là "anh", không viết "anh Tú Audio hỗ trợ", dùng "đội kỹ thuật Tú Audio" hoặc "nhân viên Tú Audio").
+2. ĐỊA CHỈ CỐ ĐỊNH: Bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ. Không tự bịa địa chỉ khác.
+3. KHÔNG CHÈN LINK VÀ KHÔNG XIN SĐT CÔNG KHAI DƯỚI BÌNH LUẬN: Chỉ trả lời trọng tâm trong 1-2 câu ngắn gọn (dưới 35 từ) và mời bác nhắn tin riêng cho page để nhân viên Tú Audio hỗ trợ chi tiết.
+4. CẤM: Không bịa giá, không hứa hẹn bừa, không xuất JSON hay ký hiệu thừa.
 
-CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT KỲ LỜI DẪN NÀO KHÁC.`
+CHỈ XUẤT RA DUY NHẤT CÂU TRẢ LỜI CÔNG KHAI.`
 
         const safeModel = (!model || model === 'gemini-3.8-flash' || model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') ? 'gemini-3-flash-preview' : model
         const candidateModels = [...new Set([
@@ -262,7 +289,13 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
             const rawAiText = cand?.content?.parts?.[0]?.text?.trim()
             const cleanReply = (txt) => (txt || '').replace(/^\[(PUBLIC|PRIVATE)_REPLY\]\s*:?\s*/gi, '').replace(/^[:\-\s]+/, '').trim()
             const cleaned = cleanReply(rawAiText)
-            const verified = verifyAndCleanOutput({ rawReply: cleaned, finishReason: cand?.finishReason, isComment: true })
+            const verified = verifyAndCleanOutput({
+              rawReply: cleaned,
+              finishReason: cand?.finishReason,
+              isComment: true,
+              forbidLinks: useNewLeadFlow,
+              strictPronouns: true
+            })
             if (verified.ok) {
               publicReplyText = appendCommentSupportLinks(verified.cleanedReply)
               break
@@ -310,9 +343,11 @@ CHỈ XUẤT RA DUY NHẤT 1 CÂU TRẢ LỜI CÔNG KHAI, KHÔNG THÊM BẤT K�
       (isIbShort || isScheduleQuery || isHomeServiceQuery || isTradeInQuery || isAddressQuery || isPriceQuery || cleanMsg.length >= 4)
     )
     if (shouldPullToMessenger) {
-      privateReplyText = inferredProvince?.displayName
-        ? `Dạ em Tú Audio chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Nhà bác ở ${inferredProvince.displayName} dàn đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`
-        : `Dạ em Tú Audio chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Bác đang ở khu vực nào, dàn nhà mình đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`
+      privateReplyText = useNewLeadFlow
+        ? TEMPLATES.M01_CHAO
+        : (inferredProvince?.displayName
+          ? `Dạ em chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Nhà bác ở ${inferredProvince.displayName} dàn đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`
+          : `Dạ em chào bác, thấy bác vừa bình luận trên bài viết nên em nhắn riêng cho tiện ạ. Bác đang ở khu vực nào, dàn nhà bác đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?`)
 
       const privRes = await sendPrivateReply({
         commentId,
