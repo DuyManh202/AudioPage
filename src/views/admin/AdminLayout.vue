@@ -476,7 +476,7 @@
       </Teleport>
 
       <!-- Nội Dung Từng Phân Hệ -->
-      <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage, 'is-hero-bleed': isDashboardPage || isFacebookCarePage }]">
+      <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage, 'is-hero-bleed': isDashboardPage || isFacebookCarePage || isAiChatPage }]">
         <router-view v-slot="{ Component }">
           <Transition name="fade-slide" mode="out-in">
             <component :is="Component" />
@@ -917,7 +917,8 @@ const sidebarCollapsed = ref(false)
 const isFullBleedPage = computed(() => route.path.startsWith('/admin/customer-map'))
 const isDashboardPage = computed(() => route.path === '/admin/dashboard' || route.path === '/admin')
 const isFacebookCarePage = computed(() => route.path.startsWith('/admin/facebook-care'))
-const isMobileImmersiveTop = computed(() => isFullBleedPage.value || isDashboardPage.value || isFacebookCarePage.value)
+const isAiChatPage = computed(() => route.path.startsWith('/admin/ai-chat'))
+const isMobileImmersiveTop = computed(() => isFullBleedPage.value || isDashboardPage.value || isFacebookCarePage.value || isAiChatPage.value)
 
 const festiveIcon = computed(() => {
   switch (festiveStore.effectiveTheme) {

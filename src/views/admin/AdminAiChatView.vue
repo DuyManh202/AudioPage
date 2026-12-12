@@ -1,6 +1,104 @@
 ﻿<template>
   <div class="ai-console-page">
-    <!-- 1. SLIM COMMAND HEADER -->
+    <!-- 0. MOBILE XANH SM HERO HEADER (<= 768px) -->
+    <section class="xsm-ai-hero">
+      <div class="xsm-ai-hero-top">
+        <div class="xsm-ai-brand">
+          <span class="xsm-ai-avatar">
+            <AdminIcon name="bot" :size="20" />
+          </span>
+          <div class="xsm-ai-title-col">
+            <strong>Trợ lý AI</strong>
+            <span
+              class="xsm-ai-state"
+              :class="{
+                'is-danger': !geminiConfigured || quotaData?.liveStatus === 'QUOTA_EXCEEDED' || quotaData?.liveStatus === 'KEY_ERROR'
+              }"
+            >
+              <i></i>
+              <template v-if="!geminiConfigured">Chưa có API Key</template>
+              <template v-else-if="quotaData?.liveStatus === 'QUOTA_EXCEEDED'">Hết hạn mức (429)</template>
+              <template v-else-if="quotaData?.liveStatus === 'KEY_ERROR'">Lỗi API Key</template>
+              <template v-else>{{ activeModel }}</template>
+            </span>
+          </div>
+        </div>
+
+        <div class="xsm-ai-top-btns">
+          <button
+            type="button"
+            class="xsm-ai-circle-btn"
+            @click="showTokenModal = true"
+            aria-label="Cấu hình API Key"
+            title="Cấu hình API Key"
+          >
+            <AdminIcon name="key" :size="17" />
+          </button>
+          <button
+            type="button"
+            class="xsm-ai-circle-btn"
+            :disabled="probingQuota"
+            @click="loadAiQuota(true)"
+            aria-label="Kiểm tra hạn mức Gemini"
+            title="Đo thực tế các model Gemini"
+          >
+            <AdminIcon name="sync" :size="17" :class="{ spinning: probingQuota }" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Khung kính mờ 3 chỉ số nhanh -->
+      <div class="xsm-ai-glass-stats">
+        <div class="xsm-ai-stat">
+          <span>Kênh bật</span>
+          <strong>{{ activeChannelsCount }}/3 kênh</strong>
+        </div>
+        <div class="xsm-ai-stat-div"></div>
+        <div class="xsm-ai-stat">
+          <span>Lượt gọi (RPD)</span>
+          <strong>{{ quotaData?.usage?.dailyPct ?? 0 }}%</strong>
+        </div>
+        <div class="xsm-ai-stat-div"></div>
+        <div class="xsm-ai-stat">
+          <span>Kịch bản</span>
+          <strong>{{ activeRulesCount }}/{{ trainingRules.length }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Thanh chuyển 3 phân mục nổi tràn mép kiểu Xanh SM (Mobile) -->
+    <nav class="xsm-ai-seg-nav" aria-label="Phân mục Trợ lý AI">
+      <button
+        type="button"
+        class="xsm-ai-seg-btn"
+        :class="{ active: mobileSection === 'control' }"
+        @click="selectMobileSection('control')"
+      >
+        <AdminIcon name="sparkles" :size="15" />
+        <span>Điều khiển</span>
+      </button>
+      <button
+        type="button"
+        class="xsm-ai-seg-btn"
+        :class="{ active: mobileSection === 'training' }"
+        @click="selectMobileSection('training')"
+      >
+        <AdminIcon name="edit" :size="15" />
+        <span>Kịch bản</span>
+        <span class="xsm-seg-badge">{{ trainingRules.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="xsm-ai-seg-btn"
+        :class="{ active: mobileSection === 'testing' }"
+        @click="selectMobileSection('testing')"
+      >
+        <AdminIcon name="message" :size="15" />
+        <span>Thử Bot</span>
+      </button>
+    </nav>
+
+    <!-- 1. SLIM COMMAND HEADER (Desktop) -->
     <header class="ai-hero-bar">
       <div class="ai-hero-left">
         <div class="ai-hero-title-row">
@@ -46,12 +144,12 @@
     </header>
 
     <!-- 2. TOP 2-COLUMN BENTO CONTROL & TELEMETRY -->
-    <section class="ai-bento-grid">
+    <section class="ai-bento-grid" :class="{ 'is-mob-hidden': mobileSection !== 'control' }">
       <!-- BENTO LEFT: 3-CHANNEL AI SWITCHES -->
       <article class="bento-card channels-card">
         <div class="bento-card-head">
           <div class="bento-head-title">
-            <span class="bento-icon-badge amber">⚡</span>
+            <span class="bento-icon-badge amber"><AdminIcon name="sparkles" :size="18" /></span>
             <div>
               <h2>Kênh Vận Hành AI</h2>
               <p>Bật / tắt phản hồi tự động độc lập từng kênh</p>
@@ -65,7 +163,7 @@
         <div class="channels-list">
           <!-- Channel 1: Website -->
           <div class="channel-row" :class="{ active: webAiEnabled }">
-            <div class="channel-icon" :class="{ on: webAiEnabled }">🌐</div>
+            <div class="channel-icon is-web" :class="{ on: webAiEnabled }"><AdminIcon name="globe" :size="18" /></div>
             <div class="channel-meta">
               <div class="channel-title-line">
                 <strong>Chatbot Website</strong>
@@ -93,13 +191,13 @@
 
           <!-- Channel 2: Messenger -->
           <div class="channel-row" :class="{ active: facebookAiEnabled }">
-            <div class="channel-icon" :class="{ on: facebookAiEnabled }">💬</div>
+            <div class="channel-icon is-msg" :class="{ on: facebookAiEnabled }"><AdminIcon name="message" :size="18" /></div>
             <div class="channel-meta">
               <div class="channel-title-line">
                 <strong>AI Messenger Fanpage</strong>
                 <span class="channel-tag">Inbox</span>
               </div>
-              <p>Tự động phản hồi tin nhắn khách mới, xin SĐT và nhường khi người thật chat.</p>
+              <p>Tự động hỏi khu vực, vấn đề dàn, xin SĐT và nhường khi người thật chat.</p>
             </div>
             <div class="channel-switch-col">
               <button
@@ -121,13 +219,13 @@
 
           <!-- Channel 3: Facebook Comments -->
           <div class="channel-row" :class="{ active: facebookCommentAiEnabled }">
-            <div class="channel-icon" :class="{ on: facebookCommentAiEnabled }">📝</div>
+            <div class="channel-icon is-cmt" :class="{ on: facebookCommentAiEnabled }"><AdminIcon name="edit" :size="18" /></div>
             <div class="channel-meta">
               <div class="channel-title-line">
                 <strong>AI Bình Luận Fanpage</strong>
                 <span class="channel-tag">Comment</span>
               </div>
-              <p>Tự ẩn bình luận chứa SĐT và trả lời kèm 2 link Nhóm Zalo &amp; Lịch trình.</p>
+              <p>Tự ẩn bình luận chứa SĐT chống cướp khách và phản hồi khách hàng.</p>
             </div>
             <div class="channel-switch-col">
               <button
@@ -153,7 +251,7 @@
       <article class="bento-card quota-card">
         <div class="bento-card-head">
           <div class="bento-head-title">
-            <span class="bento-icon-badge blue">📊</span>
+            <span class="bento-icon-badge blue"><AdminIcon name="trend-up" :size="18" /></span>
             <div>
               <div class="quota-title-inline">
                 <h2>Hạn Mức Token &amp; Model</h2>
@@ -298,10 +396,31 @@
           <span>Đang tải dữ liệu hạn mức Gemini từ máy chủ...</span>
         </div>
       </article>
+
+      <!-- MOBILE QUICK CONFIG CARD (API KEY + WEB) -->
+      <article class="bento-card xsm-key-card">
+        <button type="button" class="xsm-config-row" @click="showTokenModal = true">
+          <span class="xsm-cfg-ico ms-teal"><AdminIcon name="key" :size="18" /></span>
+          <div class="xsm-cfg-copy">
+            <strong>Google Gemini API Key</strong>
+            <small class="mono-key">{{ hasKey ? (maskedKey || 'Đã cấu hình') : 'Chưa nhập khóa API' }}</small>
+          </div>
+          <span class="xsm-cfg-pill">{{ hasKey ? 'Đổi Key' : 'Nhập Key' }}</span>
+        </button>
+
+        <a href="/" target="_blank" rel="noopener" class="xsm-config-row">
+          <span class="xsm-cfg-ico ms-blue"><AdminIcon name="globe" :size="18" /></span>
+          <div class="xsm-cfg-copy">
+            <strong>Xem Chatbot trên Website</strong>
+            <small>Mở giao diện khách hàng amek.io.vn</small>
+          </div>
+          <AdminIcon name="chevron-right" :size="17" class="xsm-cfg-arrow" />
+        </a>
+      </article>
     </section>
 
     <!-- 3. UNIFIED WORKSPACE SHELL (TRAINING HUB + TEST CONSOLE) -->
-    <section class="ai-workspace-shell">
+    <section class="ai-workspace-shell" :class="{ 'is-mob-hidden': mobileSection === 'control' }">
       <!-- Unified Topbar: Segmented Tabs Left + Contextual Actions Right -->
       <div class="workspace-topbar">
         <div class="segmented-tabs" role="tablist">
@@ -793,6 +912,14 @@ const inputTest = ref('')
 const testMessagesContainer = ref(null)
 
 const activeTab = ref('training')
+const mobileSection = ref('control')
+
+const selectMobileSection = (sec) => {
+  mobileSection.value = sec
+  if (sec === 'training' || sec === 'testing') {
+    activeTab.value = sec
+  }
+}
 
 const PERSONA_TYPES = [
   { value: 'HU_RIT_THAT_VONG', label: '1. Đau khổ vì hú rít / mua đi bán lại', shortLabel: 'Hú rít / Thất vọng', class: 'red' },
@@ -2967,6 +3094,22 @@ const sendTestMessage = async () => {
   border-top: 1px solid #f1f5f9;
 }
 
+/* ===== MOBILE-ONLY ELEMENTS (HIDDEN ON DESKTOP) ===== */
+.xsm-ai-hero,
+.xsm-ai-seg-nav,
+.xsm-key-card {
+  display: none;
+}
+
+@keyframes xsmSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spinning {
+  animation: xsmSpin 0.9s linear infinite;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 1260px) {
   .ai-bento-grid {
@@ -2988,9 +3131,741 @@ const sendTestMessage = async () => {
   }
 }
 
+/* ===== XANH SM MOBILE EXPERIENCE (<= 768px) ===== */
+@media (max-width: 768px) {
+  .ai-console-page {
+    background: #f2f5f8;
+    min-height: 100vh;
+    padding: 0 0 calc(92px + env(safe-area-inset-bottom, 0px));
+    gap: 0;
+  }
+
+  .ai-hero-bar {
+    display: none !important;
+  }
+
+  .is-mob-hidden {
+    display: none !important;
+  }
+
+  /* 1. Teal Curved Xanh SM Hero */
+  .xsm-ai-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: linear-gradient(155deg, #00b1a9 0%, #008f88 62%, #007771 100%);
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 46px;
+    border-radius: 0 0 28px 28px;
+    color: #ffffff;
+    position: relative;
+  }
+
+  .xsm-ai-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .xsm-ai-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .xsm-ai-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .xsm-ai-title-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .xsm-ai-title-col strong {
+    font-size: 1.08rem;
+    font-weight: 850;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+
+  .xsm-ai-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .xsm-ai-state i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #6ee7b7;
+    box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.28);
+    flex-shrink: 0;
+  }
+
+  .xsm-ai-state.is-danger i {
+    background: #fca5a5;
+    box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.3);
+  }
+
+  .xsm-ai-top-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .xsm-ai-circle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+  }
+
+  .xsm-ai-circle-btn:disabled {
+    opacity: 0.65;
+  }
+
+  .xsm-ai-glass-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 18px;
+    padding: 11px 12px;
+    backdrop-filter: blur(10px);
+  }
+
+  .xsm-ai-stat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .xsm-ai-stat span {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  .xsm-ai-stat strong {
+    font-size: 0.96rem;
+    font-weight: 850;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+  }
+
+  .xsm-ai-stat-div {
+    width: 1px;
+    height: 26px;
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  /* 2. Floating 3-Tab Pill Bar Overlapping Hero */
+  .xsm-ai-seg-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin: -26px 14px 14px;
+    padding: 5px;
+    background: #ffffff;
+    border-radius: 18px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    position: relative;
+    z-index: 6;
+  }
+
+  .xsm-ai-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 40px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 13px;
+    background: transparent;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 750;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .xsm-ai-seg-btn.active {
+    background: #00b1a9;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 177, 169, 0.3);
+  }
+
+  .xsm-seg-badge {
+    font-size: 0.67rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .xsm-ai-seg-btn.active .xsm-seg-badge {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+
+  /* 3. Borderless Xanh SM Cards (Điều khiển Tab) */
+  .ai-bento-grid {
+    padding: 0 14px;
+    gap: 12px;
+  }
+
+  .bento-card {
+    border: none;
+    border-radius: 20px;
+    padding: 15px 14px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+  }
+
+  .bento-card-head {
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .bento-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: none;
+  }
+
+  .bento-icon-badge.amber {
+    background: #e6f8f7;
+    color: #00948d;
+  }
+
+  .bento-icon-badge.blue {
+    background: #ebf4ff;
+    color: #2563eb;
+  }
+
+  .bento-head-title h2 {
+    font-size: 0.94rem;
+    font-weight: 800;
+  }
+
+  .bento-head-title p {
+    font-size: 0.72rem;
+  }
+
+  .bento-count-chip {
+    font-size: 0.7rem;
+    padding: 4px 9px;
+    border: none;
+  }
+
+  .bento-count-chip.all-on {
+    background: #e6f8f7;
+    color: #00827c;
+  }
+
+  /* Clean Flat Channel Rows */
+  .channels-list {
+    gap: 0;
+  }
+
+  .channel-row {
+    border: none !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 12px 2px !important;
+    gap: 11px;
+  }
+
+  .channel-row:first-child {
+    padding-top: 4px !important;
+  }
+
+  .channel-row:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  .channel-row.active {
+    background: transparent !important;
+  }
+
+  .channel-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    border: none !important;
+    background: #f1f5f9 !important;
+    color: #64748b !important;
+  }
+
+  .channel-icon.is-web.on {
+    background: #e6f8f7 !important;
+    color: #00948d !important;
+  }
+
+  .channel-icon.is-msg.on {
+    background: #ebf4ff !important;
+    color: #2563eb !important;
+  }
+
+  .channel-icon.is-cmt.on {
+    background: #f3ecff !important;
+    color: #7c3aed !important;
+  }
+
+  .channel-title-line strong {
+    font-size: 0.87rem;
+    font-weight: 800;
+  }
+
+  .channel-tag {
+    font-size: 0.64rem;
+    padding: 2px 6px;
+    background: #f2f5f8;
+    color: #475569;
+    border: none;
+  }
+
+  .channel-meta p {
+    font-size: 0.74rem;
+    line-height: 1.38;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  .ios-switch.checked {
+    background: #00b1a9 !important;
+  }
+
+  .switch-state.on {
+    color: #00948d !important;
+    font-size: 0.65rem;
+  }
+
+  .switch-state.off {
+    font-size: 0.65rem;
+  }
+
+  /* Quota Card Mobile */
+  .quota-card .bento-card-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .quota-card .ai-btn-sm {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: #e6f8f7;
+    border: none;
+    color: #00827c;
+    font-size: 0.73rem;
+    font-weight: 800;
+    margin-left: auto;
+  }
+
+  .metrics-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .metric-box {
+    border: none;
+    background: #f7f9fb;
+    border-radius: 16px;
+    padding: 11px;
+  }
+
+  .metric-label {
+    font-size: 0.69rem;
+  }
+
+  .metric-big-num strong {
+    font-size: 1.08rem;
+  }
+
+  .metric-big-num span {
+    font-size: 0.67rem;
+  }
+
+  .metric-bar-fill.fill-ok {
+    background: #00b1a9;
+  }
+
+  .metric-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 0.66rem;
+  }
+
+  .model-matrix-wrap {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .model-matrix {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+
+  .model-tile {
+    border-radius: 14px;
+    padding: 9px 10px;
+  }
+
+  .model-tile.is-active {
+    border-color: #00b1a9;
+    background: #f0fdfa;
+  }
+
+  .model-select-btn {
+    background: #00b1a9;
+    border-radius: 999px;
+  }
+
+  .model-fallback-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    background: #f7f9fb;
+    border: none;
+    border-radius: 14px;
+    padding: 11px 12px;
+  }
+
+  .text-action-link {
+    color: #00948d;
+    font-weight: 800;
+  }
+
+  /* Quick Config Card (API Key + Web) */
+  .xsm-key-card {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0 !important;
+    overflow: hidden;
+  }
+
+  .xsm-config-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 13px 15px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+    text-decoration: none;
+    color: #0f172a;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .xsm-config-row:last-child {
+    border-bottom: none;
+  }
+
+  .xsm-cfg-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .xsm-cfg-ico.ms-teal {
+    background: #e6f8f7;
+    color: #00948d;
+  }
+
+  .xsm-cfg-ico.ms-blue {
+    background: #ebf4ff;
+    color: #2563eb;
+  }
+
+  .xsm-cfg-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .xsm-cfg-copy strong {
+    font-size: 0.86rem;
+    font-weight: 750;
+    color: #0f172a;
+  }
+
+  .xsm-cfg-copy small {
+    font-size: 0.72rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .xsm-cfg-copy small.mono-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .xsm-cfg-pill {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #00827c;
+    background: #e6f8f7;
+    padding: 6px 12px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .xsm-cfg-arrow {
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+
+  /* 4. Workspace Tabs (Kịch bản & Thử Bot) */
+  .ai-workspace-shell {
+    margin: 0 14px;
+    border: none;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+    overflow: hidden;
+  }
+
+  .workspace-topbar {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+  }
+
+  .workspace-topbar .segmented-tabs {
+    display: none;
+  }
+
+  .workspace-actions {
+    width: 100%;
+    display: flex;
+    gap: 7px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .workspace-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-actions .ai-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .workspace-actions .ai-btn-primary {
+    background: #00b1a9;
+    border-color: #00b1a9;
+  }
+
+  .workspace-body {
+    padding: 13px;
+  }
+
+  .training-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+
+  .training-kpi-group {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .training-filter-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filter-search-wrap {
+    grid-column: 1 / -1;
+  }
+
+  .filter-select,
+  .filter-search-input {
+    width: 100%;
+    height: 38px;
+    border-radius: 12px;
+    background: #f2f5f8;
+    border: 1px solid transparent;
+    font-size: 0.8rem;
+  }
+
+  .rules-grid {
+    gap: 10px;
+  }
+
+  .rule-card {
+    border: none;
+    background: #f8fafc;
+    border-radius: 16px;
+    padding: 13px;
+    box-shadow: none;
+  }
+
+  .rule-quote-box {
+    background: #ffffff;
+    border-radius: 12px;
+    border: none;
+  }
+
+  /* Testing Console Mobile */
+  .testing-body {
+    padding: 12px;
+  }
+
+  .chat-panel {
+    border: none;
+    border-radius: 16px;
+    background: #f7f9fb;
+  }
+
+  .chat-scenarios-bar {
+    padding: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .scenarios-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .scenarios-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scenario-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+  }
+
+  .chat-viewport {
+    height: 320px;
+    padding: 12px;
+  }
+
+  .chat-row.is-user .chat-bubble {
+    background: #00b1a9;
+  }
+
+  .chat-composer {
+    padding: 10px;
+    background: #ffffff;
+    border-top: 1px solid #eef2f6;
+  }
+
+  .chat-composer input {
+    border-radius: 999px;
+    background: #f2f5f8;
+    border: none;
+    padding: 0 14px;
+    height: 40px;
+  }
+
+  .chat-composer .ai-btn-primary {
+    border-radius: 999px;
+    height: 40px;
+    background: #00b1a9;
+    border-color: #00b1a9;
+    padding: 0 16px;
+  }
+
+  .guardrails-panel {
+    border: none;
+    background: #f7f9fb;
+    border-radius: 16px;
+    padding: 13px;
+  }
+
+  .guardrail-card {
+    border: none;
+    border-radius: 14px;
+    background: #ffffff;
+  }
+
+  .form-two-col,
+  .specs-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-gen-row {
+    flex-direction: column;
+  }
+}
+
 @media (max-width: 640px) {
-  .metrics-pair,
-  .model-matrix,
   .form-two-col,
   .specs-strip {
     grid-template-columns: 1fr;
@@ -3002,14 +3877,6 @@ const sendTestMessage = async () => {
 
   .ai-gen-row {
     flex-direction: column;
-  }
-
-  .workspace-topbar {
-    padding: 12px 14px;
-  }
-
-  .workspace-body {
-    padding: 14px;
   }
 }
 </style>
