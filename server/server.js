@@ -7410,18 +7410,26 @@ app.post('/api/v1/admin/security/unban-ip', authenticateAdmin, authorizeRoles('S
 // Đăng ký API Lịch Công Tác & Đặt Lịch Hẹn (Work Schedule & Google Calendar Sync)
 registerScheduleRoutes(app, { query, jwtSecret: JWT_SECRET })
 
-// Tự động nhắc khéo ĐÚNG 1 LẦN sau 25 phút nếu khách im lặng sau Nhịp 1 chưa để lại SĐT
-// Chỉ chạy trong khung giờ 08:00 - 21:30 giờ Việt Nam, trong cửa sổ 24h Meta, dừng nếu nhân sự thật đã nhắn
+// Tự động nhắc khéo ĐÚNG 1 LẦN sau 20-30 phút nếu khách im lặng chưa để lại SĐT
+// - Khi NEW_LEAD_FLOW bật (mặc định REMINDER_24_7 = true): chạy 24/24 giờ (kể cả ban đêm), miễn còn trong cửa sổ 24h Meta & nhân viên chưa nhắn tay.
+// - Khi NEW_LEAD_FLOW tắt (luồng cũ) hoặc REMINDER_24_7 = false: chỉ chạy khung giờ 08:00 - 21:30 giờ Việt Nam.
 let fbFollowUpInFlight = false
 const runFacebookIdleFollowUp = async () => {
   if (fbFollowUpInFlight || !isFacebookMessengerConfigured()) return
   const aiEnabled = await isFacebookAiEnabled()
   if (!aiEnabled) return
 
-  // Kiểm tra khung giờ Việt Nam (UTC+7): chỉ gửi từ 08:00 đến 21:30
-  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000)
-  const vnMinutes = vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()
-  if (vnMinutes < 8 * 60 || vnMinutes > 21 * 60 + 30) return
+  const useNewLeadFlow = await isNewLeadFlowEnabled()
+  const reminder24x7 = typeof process.env.REMINDER_24_7 === 'string' && process.env.REMINDER_24_7.trim() !== ''
+    ? process.env.REMINDER_24_7.trim().toLowerCase() === 'true'
+    : useNewLeadFlow
+
+  // Nếu tắt chế độ 24/7 thì chỉ gửi trong khung 08:00 - 21:30 giờ Việt Nam
+  if (!reminder24x7) {
+    const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000)
+    const vnMinutes = vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()
+    if (vnMinutes < 8 * 60 || vnMinutes > 21 * 60 + 30) return
+  }
 
   fbFollowUpInFlight = true
   const leaseKey = '__lease_fb_idle_followup'
@@ -7431,7 +7439,6 @@ const runFacebookIdleFollowUp = async () => {
     if (!leaseOwner) return
 
     const testOnly = await isFacebookAiTestOnly()
-    const useNewLeadFlow = await isNewLeadFlowEnabled()
     await ensureLeadFlowColumns(query)
     const minWaitMinutes = useNewLeadFlow ? 20 : 25
     const cutoffMinIso = new Date(Date.now() - minWaitMinutes * 60 * 1000).toISOString()

@@ -299,8 +299,17 @@ await runCase('4', 'Khách im lặng: nhắc đúng 1 lần M07, không nhắc l
   assert.equal(humanReplied.shouldSend, false)
   assert.equal(humanReplied.reason, 'HUMAN_STAFF_REPLIED')
 
+  // Kiểm tra chạy 24/24 vào ban đêm (02:15 sáng giờ VN = 19:15 UTC)
+  const nightVn = new Date('2026-12-12T19:15:00.000Z')
+  const nightBot25m = { direction: 'OUT', created_by: 'AI Tú Audio', created_at: new Date(nightVn.getTime() - 25 * 60000).toISOString() }
+  const nightInbound30m = new Date(nightVn.getTime() - 30 * 60000).toISOString()
+  const nightEligible = evaluateReminderEligibility({ latestMsg: nightBot25m, lastInboundAt: nightInbound30m, hasPhone: false, daNhac: false, hasHumanReply: false, now: nightVn })
+  assert.equal(nightEligible.shouldSend, true, 'Tin nhắc M07 phải chạy 24/24 kể cả 02:15 sáng VN')
+  assert.equal(nightEligible.reply, TEMPLATES.M07_NHAC_SDT)
+
   log(`[Sau 15p] shouldSend=${tooEarly.shouldSend} (${tooEarly.reason})`)
   log(`[Sau 25p, da_nhac=false] shouldSend=${eligible.shouldSend} -> Bot gửi: "${eligible.reply}" (đánh dấu da_nhac=true)`)
+  log(`[Ban đêm 02:15 VN, sau 25p] shouldSend=${nightEligible.shouldSend} -> Bot gửi: "${nightEligible.reply}"`)
   log(`[Kiểm tra lại khi da_nhac=true] shouldSend=${secondTry.shouldSend} (${secondTry.reason})`)
   log(`[Quá cửa sổ 24h] shouldSend=${expired24h.shouldSend} (${expired24h.reason})`)
   log(`[Nhân viên đã nhắn tay] shouldSend=${humanReplied.shouldSend} (${humanReplied.reason})`)
