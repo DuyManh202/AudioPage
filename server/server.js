@@ -11,7 +11,7 @@ import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
 import { handleFacebookComment, deleteFacebookComment } from './facebookCommentHandler.js'
-import { getAiReply, checkReply, buildGeminiPromptV2, extractPhoneNumber, validateVietnamesePhone, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA } from './aiConsultantV2.js'
+import { getAiReply, checkReply, buildGeminiPromptV2, analyzeFacebookCustomerSlots, buildMissingInfoQuestion, extractPhoneNumber, validateVietnamesePhone, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA } from './aiConsultantV2.js'
 import { getAiPsychologicalTrainingContext, clearAiPsychologicalTrainingCache } from './aiPsychologicalTraining.js'
 import { extractCustomerInterest } from './interestExtractor.js'
 import { dispatchOtpEmail, maskEmail } from './emailService.js'
@@ -1616,9 +1616,26 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
         const hasZaloGroupInHistory = realMsgs.some(
           m => m.direction === 'OUT' && /(amek\.io\.vn\/zalo|zalo\.me\/g\/nkldaegobemzqfzapesn)/i.test(m.body || '')
         )
-        reply = hasZaloGroupInHistory
-          ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Bác chờ chút anh Tú sẽ liên hệ trực tiếp với bác ngay nhé!`
-          : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Lát anh Tú sẽ gọi trao đổi trực tiếp, bác bấm nút bên dưới để vào nhóm Zalo kỹ thuật Tú Audio gửi ảnh dàn trước cũng được ạ:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`
+        const slotsOnPhone = analyzeFacebookCustomerSlots({
+          customer,
+          realMsgs,
+          latestText,
+          hasPhone: true,
+          findProvinceFn: findProvince
+        })
+        const missingAfterPhoneQ = (!slotsOnPhone.hasArea || (!slotsOnPhone.hasProblem && !slotsOnPhone.hasSupportNeed)) && !slotsOnPhone.alreadyAskedQualification
+          ? buildMissingInfoQuestion(slotsOnPhone)
+          : ''
+
+        if (missingAfterPhoneQ) {
+          reply = hasZaloGroupInHistory
+            ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ! ${missingAfterPhoneQ} Để em ghi chú trước cho anh Tú gọi tư vấn chuẩn luôn nhé!`
+            : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ! ${missingAfterPhoneQ} Bác tiện thì vào thêm nhóm Zalo kỹ thuật Tú Audio gửi ảnh dàn trước nhé:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`
+        } else {
+          reply = hasZaloGroupInHistory
+            ? `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Bác chờ chút anh Tú sẽ liên hệ trực tiếp với bác ngay nhé!`
+            : `Dạ em cảm ơn ${customer.customer_name || 'bác'}, em lưu số ${newlyProvidedPhone} rồi ạ. Lát anh Tú sẽ gọi trao đổi trực tiếp, bác bấm nút bên dưới để vào nhóm Zalo kỹ thuật Tú Audio gửi ảnh dàn trước cũng được ạ:\n🔹 Nhóm Zalo Tú Audio: https://www.amek.io.vn/zalo`
+        }
       }
     } else if (isHumanStaffActive) {
       // Nhân viên thật đang chat -> Nhường quyền hoàn toàn
@@ -1643,6 +1660,47 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
       (newlyProvidedPhone && /^0[235789]/.test(newlyProvidedPhone))
     )
 
+    // PHÂN TÍCH 4 Ô THÔNG TIN KHÁCH HÀNG (Khu vực / Vấn đề dàn / Nhu cầu hỗ trợ / SĐT)
+    const qualification = analyzeFacebookCustomerSlots({
+      customer,
+      realMsgs,
+      latestText,
+      hasPhone: hasKnownPhone,
+      findProvinceFn: findProvince
+    })
+    const missingInfoQuestion = buildMissingInfoQuestion(qualification)
+
+    // Tự động lưu Khu vực / Tỉnh thành mới trích xuất được từ chat khách lên Hồ sơ & Bản đồ khách hàng
+    if (qualification.hasArea && Number(customer.location_manually_set || 0) !== 1) {
+      const needProvUpdate = Boolean(qualification.detectedProvince && !customer.province)
+      const needAddrUpdate = Boolean(qualification.areaLabel && !customer.address)
+      if (needProvUpdate || needAddrUpdate) {
+        await query(
+          `UPDATE facebook_care_customers
+           SET province = COALESCE(NULLIF(province, ''), $1),
+               location_lat = COALESCE(location_lat, $2),
+               location_lng = COALESCE(location_lng, $3),
+               address = COALESCE(NULLIF(address, ''), $4),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $5`,
+          [
+            qualification.detectedProvince?.displayName || null,
+            qualification.detectedProvince?.lat || null,
+            qualification.detectedProvince?.lng || null,
+            qualification.areaLabel || null,
+            customerId
+          ]
+        ).catch(() => {})
+        const leadPhoneKey = newlyProvidedPhone || (isCustomerPhoneValid ? cleanCustomerPhone : '')
+        if (leadPhoneKey) {
+          await query(
+            `UPDATE leads SET address = COALESCE(NULLIF(address, ''), $1), updated_at = CURRENT_TIMESTAMP WHERE phone = $2`,
+            [qualification.areaLabel || qualification.detectedProvince?.displayName || null, leadPhoneKey]
+          ).catch(() => {})
+        }
+      }
+    }
+
     // Tính askedPhoneRecently và alreadySentZaloGroup để vừa xin số vừa gửi link nhóm Zalo không bị spam lặp
     const recentOutMessages = realMsgs.filter(m => m.direction === 'OUT').slice(-3)
     const askedPhoneRecently = recentOutMessages.some(m =>
@@ -1653,68 +1711,87 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
     )
     const ZALO_GROUP_URL = 'https://www.amek.io.vn/zalo'
 
-    // 2.5 FAST-PATH MESSENGER (0 lượt gọi Gemini, phản hồi < 0.2s cho các câu hỏi rõ ý định & bảo vệ quota Free Tier)
-    if (!reply && latestText && !latestText.startsWith('[Khách gửi')) {
+    // 2.5 FAST-PATH MESSENGER (0 lượt gọi Gemini, phản hồi < 0.2s — tuân thủ luồng 2 nhịp: hỏi khu vực + vấn đề trước, tin sau mới xin số)
+    if (!reply && latestText) {
       const normText = latestText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim()
       const asksPrice = /(gia bao nhieu|bao nhieu tien|nhieu tien|phi bao nhieu|gia sao|bao gia|\bgia\b)/.test(normText) && !/(danh gia|tham gia|gia dinh)/.test(normText)
+      const isGreetingOrIcon = (
+        latestText.startsWith('[Khách gửi icon') ||
+        latestText.includes('👍') ||
+        /^(alo+|chao(\s+(shop|em|anh|ad|ban|tu|bac))?|xin chao|hi+|hello|bat dau|tu van|tu van giup( minh| em)?)$/.test(normText)
+      )
       let fastCandidate = ''
 
-      if (
-        normText.includes('day nghe') || normText.includes('hoc nghe') || normText.includes('dao tao') ||
-        normText.includes('khoa hoc') || normText.includes('hoc vien') || normText.includes('theo hoc') ||
-        normText.includes('hoc chinh vang') || normText.includes('day chinh vang') ||
-        normText.includes('hoc am thanh') || normText.includes('day am thanh') ||
-        normText.includes('hoc sua') || normText.includes('nhan hoc')
-      ) {
-        fastCandidate = hasKnownPhone
-          ? 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi với bác chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi hoặc nhắn trực tiếp Zalo anh Tú 0984.259.898 để trao đổi cụ thể nhé!'
-          : 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi/nhắn Zalo trực tiếp anh Tú 0984.259.898 hoặc nhắn em xin số Zalo để anh Tú liên hệ lại nhé!'
-      } else if (
-        normText.includes('nang tieng') &&
-        (normText.includes('thu tu') || normText.includes('ket noi') || normText.includes('dau noi') || normText.includes('cach dau') || normText.includes('cach cam') || (normText.includes('vang') && (normText.includes('day') || normText.includes('mic'))))
-      ) {
-        fastCandidate = 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
-      } else if (
-        normText.includes('thu cu') || normText.includes('thu mua') || normText.includes('doi moi') || normText.includes('doi cac') || normText.includes('len doi') || normText.includes('thanh ly')
-      ) {
-        fastCandidate = hasKnownPhone
-          ? `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác gửi ảnh bộ dàn vào nhóm Zalo hoặc điền nhanh trên web để anh Tú xem và định giá giúp bác ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Gửi ảnh định giá: https://www.amek.io.vn/thu-cu-doi-moi`
-          : `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác nhắn em xin số Zalo để anh Tú xem dàn và báo giá sát nhất cho mình ạ.\n\nBác tiện thì vào nhóm Zalo hoặc điền nhanh tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Định giá thu cũ: https://www.amek.io.vn/thu-cu-doi-moi`
-      } else if (
-        normText.includes('lich cong tac') || normText.includes('lich trinh') || normText.includes('dat lich') ||
-        normText.includes('bao gio qua') || normText.includes('khi nao qua') || normText.includes('khi nao den') ||
-        normText.includes('bao gio den') || normText.includes('thu tai nha') || normText.includes('thu dan tai nha') ||
-        normText.includes('mang dan den nha') || normText.includes('hat thu tai nha')
-      ) {
-        fastCandidate = hasKnownPhone
-          ? `Dạ bác xem lịch anh Tú đi các tỉnh ở dưới rồi chọn khung giờ tiện nhất nhé, anh Tú sẽ liên hệ xác nhận lại với bác ngay ạ:\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
-          : `Dạ bác nhắn em xin số Zalo và khu vực nhà mình để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
-      } else if (
-        !asksPrice && normText.length <= 120 &&
-        (normText.includes('can chinh') || normText.includes('chinh vang') || normText.includes('chinh dan') || normText.includes('setup') || normText.includes('set up') || normText.includes('chinh giup') || normText.includes('chinh ho')) &&
-        (normText.includes('tai nha') || normText.includes('tan nha') || normText.includes('qua nha') || normText.includes('ve nha') || normText.includes('den nha') || normText.length <= 45)
-      ) {
-        fastCandidate = hasKnownPhone
-          ? `Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Lát anh Tú liên hệ chốt giờ với bác nhé, bác có thể xem trước lịch hoặc vào nhóm Zalo tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
-          : `Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
-      } else if (
-        normText.length <= 60 &&
-        (normText.includes('xin sdt') || normText.includes('xin so dien thoai') || normText.includes('xin so dt') || normText.includes('hotline') || normText.includes('sdt cua shop') || normText.includes('so cua shop') || normText.includes('so anh tu') || normText.includes('so zalo')) &&
-        !normText.includes('so cua toi') && !normText.includes('sdt toi')
-      ) {
-        fastCandidate = hasKnownPhone
-          ? `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác vào thêm nhóm Zalo này để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
-          : `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác nhắn em xin số Zalo của bác hoặc vào thẳng nhóm Zalo dưới đây để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
-      } else if (
-        !asksPrice && normText.length <= 55 &&
-        (normText.includes('o dau') || normText.includes('dia chi') || normText.includes('cho nao')) &&
-        !normText.includes('vang') && !normText.includes('loa') && !normText.includes('day') && !normText.includes('mic')
-      ) {
-        fastCandidate = hasKnownPhone
-          ? (alreadySentZaloGroup
-              ? `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào để lát anh Tú liên hệ trao đổi cho tiện ạ?`
-              : `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào để lát anh Tú liên hệ hỗ trợ, bác tiện thì vào thêm nhóm Zalo dưới đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`)
-          : `Dạ bên em ở Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác ở khu vực nào, nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để tiện trao đổi ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+      if (isGreetingOrIcon && qualification.shouldQualifyBeforePhone) {
+        fastCandidate = `Dạ em Tú Audio chào bác ạ! ${missingInfoQuestion}`
+      } else if (!latestText.startsWith('[Khách gửi')) {
+        if (
+          normText.includes('day nghe') || normText.includes('hoc nghe') || normText.includes('dao tao') ||
+          normText.includes('khoa hoc') || normText.includes('hoc vien') || normText.includes('theo hoc') ||
+          normText.includes('hoc chinh vang') || normText.includes('day chinh vang') ||
+          normText.includes('hoc am thanh') || normText.includes('day am thanh') ||
+          normText.includes('hoc sua') || normText.includes('nhan hoc')
+        ) {
+          fastCandidate = hasKnownPhone
+            ? 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi với bác chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi hoặc nhắn trực tiếp Zalo anh Tú 0984.259.898 để trao đổi cụ thể nhé!'
+            : 'Dạ bên em CÓ nhận đào tạo âm thanh bác nhé! Phần đào tạo anh Tú sẽ trực tiếp trao đổi chứ em không tư vấn chi tiết khóa học được ạ. Bác gọi/nhắn Zalo trực tiếp anh Tú 0984.259.898 hoặc nhắn em xin số Zalo để anh Tú liên hệ lại nhé!'
+        } else if (
+          normText.includes('nang tieng') &&
+          (normText.includes('thu tu') || normText.includes('ket noi') || normText.includes('dau noi') || normText.includes('cach dau') || normText.includes('cach cam') || (normText.includes('vang') && (normText.includes('day') || normText.includes('mic'))))
+        ) {
+          fastCandidate = 'Dạ muốn được bền và hay nhất thì nhạc từ tivi xuống nâng tiếng rồi vào vang rồi xuống cục đẩy. Mic cắm trực tiếp vào vang ạ.'
+        } else if (
+          normText.includes('thu cu') || normText.includes('thu mua') || normText.includes('doi moi') || normText.includes('doi cac') || normText.includes('len doi') || normText.includes('thanh ly')
+        ) {
+          fastCandidate = hasKnownPhone
+            ? `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác gửi ảnh bộ dàn vào nhóm Zalo hoặc điền nhanh trên web để anh Tú xem và định giá giúp bác ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Gửi ảnh định giá: https://www.amek.io.vn/thu-cu-doi-moi`
+            : (qualification.shouldQualifyBeforePhone
+              ? `Dạ bên em CÓ nhận thu cũ đổi mới dàn âm thanh bác nhé! ${missingInfoQuestion}`
+              : `Dạ bên em có nhận thu cũ đổi mới dàn âm thanh bác nhé. Bác nhắn em xin số Zalo để anh Tú xem dàn và báo giá sát nhất cho mình ạ.\n\nBác tiện thì vào nhóm Zalo hoặc điền nhanh tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Định giá thu cũ: https://www.amek.io.vn/thu-cu-doi-moi`)
+        } else if (
+          normText.includes('lich cong tac') || normText.includes('lich trinh') || normText.includes('dat lich') ||
+          normText.includes('bao gio qua') || normText.includes('khi nao qua') || normText.includes('khi nao den') ||
+          normText.includes('bao gio den') || normText.includes('thu tai nha') || normText.includes('thu dan tai nha') ||
+          normText.includes('mang dan den nha') || normText.includes('hat thu tai nha')
+        ) {
+          fastCandidate = hasKnownPhone
+            ? `Dạ bác xem lịch anh Tú đi các tỉnh ở dưới rồi chọn khung giờ tiện nhất nhé, anh Tú sẽ liên hệ xác nhận lại với bác ngay ạ:\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+            : (qualification.shouldQualifyBeforePhone
+              ? `Dạ bên em có đi hỗ trợ tận nhà khắp miền Bắc và miền Trung bác nhé! ${missingInfoQuestion}`
+              : `Dạ bác nhắn em xin số Zalo${qualification.hasArea ? '' : ' và khu vực nhà mình'} để anh Tú sắp xếp lịch qua hỗ trợ sớm nhất nhé!\n\nBác tiện thì xem trước lịch đi tỉnh hoặc vào nhóm Zalo tại đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`)
+        } else if (
+          !asksPrice && normText.length <= 120 &&
+          (normText.includes('can chinh') || normText.includes('chinh vang') || normText.includes('chinh dan') || normText.includes('setup') || normText.includes('set up') || normText.includes('chinh giup') || normText.includes('chinh ho')) &&
+          (normText.includes('tai nha') || normText.includes('tan nha') || normText.includes('qua nha') || normText.includes('ve nha') || normText.includes('den nha') || normText.length <= 45)
+        ) {
+          fastCandidate = hasKnownPhone
+            ? `Dạ bên em có qua tận nhà căn chỉnh giúp bác ạ! Lát anh Tú liên hệ chốt giờ với bác nhé, bác có thể xem trước lịch hoặc vào nhóm Zalo tại đây:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`
+            : (qualification.shouldQualifyBeforePhone
+              ? `Dạ bên em CÓ qua tận nhà căn chỉnh giúp bác ạ! ${missingInfoQuestion}`
+              : `Dạ bên em có qua tận nhà${qualification.hasArea ? ` ở ${qualification.areaLabel}` : ''} căn chỉnh giúp bác ạ! Bác nhắn em xin số Zalo để anh Tú liên hệ trao đổi trước nhé.\n\nBác tiện thì vào nhóm Zalo hoặc chọn giờ hỗ trợ tại đây cho nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}\n🔹 Xem lịch & chọn giờ: https://www.amek.io.vn/lich-trinh`)
+        } else if (
+          normText.length <= 60 &&
+          (normText.includes('xin sdt') || normText.includes('xin so dien thoai') || normText.includes('xin so dt') || normText.includes('hotline') || normText.includes('sdt cua shop') || normText.includes('so cua shop') || normText.includes('so anh tu') || normText.includes('so zalo')) &&
+          !normText.includes('so cua toi') && !normText.includes('sdt toi')
+        ) {
+          fastCandidate = hasKnownPhone
+            ? `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác vào thêm nhóm Zalo này để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`
+            : (qualification.shouldQualifyBeforePhone
+              ? `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. ${missingInfoQuestion}`
+              : `Dạ số Zalo và hotline trực tiếp của anh Tú là 0984.259.898 bác nhé. Bác nhắn em xin số Zalo của bác hoặc vào thẳng nhóm Zalo dưới đây để anh Tú hỗ trợ nhanh ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`)
+        } else if (
+          !asksPrice && normText.length <= 55 &&
+          (normText.includes('o dau') || normText.includes('dia chi') || normText.includes('cho nao')) &&
+          !normText.includes('vang') && !normText.includes('loa') && !normText.includes('day') && !normText.includes('mic')
+        ) {
+          fastCandidate = hasKnownPhone
+            ? (alreadySentZaloGroup
+                ? `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. ${missingInfoQuestion || 'Lát anh Tú sẽ liên hệ trao đổi trực tiếp với bác ạ!'}`
+                : `Dạ showroom bên em ở số 220 đường Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. ${missingInfoQuestion || 'Lát anh Tú sẽ liên hệ hỗ trợ'}, bác tiện thì vào thêm nhóm Zalo dưới đây ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`)
+            : (qualification.shouldQualifyBeforePhone
+              ? `Dạ showroom bên em ở số 220 Nguyễn Danh Phương, Hội Hợp, Vĩnh Yên, Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. ${missingInfoQuestion}`
+              : `Dạ bên em ở Vĩnh Phúc và có qua tận nơi hỗ trợ bác nhé. Bác${qualification.hasArea ? '' : ' ở khu vực nào,'} nhắn em xin số Zalo hoặc vào nhóm Zalo dưới đây để tiện trao đổi ạ:\n🔹 Nhóm Zalo hỗ trợ: ${ZALO_GROUP_URL}`)
+        }
       }
 
       if (fastCandidate) {
@@ -1815,6 +1892,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid) => {
             askedPhoneRecently,
             originalCustomerPhone: newlyProvidedPhone || customer.phone || null,
             recentOuts: recentOutMessages.map(m => m.body || ''),
+            qualification,
             maxRetries: 3
           })
 

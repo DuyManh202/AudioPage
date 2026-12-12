@@ -220,6 +220,198 @@ export const FEW_SHOT_EXAMPLES = [
 ]
 
 /**
+ * PHÂN TÍCH 4 Ô THÔNG TIN CẦN THU THẬP TRÊN FACEBOOK MESSENGER:
+ * 1. Khu vực (hasArea, areaLabel, detectedProvince)
+ * 2. Vấn đề dàn đang gặp (hasProblem)
+ * 3. Nhu cầu cần hỗ trợ (hasSupportNeed, supportNeedType)
+ * 4. Số điện thoại / Zalo (hasPhone)
+ */
+export function analyzeFacebookCustomerSlots({
+  customer = null,
+  realMsgs = [],
+  latestText = '',
+  hasPhone = false,
+  findProvinceFn = null
+} = {}) {
+  const normSimple = (s) => String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const inboundTexts = (Array.isArray(realMsgs) ? realMsgs : [])
+    .filter(m => m && m.direction === 'IN' && typeof m.body === 'string' && m.body.trim())
+    .map(m => m.body.trim())
+
+  if (latestText && latestText.trim()) {
+    const cleanLatest = latestText.trim()
+    if (!inboundTexts.some(t => t === cleanLatest)) {
+      inboundTexts.push(cleanLatest)
+    }
+  }
+
+  const allInboundJoined = inboundTexts.join('\n')
+  const allInboundNorm = normSimple(allInboundJoined)
+
+  // 1. KHU VỰC (DB + Lịch sử tin nhắn khách gửi)
+  const genericLocations = new Set(['', 'viet nam', 'việt nam', 'website ai chatbot', 'facebook', 'chua ro'])
+  const dbProvinceRaw = String(customer?.province || '').trim()
+  const dbAddressRaw = String(customer?.address || '').trim()
+  let areaLabel = !genericLocations.has(normSimple(dbProvinceRaw))
+    ? dbProvinceRaw
+    : (!genericLocations.has(normSimple(dbAddressRaw)) ? dbAddressRaw : '')
+  let detectedProvince = null
+
+  if (typeof findProvinceFn === 'function') {
+    for (let i = inboundTexts.length - 1; i >= 0; i--) {
+      const rawLine = inboundTexts[i]
+      const normLine = normSimple(rawLine)
+      // Tránh bắt nhầm khi khách hỏi "shop ở Vĩnh Phúc phải không"
+      const askingShopAtVinhPhuc = /(shop|ben em|ben minh|cua hang|showroom|anh tu|em tu).{0,20}(vinh phuc|vinh yen)/.test(normLine)
+      const prov = findProvinceFn(rawLine, { requireContext: false })
+      if (prov) {
+        if (askingShopAtVinhPhuc && prov.name === 'Phu Tho') continue
+        detectedProvince = prov
+        if (!areaLabel) areaLabel = prov.displayName
+        break
+      }
+    }
+  }
+
+  // Bắt thêm huyện/quận/thị xã phổ biến hoặc mẫu "mình ở ..., nhà ở ..."
+  if (!areaLabel) {
+    const knownDistricts = [
+      ['dong anh', 'Đông Anh (Hà Nội)'], ['soc son', 'Sóc Sơn (Hà Nội)'], ['me linh', 'Mê Linh (Hà Nội)'],
+      ['ba vi', 'Ba Vì (Hà Nội)'], ['son tay', 'Sơn Tây (Hà Nội)'], ['hoai duc', 'Hoài Đức (Hà Nội)'],
+      ['chuong my', 'Chương Mỹ (Hà Nội)'], ['thanh tri', 'Thanh Trì (Hà Nội)'], ['gia lam', 'Gia Lâm (Hà Nội)'],
+      ['tu son', 'Từ Sơn (Bắc Ninh)'], ['yen phong', 'Yên Phong (Bắc Ninh)'], ['que vo', 'Quế Võ (Bắc Ninh)'],
+      ['thuan thanh', 'Thuận Thành (Bắc Ninh)'], ['tien du', 'Tiên Du (Bắc Ninh)'],
+      ['tam dao', 'Tam Đảo (Vĩnh Phúc)'], ['binh xuyen', 'Bình Xuyên (Vĩnh Phúc)'], ['yen lac', 'Yên Lạc (Vĩnh Phúc)'],
+      ['vinh tuong', 'Vĩnh Tường (Vĩnh Phúc)'], ['lap thach', 'Lập Thạch (Vĩnh Phúc)'], ['song lo', 'Sông Lô (Vĩnh Phúc)'],
+      ['tam duong', 'Tam Dương (Vĩnh Phúc)'], ['pho yen', 'Phổ Yên (Thái Nguyên)'], ['song cong', 'Sông Công (Thái Nguyên)'],
+      ['chi linh', 'Chí Linh (Hải Dương)'], ['ha long', 'Hạ Long (Quảng Ninh)'], ['cam pha', 'Cẩm Phả (Quảng Ninh)'],
+      ['uong bi', 'Uông Bí (Quảng Ninh)'], ['mong cai', 'Móng Cái (Quảng Ninh)'], ['sam son', 'Sầm Sơn (Thanh Hóa)'],
+      ['thanh pho vinh', 'TP. Vinh (Nghệ An)'], ['tp vinh', 'TP. Vinh (Nghệ An)'], ['cua lo', 'Cửa Lò (Nghệ An)'],
+      ['phu ly', 'Phủ Lý (Hà Nam)'], ['tam diep', 'Tam Điệp (Ninh Bình)'], ['my hao', 'Mỹ Hào (Hưng Yên)'],
+      ['van giang', 'Văn Giang (Hưng Yên)'], ['thuy nguyen', 'Thủy Nguyên (Hải Phòng)']
+    ]
+    for (const [slug, label] of knownDistricts) {
+      if (` ${allInboundNorm} `.includes(` ${slug} `)) {
+        areaLabel = label
+        break
+      }
+    }
+  }
+
+  if (!areaLabel) {
+    for (let i = inboundTexts.length - 1; i >= 0; i--) {
+      const rawLine = inboundTexts[i]
+      const m = rawLine.match(/(?:mình|em|anh|chị|nhà\s*(?:mình|em|anh|chị)|tôi|chú|bác)\s+(?:đang\s+)?(?:ở|tại)\s+([^\n,.!?]{2,40})/i)
+        || rawLine.match(/(?:huyện|quận|thị\s*xã|thị\s*trấn|thành\s*phố|tp\.|xã|phường)\s+([^\n,.!?]{2,35})/i)
+      if (m && m[1]) {
+        const candidate = m[1].trim()
+        const candNorm = normSimple(candidate)
+        if (!/^(dau|cho nao|tinh nao|khu vuc nao|nha|phong|day|do|kia)\b/.test(candNorm) && candNorm.length >= 3) {
+          areaLabel = candidate
+          break
+        }
+      }
+    }
+  }
+
+  const hasArea = Boolean(areaLabel)
+
+  // 2. VẤN ĐỀ DÀN ĐANG GẶP (lỗi âm thanh, hiện trạng bộ dàn, hoặc nhu cầu nâng cấp/mua mới rõ ràng)
+  const problemRegex = /(hu rit|bi hu|hay hu|rit mic|hu mic|bi rit|reo|tieng u|bi u|\bre\b|bi re|soi tieng|nhieu|meo tieng|hat nang|nang mic|nang tieng|bi tieng|toi tieng|choi tieng|gat tieng|thieu bass|mat bass|thieu tram|khong hay|hat khong hay|nghe khong hay|hat met|tieng nho|mic nho|nhac nho|lech tieng|cham tieng|echo|reverb|vang bi|loa bi|amply|am ly|day cong suat|khong ket noi|khong len tieng|mat tieng|khong ra tieng|loi vang|hong|chay|cu qua|muon nang cap|len doi|muon mua moi|sam dan moi|lap dan moi|phong \d+\s*m)/i
+  const hasProblem = problemRegex.test(allInboundNorm)
+
+  // 3. NHU CẦU CẦN HỖ TRỢ GÌ
+  let supportNeedType = ''
+  if (/(can chinh|chinh dan|chinh vang|chinh giup|chinh ho|setup|set up|qua nha chinh|xuong chinh|den chinh|chinh am thanh)/.test(allInboundNorm)) {
+    supportNeedType = 'can_chinh'
+  } else if (/(thu dan|hat thu tai nha|mang dan den|mang loa den)/.test(allInboundNorm)) {
+    supportNeedType = 'thu_dan'
+  } else if (/(thu cu|doi moi|thu mua|doi cac|thanh ly|doi vang|doi loa)/.test(allInboundNorm)) {
+    supportNeedType = 'thu_cu'
+  } else if (/(mua loa|mua vang|mua day|mua mic|mua sub|mua dan|lap dan|combo|bao gia|gia vang|gia loa|gia day|gia bo|nang cap|tu van mua|muon mua|tim mua|quan ly nguon|vang so|vang co|cuc day|loa full|loa sub|micro)/.test(allInboundNorm)) {
+    supportNeedType = 'mua_thiet_bi'
+  } else if (/(dau noi|thu tu|cach cam|cach dau|phan mem|driver|ultraview)/.test(allInboundNorm)) {
+    supportNeedType = 'ky_thuat'
+  } else if (/(day nghe|hoc nghe|dao tao|khoa hoc|hoc chinh vang|hoc am thanh)/.test(allInboundNorm)) {
+    supportNeedType = 'dao_tao'
+  } else if (/(lich cong tac|lich trinh|dat lich|bao gio qua|khi nao qua|khi nao den|bao gio den)/.test(allInboundNorm)) {
+    supportNeedType = 'dat_lich'
+  }
+  const hasSupportNeed = Boolean(supportNeedType)
+
+  // Kiểm tra xem bot ĐÃ TỪNG hỏi khách khu vực / vấn đề / nhu cầu ở các tin OUT trước chưa
+  const outMsgs = (Array.isArray(realMsgs) ? realMsgs : []).filter(m => m && m.direction === 'OUT')
+  const alreadyAskedArea = outMsgs.some(m => /(khu vực nào|ở khu vực|ở tỉnh nào|ở đâu để|nhà mình ở đâu)/i.test(m.body || ''))
+  const alreadyAskedProblemOrNeed = outMsgs.some(m => /(vấn đề gì|bị sao|tình trạng dàn|gặp vấn đề|cần hỗ trợ gì|cần bên em hỗ trợ|muốn căn chỉnh hay)/i.test(m.body || ''))
+  const alreadyAskedQualification = alreadyAskedArea || alreadyAskedProblemOrNeed
+
+  const missingSlots = []
+  if (!hasArea) missingSlots.push('area')
+  if (!hasProblem) missingSlots.push('problem')
+  if (!hasSupportNeed) missingSlots.push('support_need')
+  if (!hasPhone) missingSlots.push('phone')
+
+  // LUỒNG 2 NHỊP CỦA ANH TÚ:
+  // Nếu CHƯA CÓ SĐT, còn thiếu khu vực HOẶC (vấn đề & nhu cầu), và CHƯA hỏi khai thác lần nào -> Hỏi khu vực + vấn đề/nhu cầu TRƯỚC, tin sau mới xin số!
+  const needsQualificationInfo = !hasArea || !hasProblem || !hasSupportNeed
+  const shouldQualifyBeforePhone = !hasPhone && needsQualificationInfo && !alreadyAskedQualification
+
+  return {
+    hasArea,
+    areaLabel,
+    detectedProvince,
+    hasProblem,
+    hasSupportNeed,
+    supportNeedType,
+    hasPhone: Boolean(hasPhone),
+    alreadyAskedArea,
+    alreadyAskedProblemOrNeed,
+    alreadyAskedQualification,
+    missingSlots,
+    shouldQualifyBeforePhone
+  }
+}
+
+/**
+ * TẠO CÂU HỎI KHAI THÁC TỰ NHIÊN THEO ĐÚNG Ô THÔNG TIN CÒN THIẾU (KHÔNG HỎI LẶP Ô ĐÃ CÓ)
+ */
+export function buildMissingInfoQuestion({
+  hasArea = false,
+  hasProblem = false,
+  hasSupportNeed = false
+} = {}) {
+  if (!hasArea && !hasProblem && !hasSupportNeed) {
+    return 'Bác đang ở khu vực nào, dàn nhà mình đang gặp vấn đề gì và bác cần bên em hỗ trợ gì ạ?'
+  }
+  if (!hasArea && !hasProblem && hasSupportNeed) {
+    return 'Bác cho em hỏi nhà mình đang ở khu vực nào và bộ dàn hiện đang gặp vấn đề gì (hú rít, hát nặng hay tiếng chưa hay) để em nắm rõ trước nhé?'
+  }
+  if (!hasArea && hasProblem && !hasSupportNeed) {
+    return 'Bác đang ở khu vực nào và bác muốn bên em qua tận nhà căn chỉnh hay tư vấn nâng cấp thiết bị ạ?'
+  }
+  if (!hasArea && hasProblem && hasSupportNeed) {
+    return 'Bác cho em hỏi nhà mình đang ở khu vực nào để em nắm rõ trước nhé?'
+  }
+  if (hasArea && !hasProblem && !hasSupportNeed) {
+    return 'Dàn nhà mình hiện đang gặp vấn đề gì và bác cần bên em hỗ trợ căn chỉnh hay mua thiết bị gì ạ?'
+  }
+  if (hasArea && !hasProblem && hasSupportNeed) {
+    return 'Dàn nhà mình hiện đang gặp vấn đề gì (hú rít, hát nặng, thiếu bass hay muốn nâng cấp) để em nắm rõ trước ạ?'
+  }
+  if (hasArea && hasProblem && !hasSupportNeed) {
+    return 'Bác muốn bên em qua tận nhà căn chỉnh xử lý hay tư vấn nâng cấp thêm thiết bị cho dàn ạ?'
+  }
+  return ''
+}
+
+/**
  * XÂY DỰNG PROMPT GEMINI RÚT GỌN VỚI 3 NGUYÊN TẮC CỐT LÕI TÚ AUDIO
  */
 export function buildGeminiPromptV2({
@@ -228,8 +420,19 @@ export function buildGeminiPromptV2({
   historyText = '',
   hasPhone = false,
   askedPhoneRecently = false,
-  isComment = false
+  isComment = false,
+  qualification = null
 }) {
+  const qual = qualification || {
+    hasArea: false,
+    areaLabel: '',
+    hasProblem: false,
+    hasSupportNeed: false,
+    supportNeedType: '',
+    shouldQualifyBeforePhone: false,
+    alreadyAskedQualification: false
+  }
+  const missingQuestionHint = buildMissingInfoQuestion(qual)
   const fewShotsText = FEW_SHOT_EXAMPLES.map((ex, idx) =>
     `Ví dụ ${idx + 1}:
 Khách: "${ex.input}"
@@ -237,7 +440,22 @@ Khách: "${ex.input}"
 Trả lời: "${ex.reply}"`
   ).join('\n\n')
 
+  const stageInstruction = hasPhone
+    ? `GIAI ĐOẠN HIỆN TẠI: KHÁCH ĐÃ CHO SỐ ĐIỆN THOẠI (TUYỆT ĐỐI KHÔNG XIN LẠI SỐ).
+- Thông tin đã biết: Khu vực = ${qual.hasArea ? qual.areaLabel : 'CHƯA BIẾT'} | Vấn đề dàn = ${qual.hasProblem ? 'ĐÃ RÕ' : 'CHƯA RÕ'} | Nhu cầu hỗ trợ = ${qual.hasSupportNeed ? qual.supportNeedType : 'CHƯA RÕ'}.
+- ${missingQuestionHint && !qual.alreadyAskedQualification ? `Vì vẫn còn thiếu thông tin trên, sau khi trả lời/xác nhận ngắn gọn hãy hỏi nhẹ thêm: "${missingQuestionHint}" để ghi chú trước cho anh Tú gọi.` : 'Đã có đủ thông tin cơ bản, chỉ xác nhận ngắn gọn đã ghi chú để anh Tú liên hệ trực tiếp hỗ trợ bác ngay, không hỏi dồn thêm.'}`
+    : (qual.shouldQualifyBeforePhone
+      ? `GIAI ĐOẠN 1 (BẮT BUỘC TUÂN THỦ — CHƯA XIN SỐ ĐIỆN THOẠI Ở LƯỢT NÀY):
+- Thông tin hiện tại: Khu vực = ${qual.hasArea ? qual.areaLabel : 'CHƯA BIẾT'} | Vấn đề dàn = ${qual.hasProblem ? 'ĐÃ RÕ' : 'CHƯA RÕ'} | Nhu cầu hỗ trợ = ${qual.hasSupportNeed ? qual.supportNeedType : 'CHƯA RÕ'}.
+- NHIỆM VỤ DUY NHẤT Ở LƯỢT NÀY: Trả lời ngắn gọn 1 câu vào trọng tâm câu khách vừa nhắn, SAU ĐÓ hỏi tự nhiên các thông tin CÒN THIẾU theo gợi ý: "${missingQuestionHint}".
+- TUYỆT ĐỐI CẤM xin số điện thoại / số Zalo và CẤM gửi link nhóm Zalo ở lượt nhắn đầu tiên này (để lượt sau khách trả lời xong mới xin số Zalo).`
+      : `GIAI ĐOẠN 2 (XIN SỐ ZALO + CHỐT HỖ TRỢ):
+- Thông tin đã biết: Khu vực = ${qual.hasArea ? qual.areaLabel : 'CHƯA BIẾT'} | Vấn đề dàn = ${qual.hasProblem ? 'ĐÃ RÕ' : 'CHƯA RÕ'} | Nhu cầu hỗ trợ = ${qual.hasSupportNeed ? qual.supportNeedType : 'CHƯA RÕ'}.
+- Trả lời ngắn gọn đúng trọng tâm theo khu vực/vấn đề khách vừa nêu, rồi BẮT BUỘC xin số Zalo nhẹ nhàng và gửi kèm link nhóm Zalo hỗ trợ trực tiếp https://www.amek.io.vn/zalo (nếu lịch sử chưa gửi).${missingQuestionHint ? ` Nếu khách vẫn chưa nói rõ ${!qual.hasArea ? 'khu vực' : 'vấn đề/nhu cầu'}, có thể hỏi kèm thật gọn trong cùng câu xin số.` : ''}`)
+
   const systemInstruction = `Bạn là trợ lý tư vấn âm thanh chuyên nghiệp của ${FIXED_KNOWLEDGE.brand} (Showroom: ${FIXED_KNOWLEDGE.showroom}, Hotline/Zalo: ${FIXED_KNOWLEDGE.zalo}).
+
+${stageInstruction}
 
 BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN THỦ 100%):
 
@@ -304,10 +522,17 @@ BỘ NGUYÊN TẮC TƯ VẤN VÀ CHUYỂN ĐỔI LEAD ZALO (BẮT BUỘC TUÂN T
 DANH SÁCH 20 VÍ DỤ MẪU:
 ${fewShotsText}`
 
+  const phoneStatusNote = hasPhone
+    ? 'ĐÃ CÓ SĐT HỢP LỆ TRONG HỆ THỐNG (TUYỆT ĐỐI KHÔNG XIN LẠI SỐ).'
+    : (qual.shouldQualifyBeforePhone
+      ? 'CHƯA CÓ SĐT — ĐANG Ở GIAI ĐOẠN 1: CHƯA XIN SỐ ĐIỆN THOẠI/ZALO ở lượt này. Hãy hỏi gọn thông tin còn thiếu (khu vực, vấn đề dàn đang gặp, cần hỗ trợ gì) trước để lượt sau mới xin số!'
+      : 'CHƯA CÓ SĐT HỢP LỆ (Lưu ý: Bất kỳ dãy số nào trong lịch sử chưa đủ 10 chữ số đều là số sai/thiếu). Đang ở GIAI ĐOẠN 2: Bắt buộc xin số Zalo nhẹ nhàng và gửi kèm link nhóm Zalo hỗ trợ!')
+
   const userContent = `${historyText ? 'LỊCH SỬ TIN NHẮN TRƯỚC ĐÓ:\n' + historyText + '\n\n' : ''}CÂU HỎI MỚI CỦA KHÁCH:
 Tên khách: "${customerName}"
 Nội dung: "${messageText}"
-Trạng thái SĐT: ${hasPhone ? 'ĐÃ CÓ SĐT HỢP LỆ TRONG HỆ THỐNG' : 'CHƯA CÓ SĐT HỢP LỆ (Lưu ý: Bất kỳ dãy số nào trong lịch sử chưa đủ 10 chữ số như 098765432 đều là số sai/thiếu, TUYỆT ĐỐI KHÔNG được coi là đã có số). Bắt buộc phải xin số Zalo theo nguyên tắc!'}
+Trạng thái thông tin: Khu vực=${qual.hasArea ? qual.areaLabel : 'CHƯA CÓ'} | Vấn đề=${qual.hasProblem ? 'ĐÃ CÓ' : 'CHƯA CÓ'} | Nhu cầu=${qual.hasSupportNeed ? qual.supportNeedType : 'CHƯA CÓ'}
+Trạng thái SĐT: ${phoneStatusNote}
 
 Hãy trả về JSON với cấu trúc {"reply": "..."}`
 
@@ -323,7 +548,8 @@ export function checkReply(reply, {
   hasPhone = false,
   askedPhoneRecently = false,
   originalCustomerPhone = null,
-  recentOuts = []
+  recentOuts = [],
+  shouldQualifyBeforePhone = false
 } = {}) {
   if (!reply || typeof reply !== 'string') {
     return { ok: false, reason: 'EMPTY_REPLY' }
@@ -371,10 +597,16 @@ export function checkReply(reply, {
     }
   }
 
-  // 6. Kiểm tra xin số lặp khi ĐÃ CÓ SỐ
-  const askPhoneRegex = /(xin số|cho em xin số|xin sđt|xin số zalo|nhắn số zalo|cho em số|gửi số zalo|lưu số zalo)/i
+  // 6. Kiểm tra xin số lặp khi ĐÃ CÓ SỐ hoặc xin số quá sớm khi đang ở Giai đoạn 1 (cần hỏi khu vực + vấn đề trước)
+  const askPhoneRegex = /(xin số|cho em xin số|xin sđt|xin số zalo|nhắn số zalo|cho em số|gửi số zalo|lưu số zalo|nhắn em xin số|để lại số)/i
   if (hasPhone && askPhoneRegex.test(trimmed)) {
     return { ok: false, reason: 'REDUNDANT_PHONE_REQUEST' }
+  }
+  if (!hasPhone && shouldQualifyBeforePhone && askPhoneRegex.test(trimmed)) {
+    return {
+      ok: false,
+      reason: 'PREMATURE_PHONE_REQUEST: Chưa được xin số điện thoại/Zalo ở tin nhắn đầu tiên! Hãy trả lời ngắn gọn rồi hỏi khu vực khách ở đâu, dàn đang gặp vấn đề gì và cần hỗ trợ gì trước, để lượt sau mới xin số.'
+    }
   }
 
   // 7. Chuẩn hóa để đếm câu chính xác (không tách dấu chấm trong URL hoặc số)
@@ -448,6 +680,7 @@ export async function getAiReply({
   askedPhoneRecently = false,
   originalCustomerPhone = null,
   recentOuts = [],
+  qualification = null,
   maxRetries = 3
 }) {
   let correctionNote = ''
@@ -459,7 +692,8 @@ export async function getAiReply({
       historyText,
       hasPhone,
       askedPhoneRecently,
-      isComment: false
+      isComment: false,
+      qualification
     }
 
     const { systemInstruction, userContent } = buildGeminiPromptV2(promptInput)
@@ -498,7 +732,8 @@ export async function getAiReply({
       hasPhone,
       askedPhoneRecently,
       originalCustomerPhone,
-      recentOuts
+      recentOuts,
+      shouldQualifyBeforePhone: Boolean(qualification?.shouldQualifyBeforePhone)
     })
 
     if (check.ok) {
