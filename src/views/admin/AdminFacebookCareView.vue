@@ -795,20 +795,20 @@
         <button type="button" class="dismiss-arrivals" @click="newArrivals = []">Ẩn</button>
       </div>
 
-      <!-- Danh sách quảng cáo đang chạy (Responsive Desktop Table + Mobile Cards) -->
+      <!-- Danh sách quảng cáo đang chạy (Thu gọn mặc định để khung Inbox hiện ngay đầu màn hình) -->
       <section v-if="adsConfigured && ads.length > 0" class="ads-card adm-card">
-        <div class="ads-head">
+        <div class="ads-head ads-head-toggle" @click="showInlineAdsTable = !showInlineAdsTable" style="cursor: pointer;">
           <div>
-            <h2>Quảng Cáo Meta Đang Chạy</h2>
-            <p>Số liệu phân phối & chi tiêu 30 ngày gần nhất từ Ads Manager</p>
+            <h2>Quảng Cáo Meta Đang Chạy ({{ ads.length }}) {{ showInlineAdsTable ? '▴' : '▾' }}</h2>
+            <p>Số liệu phân phối &amp; chi tiêu 30 ngày gần nhất · Bấm để {{ showInlineAdsTable ? 'thu gọn' : 'mở rộng' }}</p>
           </div>
-          <button class="refresh-ads-btn" @click="loadAds" :disabled="adsBusy">
+          <button class="refresh-ads-btn" @click.stop="loadAds" :disabled="adsBusy">
             {{ adsBusy ? 'Đang tải…' : '↻ Làm mới' }}
           </button>
         </div>
 
         <!-- Desktop View: Bảng dữ liệu Inset Table chuẩn -->
-        <div class="ads-table-wrap desktop-only">
+        <div v-if="showInlineAdsTable" class="ads-table-wrap desktop-only">
           <table class="ads-table">
             <thead>
               <tr>
@@ -991,7 +991,7 @@
               </div>
               <small class="line-clamp" :title="c.interest || c.lastMessage">{{ formatSnippet(c) }}</small>
               <div class="customer-row-sub">
-                <small class="contact-num">{{ c.phone || (isCommentCustomer(c) ? 'Bình luận Facebook' : c.facebookId || c.id) }}</small>
+                <small class="contact-num">{{ c.phone || (isCommentCustomer(c) ? 'Bình luận Facebook' : 'Chưa có SĐT') }}</small>
                 <small v-if="c.sourceAdName || c.sourceAdId" class="source-small">QC: {{ c.sourceAdName || c.sourceAdId }}</small>
               </div>
             </div>
@@ -2249,6 +2249,7 @@ const visibleCustomers = computed(() => customers.value.filter(c => {
   return true
 }))
 const customerRenderLimit = ref(60)
+const showInlineAdsTable = ref(false)
 const renderedCustomers = computed(() => visibleCustomers.value.slice(0, customerRenderLimit.value))
 const hasMoreCustomers = computed(() => visibleCustomers.value.length > customerRenderLimit.value)
 const loadMoreCustomers = () => { customerRenderLimit.value += 60 }
@@ -3787,30 +3788,41 @@ onBeforeUnmount(() => {
 
 .edit-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
   margin: 16px 0;
+}
+@media (min-width: 1620px) {
+  .edit-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .edit-grid label, .notes, .form-grid label {
   display: grid;
   gap: 5px;
+  min-width: 0;
   font-size: 0.74rem;
   color: var(--ios-secondary);
   font-weight: 600;
 }
-.edit-grid input, .notes textarea, .form-grid input, .form-grid textarea {
-  border: 1px solid rgba(0, 0, 0, 0.08);
+.edit-grid input, .edit-grid select, .notes textarea, .form-grid input, .form-grid textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #d7dfe9;
   border-radius: 10px;
   padding: 8px 10px;
+  min-height: 38px;
+  line-height: 1.35;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--ios-label);
   background: #ffffff;
   outline: none;
 }
-.edit-grid input:focus, .notes textarea:focus {
-  border-color: var(--ios-blue);
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.12);
+.edit-grid input:focus, .edit-grid select:focus, .notes textarea:focus {
+  border-color: #1428a0;
+  box-shadow: 0 0 0 3px rgba(20, 40, 160, 0.12);
 }
 
 .history-head {

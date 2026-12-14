@@ -43,7 +43,7 @@
           @click="mobileNavOpen = false"
         >
           <AdminIcon name="leads" :size="18" />
-          <span class="nav-text">Khách Tư Vấn &amp; Thử Dàn</span>
+          <span class="nav-text">Khách Tư Vấn CRM</span>
           <span v-if="adminStore.newLeadsCount > 0" class="nav-pill alert">
             {{ adminStore.newLeadsCount }}
           </span>
@@ -298,7 +298,7 @@
             class="topbar-alert-pill"
           >
             <AdminIcon name="bell" :size="14" />
-            <span>{{ adminStore.newLeadsCount }} khách chờ gọi</span>
+            <span>{{ adminStore.newLeadsCount }} chờ gọi</span>
           </router-link>
 
           <router-link
@@ -310,13 +310,18 @@
             <span>{{ adminStore.newOrdersCount }} đơn mới</span>
           </router-link>
 
-          <div :class="['db-indicator', adminStore.dbConnected ? 'online' : 'offline']">
+          <button
+            type="button"
+            :class="['db-indicator', 'topbar-live-sync', adminStore.dbConnected ? 'online' : 'offline']"
+            :disabled="adminStore.isSyncing"
+            @click="adminStore.fetchAllAdminData(false)"
+            :title="`Đồng bộ tự động mỗi 12s (Lần cuối: ${adminStore.lastSyncedAt || 'Vừa xong'}) · Bấm để làm mới ngay`"
+          >
             <span class="status-dot"></span>
-            <span class="db-label">
-              {{ adminStore.dbConnected ? 'MariaDB Live' : 'Cache Nội Bộ' }}
-            </span>
-            <span v-if="adminStore.lastSyncedAt" class="db-time">• {{ adminStore.lastSyncedAt }}</span>
-          </div>
+            <span class="db-label">{{ adminStore.dbConnected ? 'Live' : 'Cache' }}</span>
+            <span v-if="adminStore.lastSyncedAt" class="db-time">{{ adminStore.lastSyncedAt }}</span>
+            <AdminIcon name="sync" :size="13" :class="{ spinning: adminStore.isSyncing || adminStore.isAutoSyncing }" />
+          </button>
 
           <router-link
             v-if="can('ai-chat') && aiQuota"
@@ -327,51 +332,6 @@
             <span class="quota-dot"></span>
             <span class="quota-text">{{ aiQuotaShortText }}</span>
           </router-link>
-
-          <!-- Nút định vị GPS chính xác cao -->
-          <button
-            type="button"
-            class="topbar-geo-pill"
-            :class="{ 'is-gps': cachedAdminGeo?.isGps }"
-            @click="requestPreciseGps(true)"
-            :title="cachedAdminGeo?.isGps ? 'Đã nhận diện GPS chính xác từng mét (Bấm để định vị lại)' : 'Đang định vị qua IP mạng (Bấm để lấy GPS chính xác từng mét)'"
-          >
-            <span class="geo-icon">{{ cachedAdminGeo?.isGps ? '🎯' : '📍' }}</span>
-            <span class="geo-text">{{ isLocatingGps ? 'Đang dò GPS...' : (currentGeoLabel || 'Định vị GPS') }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="topbar-sync-btn auto-live"
-            :disabled="adminStore.isSyncing"
-            @click="adminStore.fetchAllAdminData(false)"
-            :title="`Hệ thống tự động đồng bộ Realtime liên tục (Lần cuối: ${adminStore.lastSyncedAt || 'Vừa xong'}) · Bấm để ép làm mới ngay`"
-          >
-            <span class="live-pulse-dot" title="Tự động đồng bộ Realtime đang chạy"></span>
-            <AdminIcon name="sync" :size="14" :class="{ spinning: adminStore.isSyncing || adminStore.isAutoSyncing }" />
-            <span>{{ adminStore.isSyncing ? 'Đang tải...' : 'Tự Động' }}</span>
-          </button>
-
-          <!-- Nút Cấu hình Dịp Lễ Hội (TGDD Style) -->
-          <router-link
-            to="/admin/festive-effects"
-            class="topbar-festive-btn"
-            :title="`Quản lý hiệu ứng dịp lễ hội: ${festiveStore.themeLabel}`"
-          >
-            <span class="festive-btn-icon">{{ festiveIcon }}</span>
-            <span class="hide-sm">{{ festiveShortLabel }}</span>
-          </router-link>
-
-          <button
-            v-if="!isInstalledApp"
-            type="button"
-            class="topbar-app-btn"
-            @click="openInstallModal"
-            title="Cài App Android (PWA 1 chạm hoặc tải file .apk)"
-          >
-            <span aria-hidden="true">📱</span>
-            <span class="hide-sm">App Android</span>
-          </button>
 
           <router-link to="/" class="topbar-store-btn" title="Xem giao diện khách hàng">
             <AdminIcon name="globe" :size="15" />
@@ -1411,30 +1371,30 @@ const handleLogout = async () => {
 
 .sidebar-nav {
   flex: 1;
-  padding: 12px 12px 18px;
+  padding: 10px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   overflow-y: auto;
 }
 
 .nav-section-label {
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   color: #94a3b8;
-  padding: 14px 10px 6px;
+  padding: 10px 10px 4px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: 9px;
+  gap: 10px;
+  padding: 7.5px 11px;
+  border-radius: 11px;
   color: #475569;
-  font-size: 0.85rem;
+  font-size: 0.835rem;
   font-weight: 600;
   border: 1px solid transparent;
   transition: all 0.16s ease;
@@ -1442,14 +1402,14 @@ const handleLogout = async () => {
 
 .nav-item:hover {
   color: #0f172a;
-  background: #f8fafc;
+  background: #f4f6fa;
 }
 
 .nav-item.router-link-active {
-  color: #1d4ed8;
+  color: #1428a0;
   font-weight: 700;
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: #eef2ff;
+  border-color: #d6e0ff;
 }
 
 .nav-text {
@@ -1565,12 +1525,12 @@ const handleLogout = async () => {
 }
 
 .admin-topbar {
-  height: 64px;
-  padding: 0 24px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid #e2e8f0;
+  height: 60px;
+  padding: 0 22px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid #e5e9f2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1578,6 +1538,17 @@ const handleLogout = async () => {
   position: sticky;
   top: 0;
   z-index: 60;
+}
+.topbar-live-sync {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.topbar-live-sync .db-time {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
 }
 
 .topbar-left {

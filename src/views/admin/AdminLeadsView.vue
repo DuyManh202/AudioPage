@@ -24,7 +24,7 @@
         </button>
         <button type="button" class="adm-btn adm-btn-gold" @click="openCreateModal">
           <AdminIcon name="plus" :size="16" />
-          <span>+ Thêm Khách Thủ Công</span>
+          <span>Thêm Khách Thủ Công</span>
         </button>
       </div>
     </div>
@@ -326,13 +326,13 @@
         <table class="adm-table leads-table">
           <thead>
             <tr>
-              <th style="width: 130px;">Mã / Nguồn</th>
-              <th style="width: 220px;">Khách Hàng &amp; Khu Vực</th>
-              <th style="width: 210px;">Số Điện Thoại / Liên Hệ</th>
+              <th style="width: 104px;">Mã / Nguồn</th>
+              <th style="width: 170px;">Khách Hàng</th>
+              <th style="width: 148px;">Liên Hệ</th>
               <th>Nhu Cầu &amp; Ghi Chú</th>
-              <th style="width: 160px;">Lịch Hẹn Thử Dàn</th>
-              <th style="width: 155px;">Trạng Thái</th>
-              <th class="th-right" style="width: 110px;">Thao Tác</th>
+              <th style="width: 112px;">Lịch Hẹn</th>
+              <th style="width: 148px;">Trạng Thái</th>
+              <th class="th-right" style="width: 76px;">Thao Tác</th>
             </tr>
           </thead>
           <tbody>
@@ -1113,9 +1113,9 @@ const submitLeadForm = async () => {
 }
 
 .leads-table td {
-  padding: 12px 14px;
+  padding: 11px 10px;
   vertical-align: middle;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #eef1f6;
 }
 
 .lead-row {
@@ -1376,12 +1376,13 @@ const submitLeadForm = async () => {
 .adm-status-select {
   font-size: 0.78rem;
   font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
   cursor: pointer;
   border: 1px solid transparent;
   width: 100%;
-  max-width: 145px;
+  min-width: 136px;
+  white-space: nowrap;
 }
 
 .adm-status-red {

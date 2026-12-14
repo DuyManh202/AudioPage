@@ -495,7 +495,7 @@
         <!-- Filter & Summary Strip -->
         <div class="training-filter-bar">
           <div class="training-kpi-group">
-            <span class="kpi-chip green">
+            <span :class="['kpi-chip', activeRulesCount > 0 ? 'green' : 'slate']">
               <span class="dot"></span>
               Đang bật: <strong>{{ activeRulesCount }}/{{ trainingRules.length }}</strong>
             </span>
@@ -956,7 +956,7 @@ const ruleForm = ref({
 
 const filteredTrainingRules = computed(() => {
   const q = ruleSearch.value.trim().toLowerCase()
-  return trainingRules.value.filter(rule => {
+  const filtered = trainingRules.value.filter(rule => {
     if (rulePersonaFilter.value !== 'ALL' && rule.persona_type !== rulePersonaFilter.value) return false
     if (ruleStatusFilter.value === 'ACTIVE' && !rule.is_active) return false
     if (ruleStatusFilter.value === 'INACTIVE' && rule.is_active) return false
@@ -973,6 +973,9 @@ const filteredTrainingRules = computed(() => {
       .toLowerCase()
     return haystack.includes(q)
   })
+  return filtered.slice().sort((a, b) =>
+    String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true, sensitivity: 'base' })
+  )
 })
 
 const resetRuleFilters = () => {
@@ -1022,9 +1025,25 @@ const openAiGenerateModal = () => {
 
 const activeRulesCount = computed(() => trainingRules.value.filter(r => r.is_active).length)
 
+const EXTRA_PERSONA_LABELS = {
+  THAT_VONG_THO_TRUOC: 'Thất vọng thợ trước',
+  SO_KHO_SU_DUNG: 'Sợ khó sử dụng',
+  SO_SANH_DOI_THU: 'So sánh đối thủ',
+  SO_MAT_ZIN_THIET_BI: 'Sợ mất zin thiết bị',
+  PHONG_KHO_AM_HOC: 'Phòng khó âm học',
+  NGAI_GIA_CAO: 'Ngại chi phí cao',
+  THU_CU_DOI_MOI: 'Thu cũ đổi mới',
+  CHOT_LICH_TAI_NHA: 'Chốt lịch tận nhà'
+}
+
 const getPersonaShortLabel = (type) => {
   const p = PERSONA_TYPES.find(item => item.value === type)
-  return p ? p.shortLabel : type
+  if (p) return p.shortLabel
+  if (EXTRA_PERSONA_LABELS[type]) return EXTRA_PERSONA_LABELS[type]
+  return String(type || 'Kịch bản')
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/(^|\s)\S/g, (c) => c.toUpperCase())
 }
 
 const getPersonaClass = (type) => {
@@ -2345,7 +2364,7 @@ const sendTestMessage = async () => {
 /* Rules Grid */
 .rules-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 

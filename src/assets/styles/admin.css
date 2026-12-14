@@ -1162,53 +1162,151 @@ textarea:focus-visible {
   background: rgba(0, 0, 0, 0.28);
 }
 
-/* Tú Audio Admin — refined ivory, ink and champagne palette */
+/* ==========================================================================
+   TÚ AUDIO — SAMSUNG ONE UI ENTERPRISE DESIGN SYSTEM (DESKTOP & TABLET)
+   ========================================================================== */
 .admin-shell {
-  --adm-ink: #172033;
-  --adm-muted: #718096;
-  --adm-line: #e3e8f0;
-  --adm-canvas: #f5f4f0;
-  --adm-gold: #bc8424;
-  --adm-gold-soft: #fbf5e9;
+  --adm-ink: #0f172a;
+  --adm-muted: #64748b;
+  --adm-line: #e5e9f2;
+  --adm-canvas: #f4f6fa;
+  --adm-brand: #1428a0;
+  --adm-brand-hover: #0e1e7e;
+  --adm-brand-soft: #eef2ff;
+  --adm-gold: #1428a0;
+  --adm-gold-soft: #eef2ff;
   background: var(--adm-canvas);
   color: var(--adm-ink);
 }
 
-.adm-page { gap: 22px; }
-.adm-page-title { color: var(--adm-ink); font-size: 1.55rem; letter-spacing: -.035em; }
-.adm-page-sub { color: var(--adm-muted); line-height: 1.6; }
-.adm-kpi-card, .adm-card {
-  border-color: var(--adm-line);
-  border-radius: 15px;
-  box-shadow: 0 3px 14px rgba(25, 37, 58, .035);
+.adm-page { gap: 20px; }
+.adm-page-title {
+  color: var(--adm-ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
-.adm-kpi-card { padding: 20px; }
-.adm-kpi-card.active-kpi { border-color: #d8b66e; background: linear-gradient(145deg, #fffdf8, #fff); }
-.adm-kpi-card.clickable:hover, .adm-kpi-card:hover { border-color: #d8b66e; box-shadow: 0 12px 28px rgba(91, 68, 27, .09); }
-.adm-kpi-value { color: var(--adm-ink); letter-spacing: -.035em; }
-.adm-card-head { border-color: #edf0f4; }
-.adm-card-title { color: var(--adm-ink); letter-spacing: -.015em; }
-.adm-toolbar { background: #fafbfc; border-color: #e9edf2; }
-.adm-table th { background: #f8f9fb; color: #718096; font-size: .7rem; letter-spacing: .035em; }
-.adm-table td { border-color: #edf0f4; }
-.adm-table tbody tr:hover { background: #fcfaf5; }
-.adm-btn-primary, .adm-btn-gold { background: linear-gradient(135deg, #d6a43e, #bd8422); border-color: #bd8422; color: #20180a; box-shadow: 0 4px 10px rgba(176, 123, 27, .16); }
-.adm-btn-primary:hover, .adm-btn-gold:hover { background: #b77e1e; border-color: #b77e1e; color: white; }
-input, select, textarea { border-color: #d8e0ea; border-radius: 9px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: #c89a42 !important; box-shadow: 0 0 0 3px rgba(200, 154, 66, .16) !important; }
+.adm-page-sub {
+  color: var(--adm-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.adm-kpi-card, .adm-card {
+  background: #ffffff;
+  border: 1px solid var(--adm-line);
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.035);
+}
+.adm-kpi-card {
+  padding: 18px 20px;
+  align-items: center;
+}
+.adm-kpi-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+.adm-kpi-value {
+  color: var(--adm-ink);
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-kpi-card.active-kpi {
+  border-color: var(--adm-brand);
+  background: linear-gradient(180deg, #f5f7ff 0%, #ffffff 100%);
+  box-shadow: 0 6px 20px rgba(20, 40, 160, 0.1);
+}
+.adm-kpi-card.clickable:hover, .adm-kpi-card:hover {
+  border-color: #93a8f4;
+  box-shadow: 0 10px 26px rgba(20, 40, 160, 0.08);
+}
+.adm-card-head {
+  border-color: #eef1f6;
+  padding: 16px 20px;
+}
+.adm-card-title {
+  color: var(--adm-ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.adm-toolbar {
+  background: #fafbfd;
+  border-color: #eef1f6;
+}
+.adm-table th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #e5e9f2;
+}
+.adm-table td {
+  border-color: #eef1f6;
+  font-variant-numeric: tabular-nums;
+}
+.adm-table tbody tr:hover {
+  background: #f6f8fe;
+}
+.adm-btn {
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.84rem;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.adm-btn-primary, .adm-btn-gold {
+  background: var(--adm-brand);
+  border: 1px solid var(--adm-brand);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(20, 40, 160, 0.18);
+}
+.adm-btn-primary:hover, .adm-btn-gold:hover {
+  background: var(--adm-brand-hover);
+  border-color: var(--adm-brand-hover);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(20, 40, 160, 0.24);
+}
+.adm-btn-secondary {
+  background: #ffffff;
+  border: 1px solid #d5dce6;
+  color: #0f172a;
+}
+.adm-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+input, select, textarea {
+  border-color: #d7dfe9;
+  border-radius: 10px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: var(--adm-brand) !important;
+  box-shadow: 0 0 0 3px rgba(20, 40, 160, 0.14) !important;
+}
 
 /* Responsive workspace rhythm and touch ergonomics (Full-width modern layout) */
-.admin-viewport { padding: clamp(14px, 1.5vw, 20px); }
-.adm-page { width: 100%; max-width: none; margin-inline: 0; gap: clamp(14px, 1.4vw, 18px); }
-.adm-page-head { align-items: center; }
-.adm-head-actions { justify-content: flex-end; }
-.adm-btn { min-height: 40px; border-radius: 10px; font-weight: 700; }
-.adm-toolbar { border-radius: 14px 14px 0 0; }
-.adm-table-wrap { scrollbar-color: #c8ced8 #f5f6f8; scrollbar-width: thin; }
+.admin-viewport { padding: clamp(16px, 1.8vw, 24px); }
+.adm-page { width: 100%; max-width: none; margin-inline: 0; gap: clamp(16px, 1.5vw, 20px); }
+.adm-page-head { align-items: center; flex-wrap: nowrap; }
+.adm-head-actions { justify-content: flex-end; flex-shrink: 0; }
+.adm-toolbar { border-radius: 18px 18px 0 0; }
+.adm-table-wrap { scrollbar-color: #cbd5e1 #f8fafc; scrollbar-width: thin; max-height: 70vh; overflow-y: auto; }
 .adm-table { border-collapse: separate; border-spacing: 0; }
-.adm-table th { position: sticky; top: 0; z-index: 2; }
+.adm-table th { position: sticky; top: 0; z-index: 4; }
 .adm-table td { vertical-align: middle; }
-.adm-modal { border-color: #e3e8f0; border-radius: 18px; }
+.adm-modal { border-color: #e5e9f2; border-radius: 20px; }
 .adm-modal-head, .adm-modal-foot { background: #fff; }
 
 @media (min-width: 961px) {

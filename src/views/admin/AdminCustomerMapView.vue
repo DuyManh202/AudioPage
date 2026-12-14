@@ -2784,23 +2784,26 @@ onBeforeUnmount(() => {
 
 /* Slim Command Toolbar trên cùng */
 .desktop-map-toolbar {
-  height: 56px;
+  min-height: 54px;
+  height: auto;
   flex: none;
-  padding: 0 16px;
+  padding: 8px 16px;
   background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e5e9f2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   z-index: 20;
 }
 .toolbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 .toolbar-panel-btn {
   display: inline-flex;

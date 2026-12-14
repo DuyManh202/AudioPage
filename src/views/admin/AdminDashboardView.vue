@@ -290,7 +290,7 @@
       <router-link to="/admin/leads" class="adm-kpi-card clickable">
         <div class="adm-kpi-info">
           <span class="adm-kpi-label">Khách Mới &amp; Hẹn Thử Dàn</span>
-          <span class="adm-kpi-value">{{ adminStore.newLeadsCount }} khách chờ gọi</span>
+          <span class="adm-kpi-value">{{ adminStore.newLeadsCount }} khách</span>
           <span class="adm-kpi-meta">
             <strong>{{ adminStore.trialScheduledCount }}</strong> lịch hẹn thử tại nhà • Tỷ lệ chốt <strong>{{ conversionRate }}%</strong>
           </span>
@@ -303,7 +303,7 @@
       <router-link to="/admin/products" class="adm-kpi-card clickable">
         <div class="adm-kpi-info">
           <span class="adm-kpi-label">Kho Thiết Bị &amp; Sale</span>
-          <span class="adm-kpi-value">{{ saleProductsCount }}/{{ adminStore.products.length }} đang Sale</span>
+          <span class="adm-kpi-value">{{ saleProductsCount }}/{{ adminStore.products.length }} Sale</span>
           <span class="adm-kpi-meta">
             <strong>{{ adminStore.combos.length }}</strong> gói dàn trọn bộ •
             <strong>{{ adminStore.pendingTradeInsCount }}</strong> yêu cầu thu cũ
@@ -433,7 +433,7 @@
               <tr v-for="lead in recentLeads" :key="lead.id">
                 <td>
                   <strong class="row-primary">{{ lead.name }}</strong>
-                  <span class="row-sub">{{ lead.address }} • {{ lead.createdAt }}</span>
+                  <span class="row-sub">{{ lead.address || 'Chưa rõ khu vực' }} • {{ formatShortDate(lead.createdAt) }}</span>
                 </td>
                 <td>
                   <div class="adm-contact-row">
@@ -476,7 +476,7 @@
                 <div class="adm-m-card-title">{{ lead.name }}</div>
                 <div class="adm-m-card-sub">
                   <AdminIcon name="pin" :size="12" />
-                  <span>{{ lead.address || 'Chưa rõ khu vực' }} · {{ lead.createdAt }}</span>
+                  <span>{{ lead.address || 'Chưa rõ khu vực' }} · {{ formatShortDate(lead.createdAt) }}</span>
                 </div>
               </div>
               <span :class="['adm-badge', getLeadBadgeClass(lead.status)]">
@@ -532,7 +532,7 @@
               <tr v-for="ord in recentOrders" :key="ord.id">
                 <td>
                   <strong class="row-primary">{{ ord.customerName }}</strong>
-                  <span class="row-sub">{{ ord.id }} • {{ ord.createdAt }}</span>
+                  <span class="row-sub">{{ ord.id }} • {{ formatShortDate(ord.createdAt) }}</span>
                 </td>
                 <td>
                   <strong class="gold-num">{{ formatCurrency(ord.totalAmount) }}</strong>
@@ -621,6 +621,18 @@ const homeFilteredWaitingLeads = computed(() => {
 const homeFilteredWaitingCount = computed(() => homeFilteredWaitingLeads.value.length)
 
 const waitingLeadsQueue = computed(() => homeFilteredWaitingLeads.value.slice(0, 6))
+
+const formatShortDate = (value) => {
+  if (!value) return ''
+  const raw = String(value).trim()
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  return `${hh}:${mm} ${dd}/${mo}`
+}
 
 const initialsOf = (name) => {
   const parts = String(name || 'KH').trim().split(/\s+/)

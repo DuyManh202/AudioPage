@@ -219,7 +219,7 @@
         </article>
 
         <div v-if="!isDateLoading && !dateError && filteredOrders.length === 0" class="adm-m-empty">
-          Không tìm thấy đơn đặt mua lẻ nào phù hợp với bộ lọc.
+          {{ adminStore.orders.length === 0 ? 'Chưa có đơn đặt mua lẻ nào.' : 'Không tìm thấy đơn đặt mua lẻ nào phù hợp với bộ lọc.' }}
         </div>
       </div>
 
@@ -322,7 +322,7 @@
 
             <tr v-if="!isDateLoading && !dateError && filteredOrders.length === 0">
               <td colspan="7" class="adm-empty">
-                Không tìm thấy đơn đặt mua lẻ nào phù hợp với bộ lọc.
+                {{ adminStore.orders.length === 0 ? 'Chưa có đơn đặt mua lẻ nào.' : 'Không tìm thấy đơn đặt mua lẻ nào phù hợp với bộ lọc.' }}
               </td>
             </tr>
           </tbody>
