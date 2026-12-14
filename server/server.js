@@ -409,7 +409,7 @@ const normalizeGeminiModelName = (raw) => {
 }
 
 const getSystemSetting = async (key, defaultValue) => {
-  const isCacheable = !String(key || '').startsWith('__lease_')
+  const isCacheable = !String(key || '').startsWith('__')
   if (isCacheable) {
     const cached = systemSettingsCache.get(key)
     if (cached && cached.expiresAt > Date.now()) {
@@ -434,7 +434,9 @@ const setSystemSetting = async (key, value) => {
     VALUES ($1, $2, CURRENT_TIMESTAMP)
     ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = CURRENT_TIMESTAMP
   `, [key, JSON.stringify(value)])
-  systemSettingsCache.set(key, { value, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
+  if (!String(key || '').startsWith('__')) {
+    systemSettingsCache.set(key, { value, expiresAt: Date.now() + SYSTEM_SETTINGS_TTL_MS })
+  }
 }
 
 const getGeminiApiKey = async () => {
@@ -696,6 +698,38 @@ const releaseDbLease = async (leaseKey, ownerId) => {
   `, [leaseKey, ownerId]).catch(() => {})
 }
 
+// Chống tiến trình Passenger cũ sống sót (zombie) sau khi deploy: tiến trình mới ghi dấu thời điểm boot,
+// tiến trình cũ kiểm tra thấy bản mới hơn sẽ tự dừng để không cướp đồng bộ Facebook và không làm đầy NPROC Tenten.
+const SERVER_BOOT_MS = Date.now()
+const SERVER_BOOT_ID = `${process.pid}-${randomUUID().slice(0, 8)}`
+const ACTIVE_SERVER_BOOT_KEY = '__active_server_boot'
+
+const registerActiveServerBoot = async () => {
+  try {
+    await setSystemSetting(ACTIVE_SERVER_BOOT_KEY, {
+      bootMs: SERVER_BOOT_MS,
+      bootId: SERVER_BOOT_ID,
+      pid: process.pid,
+      at: new Date(SERVER_BOOT_MS).toISOString()
+    })
+  } catch (err) {
+    console.warn('[Server Boot Registry] Warning:', err.message)
+  }
+}
+
+const checkSupersededByNewerWorker = async (context = 'sync') => {
+  try {
+    const active = await getSystemSetting(ACTIVE_SERVER_BOOT_KEY, null)
+    const activeBootMs = Number(active?.bootMs || 0)
+    if (activeBootMs > SERVER_BOOT_MS + 3000 && active?.bootId && active.bootId !== SERVER_BOOT_ID) {
+      console.warn(`[Anti-Zombie][${context}] Phát hiện tiến trình mới hơn (PID ${active.pid}, boot ${active.at}) -> tiến trình cũ (PID ${process.pid}) tự dừng.`)
+      setTimeout(() => process.exit(0), 250).unref()
+      return true
+    }
+  } catch {}
+  return false
+}
+
 const FB_SYNC_INTERVAL_MS = 25000
 const FB_SYNC_STALE_LOCK_MS = 90000
 let fbSyncInFlight = null
@@ -723,6 +757,9 @@ const syncFacebookConversations = async ({ force = false } = {}) => {
     const syncLeaseKey = '__lease_meta_fb_sync'
     let syncLeaseOwner = null
     try {
+      if (await checkSupersededByNewerWorker('fb_sync')) {
+        return { synced: false, reason: 'superseded_by_newer_worker' }
+      }
       syncLeaseOwner = await acquireDbLease(syncLeaseKey, FB_SYNC_STALE_LOCK_MS)
       if (!syncLeaseOwner) {
         return { synced: false, cached: true, reason: 'another_node_process_syncing' }
@@ -1140,6 +1177,9 @@ const syncFacebookPageComments = async ({ force = false } = {}) => {
     const commentLeaseKey = '__lease_meta_fb_comment_sync'
     let commentLeaseOwner = null
     try {
+      if (await checkSupersededByNewerWorker('fb_comment_sync')) {
+        return { synced: false, reason: 'superseded_by_newer_worker' }
+      }
       if (!(await isFacebookCommentAiEnabled())) {
         return { synced: false, disabled: true }
       }
@@ -1745,6 +1785,19 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
         return
       }
 
+      // Chống gọi lặp Gemini mỗi 20s khi AI đã quyết định khong_can_tra_loi=true cho đúng tin nhắn IN này
+      const latestInboundSkipKey = String(latestInbound?.platform_message_id || latestInbound?.id || '').trim()
+      const skipMarker = latestInboundSkipKey ? `[khong_can_tra_loi=true] mid:${latestInboundSkipKey}` : ''
+      if (skipMarker) {
+        const alreadySkipped = await query(
+          `SELECT id FROM ai_message_logs WHERE customer_id = $1 AND channel = 'facebook_messenger_ai_mode' AND sent_status = 'SKIPPED' AND reply_text = $2 LIMIT 1`,
+          [customerId, skipMarker]
+        ).catch(() => ({ rows: [] }))
+        if (alreadySkipped.rows.length > 0) {
+          return
+        }
+      }
+
       const apiKey = await getGeminiApiKey()
       if (!apiKey) {
         sendAdminPushNotification({
@@ -1963,8 +2016,8 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
         console.log(`[AiConv] Khách ${customerId}: khong_can_tra_loi=true -> Không gửi tin.`)
         await query(`
           INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
-          VALUES ($1, $2, 'facebook_messenger_ai_mode', $3, '[khong_can_tra_loi=true]', 'SKIPPED')
-        `, [randomUUID(), customerId, maskPhonesInLog(latestText)]).catch(() => {})
+          VALUES ($1, $2, 'facebook_messenger_ai_mode', $3, $4, 'SKIPPED')
+        `, [randomUUID(), customerId, maskPhonesInLog(latestText), skipMarker || '[khong_can_tra_loi=true]']).catch(() => {})
         return
       }
 
@@ -3020,6 +3073,8 @@ app.get('/api/v1/health', async (req, res) => {
       success: true,
       status: 'OK',
       database: 'Aiven PostgreSQL Connected',
+      workerPid: process.pid,
+      bootAt: new Date(SERVER_BOOT_MS).toISOString(),
       time: dbCheck.rows[0].server_time,
       fbSync: {
         configured: canReadFacebookPageInbox(),
@@ -7842,6 +7897,7 @@ const runFacebookIdleFollowUp = async () => {
   const leaseKey = '__lease_fb_idle_followup'
   let leaseOwner = null
   try {
+    if (await checkSupersededByNewerWorker('fb_followup')) return
     leaseOwner = await acquireDbLease(leaseKey, 180000)
     if (!leaseOwner) return
 
@@ -7994,7 +8050,8 @@ const runFacebookIdleFollowUp = async () => {
 
 // Khởi chạy máy chủ NGAY LẬP TỨC (không chặn app.listen chờ DDL ALTER TABLE để LiteSpeed/Passenger phản hồi < 100ms, tránh 503)
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT}`)
+  console.log(`📡 Backend API Server đang chạy tại: http://localhost:${PORT} (PID ${process.pid})`)
+  registerActiveServerBoot().catch(() => {})
   ensureDatabaseSchema().finally(() => {
     if (canReadFacebookPageInbox()) {
       setTimeout(() => {
