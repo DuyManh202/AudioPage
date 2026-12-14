@@ -1191,7 +1191,7 @@ const sendHeartbeat = async () => {
 
 const handleVisibilityOrFocus = () => {
   if (document.visibilityState === 'visible' && !adminStore.isSyncing && !adminStore.isAutoSyncing) {
-    adminStore.fetchAllAdminData(true)
+    adminStore.pollSyncVersion()
   }
 }
 
@@ -1209,13 +1209,13 @@ onMounted(async () => {
     if (document.visibilityState === 'visible') fetchAiQuota()
   }, 60000)
 
-  // Tự động đồng bộ Realtime ngầm mỗi 8 giây (không cần bấm nút đồng bộ)
+  // Tự động kiểm tra thay đổi siêu nhẹ mỗi 12 giây (chỉ gọi 1 API /admin/sync-version, chỉ tải lại đúng mục khi có dữ liệu mới)
   if (autoSyncTimer) clearInterval(autoSyncTimer)
   autoSyncTimer = setInterval(() => {
     if (document.visibilityState === 'visible' && !adminStore.isSyncing && !adminStore.isAutoSyncing) {
-      adminStore.fetchAllAdminData(true)
+      adminStore.pollSyncVersion()
     }
-  }, 8000)
+  }, 12000)
 
   document.addEventListener('visibilitychange', handleVisibilityOrFocus)
   window.addEventListener('focus', handleVisibilityOrFocus)

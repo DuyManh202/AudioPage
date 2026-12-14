@@ -98,6 +98,7 @@ export const useAdminStore = defineStore('admin', {
     isAutoSyncing: false,
     dbConnected: false,
     lastSyncedAt: '',
+    syncVersions: { leadsVer: '', ordersVer: '', tradeInsVer: '', fbVer: '' },
     adminNotice: null,
     confirmModal: null
   }),
@@ -291,6 +292,17 @@ export const useAdminStore = defineStore('admin', {
         const allOk = results.every(result => result.status === 'fulfilled' && result.value?.success)
         this.dbConnected = allOk
         this.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        // Ghi nhận mốc sync-version ngay sau lần tải đầy đủ để các chu kỳ nền chỉ gọi 1 API nhẹ kiểm tra thay đổi
+        apiRequest('/admin/sync-version', { silent: true }).then((verRes) => {
+          if (verRes?.success && verRes.data) {
+            this.syncVersions = {
+              leadsVer: verRes.data.leadsVer || '',
+              ordersVer: verRes.data.ordersVer || '',
+              tradeInsVer: verRes.data.tradeInsVer || '',
+              fbVer: verRes.data.fbVer || ''
+            }
+          }
+        }).catch(() => {})
         if (!silent) {
           if (allOk) {
             this.showNotice('Đã đồng bộ dữ liệu mới nhất từ Aiven PostgreSQL.', 'success')
@@ -306,6 +318,81 @@ export const useAdminStore = defineStore('admin', {
         }
       } finally {
         this.isSyncing = false
+        this.isAutoSyncing = false
+      }
+    },
+
+    // Đồng bộ siêu nhẹ bằng 1 API /admin/sync-version (~150 bytes): chỉ tải lại đúng phân hệ có thay đổi thực tế
+    async pollSyncVersion() {
+      if (this.isSyncing || this.isAutoSyncing) return
+      this.isAutoSyncing = true
+      try {
+        const verRes = await apiRequest('/admin/sync-version', { silent: true })
+        if (!verRes?.success || !verRes.data) {
+          this.dbConnected = false
+          return
+        }
+        const next = {
+          leadsVer: String(verRes.data.leadsVer || ''),
+          ordersVer: String(verRes.data.ordersVer || ''),
+          tradeInsVer: String(verRes.data.tradeInsVer || ''),
+          fbVer: String(verRes.data.fbVer || '')
+        }
+        const prev = this.syncVersions || { leadsVer: '', ordersVer: '', tradeInsVer: '', fbVer: '' }
+        const role = useAuthStore().currentUser?.role
+        const canSales = ['SUPER_ADMIN', 'SALES'].includes(role)
+
+        const deltaRequests = []
+        if (canSales && prev.leadsVer && next.leadsVer !== prev.leadsVer) {
+          deltaRequests.push(['leads', apiRequest('/admin/leads', { silent: true })])
+        }
+        if (canSales && prev.ordersVer && next.ordersVer !== prev.ordersVer) {
+          deltaRequests.push(['orders', apiRequest('/admin/orders', { silent: true })])
+        }
+        if (canSales && prev.tradeInsVer && next.tradeInsVer !== prev.tradeInsVer) {
+          deltaRequests.push(['tradeIns', apiRequest('/admin/trade-ins', { silent: true })])
+        }
+
+        if (deltaRequests.length > 0) {
+          const results = await Promise.allSettled(deltaRequests.map(([, req]) => req))
+          const responseFor = (key) => {
+            const index = deltaRequests.findIndex(([name]) => name === key)
+            return index >= 0 && results[index].status === 'fulfilled' ? results[index].value : null
+          }
+          const leadsRes = responseFor('leads')
+          const orderRes = responseFor('orders')
+          const tradeRes = responseFor('tradeIns')
+
+          if (leadsRes?.success && Array.isArray(leadsRes.data)) {
+            const incomingValid = leadsRes.data.filter(l => isValidViMobilePhone(l.phone))
+            if (this.leads && this.leads.length > 0 && incomingValid.length > 0) {
+              const existingIds = new Set(this.leads.map(l => l.id))
+              const newArrivals = incomingValid.filter(l => !existingIds.has(l.id))
+              if (newArrivals.length > 0) {
+                const top = newArrivals[0]
+                this.showNotice(`🔔 Có ${newArrivals.length} khách mới để lại SĐT: ${top.name || 'Khách'} (${top.phone})`, 'success')
+                this.playNewLeadChime()
+              }
+            }
+            this.leads = incomingValid
+            this._persistLeads()
+          }
+          if (orderRes?.success && Array.isArray(orderRes.data)) {
+            this.orders = orderRes.data
+            this._persistOrders()
+          }
+          if (tradeRes?.success && Array.isArray(tradeRes.data)) {
+            this.tradeIns = tradeRes.data
+            this._persistTradeIns()
+          }
+        }
+
+        this.syncVersions = next
+        this.dbConnected = true
+        this.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      } catch {
+        this.dbConnected = false
+      } finally {
         this.isAutoSyncing = false
       }
     },

@@ -4237,6 +4237,32 @@ const resolveClientLocation = async (req, clientLocation = null) => {
   }
 }
 
+// API kiểm tra phiên bản dữ liệu siêu nhẹ (~150 bytes) để Admin chỉ tải lại đúng phân hệ khi có thay đổi thực tế
+app.get('/api/v1/admin/sync-version', authenticateAdmin, async (req, res) => {
+  try {
+    const result = await query(`
+      SELECT
+        (SELECT CONCAT(COUNT(*), ':', COALESCE(MAX(updated_at), ''), ':', COALESCE(MAX(created_at), '')) FROM leads) AS leads_ver,
+        (SELECT CONCAT(COUNT(*), ':', COALESCE(MAX(updated_at), ''), ':', COALESCE(MAX(created_at), '')) FROM orders) AS orders_ver,
+        (SELECT CONCAT(COUNT(*), ':', COALESCE(MAX(created_at), ''), ':', COALESCE(SUM(CASE WHEN status = 'CHO_DINH_GIA' THEN 1 ELSE 0 END), 0)) FROM trade_ins) AS trade_ins_ver,
+        (SELECT CONCAT(COUNT(*), ':', COALESCE(MAX(updated_at), '')) FROM facebook_care_customers) AS fb_ver
+    `)
+    const row = result.rows[0] || {}
+    res.json({
+      success: true,
+      data: {
+        leadsVer: String(row.leads_ver || ''),
+        ordersVer: String(row.orders_ver || ''),
+        tradeInsVer: String(row.trade_ins_ver || ''),
+        fbVer: String(row.fb_ver || ''),
+        serverTime: new Date().toISOString()
+      }
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message })
+  }
+})
+
 // Gửi nhịp tim (Heartbeat) cập nhật trang đang xem & vị trí hoạt động
 app.post('/api/v1/admin/heartbeat', authenticateAdmin, async (req, res) => {
   try {

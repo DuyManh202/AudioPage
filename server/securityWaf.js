@@ -342,22 +342,24 @@ export const createWafMiddleware = (recordLogFn) => {
  * 3. Bộ giới hạn tốc độ yêu cầu (Rate Limiters)
  */
 
-// Bộ giới hạn toàn cục API: tối đa 150 request / phút / IP
+// Bộ giới hạn toàn cục API: tối đa 150 request / phút / IP (riêng Admin đã đăng nhập 300 request / phút / IP để nhiều nhân sự dùng chung Wi-Fi không bị 429)
 const globalApiBucket = new Map()
 export const globalApiRateLimit = (req, res, next) => {
   const ip = getClientIp(req)
+  const isAuthAdmin = Boolean(req.headers?.authorization && String(req.headers.authorization).startsWith('Bearer '))
+  const bucketKey = isAuthAdmin ? `admin:${ip}` : ip
   const now = Date.now()
   const windowMs = 60 * 1000
-  const maxReq = 150
+  const maxReq = isAuthAdmin ? 300 : 150
 
-  const record = globalApiBucket.get(ip) || { count: 0, resetAt: now + windowMs }
+  const record = globalApiBucket.get(bucketKey) || { count: 0, resetAt: now + windowMs }
   if (now > record.resetAt) {
     record.count = 0
     record.resetAt = now + windowMs
   }
 
   record.count += 1
-  globalApiBucket.set(ip, record)
+  globalApiBucket.set(bucketKey, record)
 
   if (record.count > maxReq) {
     return res.status(429).json({

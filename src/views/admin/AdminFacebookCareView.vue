@@ -142,7 +142,7 @@
         <!-- Danh sách đoạn chat Full Height Messenger -->
         <div class="ms-chat-threads">
           <div
-            v-for="c in visibleCustomers"
+            v-for="c in renderedCustomers"
             :key="c.id"
             :class="['ms-thread-item', { active: selected?.id === c.id }, isCommentCustomer(c) ? 'is-cmt' : 'is-msg']"
             @click="onCustomerClick(c)"
@@ -176,6 +176,15 @@
               </div>
             </div>
           </div>
+
+          <button
+            v-if="hasMoreCustomers"
+            type="button"
+            class="fb-load-more-btn"
+            @click="loadMoreCustomers"
+          >
+            Xem thêm {{ Math.min(60, visibleCustomers.length - renderedCustomers.length) }} khách (đang hiện {{ renderedCustomers.length }} / {{ visibleCustomers.length }})
+          </button>
 
           <div v-if="!visibleCustomers.length" class="ms-threads-empty">
             <div class="empty-icon">💬</div>
@@ -950,7 +959,7 @@
         <div class="customer-list">
           <div class="list-title">Danh sách khách <span>{{ visibleCustomers.length }}</span></div>
           <button
-            v-for="c in visibleCustomers"
+            v-for="c in renderedCustomers"
             :key="c.id"
             :class="['customer-row', `status-border-${c.status.toLowerCase()}`, { active: selected?.id === c.id }, isCommentCustomer(c) ? 'is-comment-row' : 'is-messenger-row']"
             @click="onCustomerClick(c)"
@@ -994,6 +1003,14 @@
               >📞</a>
             </div>
             <em v-if="c.followUpAt" class="row-reminder">Nhắc: {{ displayDate(c.followUpAt) }}</em>
+          </button>
+          <button
+            v-if="hasMoreCustomers"
+            type="button"
+            class="fb-load-more-btn"
+            @click="loadMoreCustomers"
+          >
+            Xem thêm {{ Math.min(60, visibleCustomers.length - renderedCustomers.length) }} khách (đang hiện {{ renderedCustomers.length }} / {{ visibleCustomers.length }})
           </button>
           <p v-if="!visibleCustomers.length" class="empty">Chưa có khách. Hệ thống tự động đồng bộ tin nhắn từ Fanpage.</p>
         </div>
@@ -2228,6 +2245,18 @@ const visibleCustomers = computed(() => customers.value.filter(c => {
   }
   return true
 }))
+const customerRenderLimit = ref(60)
+const renderedCustomers = computed(() => visibleCustomers.value.slice(0, customerRenderLimit.value))
+const hasMoreCustomers = computed(() => visibleCustomers.value.length > customerRenderLimit.value)
+const loadMoreCustomers = () => { customerRenderLimit.value += 60 }
+watch([keyword, filter, channelFilter, selectedArea, adFilter], () => {
+  customerRenderLimit.value = 60
+})
+watch(() => adminStore.syncVersions?.fbVer, (nextVer, prevVer) => {
+  if (nextVer && prevVer && nextVer !== prevVer && document.visibilityState === 'visible' && !busy.value && !syncBusy.value) {
+    load({ silent: true })
+  }
+})
 const isEditingDetail = () => typeof document !== 'undefined' && Boolean(document.activeElement?.closest('.detail .edit-grid, .detail .notes, .detail .detail-head'))
 async function load({ silent = false, force = false } = {}) {
   try {
@@ -2604,7 +2633,12 @@ onMounted(() => {
   checkIsMobile()
   window.addEventListener('resize', checkIsMobile)
   load(); loadAds(); loadAiQuota()
-  careTimer = setInterval(() => { if (document.visibilityState === 'visible' && !busy.value && !syncBusy.value) load({ silent: true }) }, 10000)
+  // Chỉ tải lại toàn bộ danh sách khách khi fbVer đổi (qua /admin/sync-version mỗi 12s ở AdminLayout); dự phòng 60s nếu chưa có fbVer
+  careTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && !busy.value && !syncBusy.value && !adminStore.syncVersions?.fbVer) {
+      load({ silent: true })
+    }
+  }, 60000)
   adsTimer = setInterval(() => { if (document.visibilityState === 'visible' && !adsBusy.value) loadAds() }, 180000)
   quotaTimer = setInterval(() => { if (document.visibilityState === 'visible') loadAiQuota() }, 60000)
   document.addEventListener('visibilitychange', onVisible)
@@ -2626,6 +2660,23 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.fb-load-more-btn {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 10px auto 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+.fb-load-more-btn:hover {
+  background: #e2e8f0;
+}
 /* ==========================================================================
    APPLE iOS HUMAN INTERFACE DESIGN SYSTEM (iOS 18 / macOS Sequoia Style)
    ========================================================================== */
