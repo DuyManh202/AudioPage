@@ -6,8 +6,10 @@
     <div v-if="isMobile && currentTab === 'CARE'" class="ms-mobile-container">
       <!-- 1. GIAO DIỆN HỘP THƯ / DANH SÁCH ĐOẠN CHAT (Khi chưa mở hội thoại) -->
       <div v-show="!mobileChatActive" class="ms-inbox-view">
-        <!-- Messenger Top Bar (Sạch gọn, chuẩn safe-area iPhone/Android) -->
-        <header class="ms-top-bar">
+        <!-- Cụm tiêu đề + tìm kiếm + bộ lọc ghim cố định khi vuốt xuống -->
+        <div class="ms-sticky-head">
+          <!-- Messenger Top Bar (Sạch gọn, chuẩn safe-area iPhone/Android) -->
+          <header class="ms-top-bar">
           <div class="ms-top-left">
             <div class="ms-top-title-group">
               <h1 class="ms-messenger-title">Tin nhắn FB</h1>
@@ -117,6 +119,7 @@
           >
             ⚙️ Nguồn QC {{ adFilter !== 'ALL' ? '●' : '' }}
           </button>
+        </div>
         </div>
 
         <!-- Form tạo khách mới trên Mobile nếu bấm ＋ -->
@@ -5078,7 +5081,7 @@ onBeforeUnmount(() => {
   /* Tab Chăm sóc CRM trên Mobile */
   .adm-page.fb-care {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   .adm-page-head {
     flex-direction: column;
@@ -5320,17 +5323,22 @@ onBeforeUnmount(() => {
   padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
+/* Cụm ghim cố định đầu màn hình Mobile (Tiêu đề + Tìm kiếm + Bộ lọc) */
+.ms-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
 /* Header Top Bar chuẩn Messenger + Safe Area iPhone/Android */
 .ms-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 8px 16px;
   background: #ffffff;
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid #f1f5f9;
 }
 .ms-top-left {
   display: flex;

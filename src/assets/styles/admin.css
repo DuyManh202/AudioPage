@@ -184,7 +184,7 @@ button, a, .nav-item, .mobile-tab-item, .xanhsm-chip, .card {
   border: 1px solid #dce4f0;
   border-radius: 16px;
   box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .adm-card-p {
@@ -1376,6 +1376,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
   }
 
   .adm-toolbar {
+    position: sticky;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    z-index: 35;
+    background: #ffffff;
+    border-bottom: 1px solid #edf1f6;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
     padding: 14px;
     gap: 10px;
     border-radius: 20px 20px 0 0;
@@ -1665,12 +1671,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
   }
 
   .xsm-list-bar {
+    position: sticky;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    z-index: 35;
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 12px 12px 10px;
     background: #ffffff;
     border-radius: 20px 20px 0 0;
+    border-bottom: 1px solid #edf1f6;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   }
 
   .xsm-list-search-row {
