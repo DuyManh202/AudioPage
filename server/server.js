@@ -541,6 +541,7 @@ const isSystemFacebookNotice = (body) => {
   return (
     str.startsWith('Facebook tạo đoạn chat') ||
     str.includes('Facebook tạo đoạn chat này vì') ||
+    str.includes('Bạn đang phản hồi bình luận của người dùng') ||
     lower.includes('đã trả lời một quảng cáo') ||
     lower.includes('đã trả lời một bài viết') ||
     lower.includes('replied to an ad') ||
@@ -555,6 +556,27 @@ const isSystemFacebookNotice = (body) => {
     (str.includes('Dạ em chào bác') && str.includes('Em là trợ lý âm thanh của Tú Audio')) ||
     str.includes('phường Vĩnh Yên, tỉnh Phú thọ ạ') ||
     str.includes('Có chỗ đỗ xe ô tô ạ')
+  )
+}
+
+const isBotTemplateMessage = (body) => {
+  if (!body) return false
+  const str = String(body).trim()
+  return (
+    str.includes('Bác đang cần hỗ trợ căn chỉnh dàn karaoke hay muốn tư vấn mua mới/nâng cấp dàn vậy bác?') ||
+    str.includes('Dạ bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ ạ.') ||
+    str.includes('Dạ bác cho em xin khu vực nhà bác') ||
+    str.includes('Dạ dàn nhà bác đang gặp tình trạng nào ạ?') ||
+    str.includes('Dạ bác đang muốn mua mới, nâng cấp hay đổi dàn cũ lấy dàn mới ạ?') ||
+    str.includes('Dạ bác cho em xin số điện thoại') ||
+    str.includes('Dạ em nhắn lại phòng bác đang bận tay ạ.') ||
+    str.includes('Dạ em chưa đọc được số điện thoại này ạ.') ||
+    str.includes('Dạ em cảm ơn bác, em đã lưu số ') ||
+    str.includes('Dạ em đã ghi nhận thông tin của bác rồi ạ.') ||
+    str.includes('Dạ em đã ghi nhận thêm thông tin của bác rồi ạ.') ||
+    str.includes('Dạ em đã ghi nhận tin nhắn của bác rồi ạ.') ||
+    str.includes('Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút') ||
+    str.includes('Dạ số điện thoại/Zalo của Tú Audio là ')
   )
 }
 
@@ -1460,9 +1482,24 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
           AND body NOT LIKE '%Đã đặt giai đoạn%'
           AND body NOT LIKE '%Đã thêm nhãn%'
           AND body NOT LIKE '%Facebook tạo đoạn chat%'
+          AND body NOT LIKE '%Bạn đang phản hồi bình luận của người dùng%'
           AND body NOT LIKE '%Để thay đổi hoặc gỡ lời chào này%'
           AND body NOT LIKE '%phường Vĩnh Yên, tỉnh Phú thọ%'
           AND body NOT LIKE '%Có chỗ đỗ xe ô tô%'
+          AND body NOT LIKE '%Bác đang cần hỗ trợ căn chỉnh dàn karaoke hay muốn tư vấn mua mới/nâng cấp dàn vậy bác?%'
+          AND body NOT LIKE '%Dạ bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ ạ.%'
+          AND body NOT LIKE '%Dạ bác cho em xin khu vực nhà bác%'
+          AND body NOT LIKE '%Dạ dàn nhà bác đang gặp tình trạng nào ạ?%'
+          AND body NOT LIKE '%Dạ bác đang muốn mua mới, nâng cấp hay đổi dàn cũ lấy dàn mới ạ?%'
+          AND body NOT LIKE '%Dạ bác cho em xin số điện thoại%'
+          AND body NOT LIKE '%Dạ em nhắn lại phòng bác đang bận tay ạ.%'
+          AND body NOT LIKE '%Dạ em chưa đọc được số điện thoại này ạ.%'
+          AND body NOT LIKE '%Dạ em cảm ơn bác, em đã lưu số %'
+          AND body NOT LIKE '%Dạ em đã ghi nhận thông tin của bác rồi ạ.%'
+          AND body NOT LIKE '%Dạ em đã ghi nhận thêm thông tin của bác rồi ạ.%'
+          AND body NOT LIKE '%Dạ em đã ghi nhận tin nhắn của bác rồi ạ.%'
+          AND body NOT LIKE '%Dạ em đã nhận tin của bác rồi ạ. Bác chờ chút%'
+          AND body NOT LIKE '%Dạ số điện thoại/Zalo của Tú Audio là %'
         ORDER BY created_at DESC, id DESC LIMIT 1
       `, [customerId]),
       query('SELECT id, direction, body, created_by, created_at, platform_message_id FROM facebook_care_messages WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20', [customerId])
@@ -1579,7 +1616,7 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
 
     // KIỂM TRA NHÂN SỰ THẬT ĐANG TRỰC TIẾP CHAT (ĐẶT TRƯỚC M-19 ĐỂ TRÁNH CHEN TIN KHI NGƯỜI THẬT ĐANG NHẮN)
     let isHumanStaffActive = false
-    const realHumanMsg = (humanCheckResult.rows || []).find(r => !isSystemFacebookNotice(r.body))
+    const realHumanMsg = (humanCheckResult.rows || []).find(r => !isSystemFacebookNotice(r.body) && !isBotTemplateMessage(r.body))
     if (!isCurrentInboundCommentReferral && realHumanMsg && realHumanMsg.created_at) {
       const lastHumanMsg = realHumanMsg
       const humanAgeMinutes = (Date.now() - new Date(lastHumanMsg.created_at).getTime()) / (1000 * 60)
@@ -1591,6 +1628,16 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
         isHumanStaffActive = true
         const humanStaffName = lastHumanMsg.created_by || 'Nhân sự Tú Audio'
         console.log(`[Facebook AI] Khách ${customerId} (${customer.customer_name}) đang được người thật (${humanStaffName}) tư vấn trực tiếp trong 30 phút qua.`)
+      }
+    }
+
+    // Chống spam gọi lại API mỗi 20s với khách bị lỗi Meta (#551) nếu chưa có tin nhắn mới từ khách
+    if (customer.status === 'CHO_PHAN_HOI' && customer.handoff_sent_at && latestInbound?.created_at) {
+      const handoffMs = new Date(customer.handoff_sent_at).getTime()
+      const inboundMs = new Date(latestInbound.created_at).getTime()
+      const ageMin = (Date.now() - handoffMs) / 60000
+      if (Number.isFinite(handoffMs) && ageMin >= 0 && ageMin < 60 && inboundMs <= handoffMs) {
+        return
       }
     }
 
@@ -1619,7 +1666,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
         parsedFlowData = {}
       }
 
-      const persistedState = customer.lead_flow_state || (customer.sdt || customer.phone ? LEAD_FLOW_STATES.DA_CO_SDT : LEAD_FLOW_STATES.START)
+      // CHÚ Ý: Webhook có thể đã lưu sẵn `customer.phone` từ CHÍNH tin nhắn hiện tại trước khi gọi hàm này.
+      // Chỉ coi là đã chốt SĐT ở lượt trước nếu `lead_flow_state === DA_CO_SDT` hoặc `customer.sdt` đã được máy trạng thái ghi nhận.
+      const alreadyConfirmedPhone = customer.lead_flow_state === LEAD_FLOW_STATES.DA_CO_SDT || Boolean(customer.sdt)
+      const persistedState = customer.lead_flow_state || (alreadyConfirmedPhone ? LEAD_FLOW_STATES.DA_CO_SDT : LEAD_FLOW_STATES.START)
       if (persistedState === LEAD_FLOW_STATES.DA_CO_SDT && isShortAcknowledgement(latestText)) {
         console.log(`[LeadFlow] Khách ${customerId} đã có SĐT và chỉ xác nhận ngắn "${latestText}" -> Dừng.`)
         return
@@ -1635,9 +1685,9 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
         customerData: {
           ...parsedFlowData,
           nhom_khach: customer.nhom_khach || parsedFlowData.nhom_khach || '',
-          khu_vuc: customer.khu_vuc || customer.province || customer.address || parsedFlowData.khu_vuc || '',
+          khu_vuc: customer.khu_vuc || customer.province || parsedFlowData.khu_vuc || '',
           van_de_hoac_nhu_cau: customer.van_de_hoac_nhu_cau || parsedFlowData.van_de_hoac_nhu_cau || '',
-          sdt: customer.sdt || customer.phone || parsedFlowData.sdt || ''
+          sdt: customer.sdt || parsedFlowData.sdt || ''
         },
         messageText: latestText,
         quickReplyPayload,
@@ -7469,6 +7519,17 @@ const runFacebookIdleFollowUp = async () => {
             AND hm.created_by IS NOT NULL
             AND hm.created_by NOT LIKE '%AI%'
             AND hm.created_by NOT LIKE '%Tú Audio Page%'
+            AND hm.body NOT LIKE '%trợ lý âm thanh%'
+            AND hm.body NOT LIKE '%đã trả lời một quảng cáo%'
+            AND hm.body NOT LIKE '%đã trả lời một bài viết%'
+            AND hm.body NOT LIKE '%Bạn đang phản hồi bình luận của người dùng%'
+            AND hm.body NOT LIKE '%Bác đang cần hỗ trợ căn chỉnh dàn karaoke hay muốn tư vấn mua mới/nâng cấp dàn vậy bác?%'
+            AND hm.body NOT LIKE '%Dạ bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ ạ.%'
+            AND hm.body NOT LIKE '%Dạ bác cho em xin khu vực nhà bác%'
+            AND hm.body NOT LIKE '%Dạ dàn nhà bác đang gặp tình trạng nào ạ?%'
+            AND hm.body NOT LIKE '%Dạ bác đang muốn mua mới, nâng cấp hay đổi dàn cũ lấy dàn mới ạ?%'
+            AND hm.body NOT LIKE '%Dạ bác cho em xin số điện thoại%'
+            AND hm.body NOT LIKE '%Dạ số điện thoại/Zalo của Tú Audio là %'
         )
       ORDER BY c.updated_at DESC
       LIMIT 3
@@ -7485,7 +7546,7 @@ const runFacebookIdleFollowUp = async () => {
       const newest = real[0]
       const lastIn = real.find(m => m.direction === 'IN')
       const hasAnyPhone = Boolean(cust.sdt || cust.phone) || real.some(m => m.direction === 'IN' && validateVietnamesePhone(m.body || '')?.isValid)
-      const hasHumanReply = real.some(m => m.direction === 'OUT' && m.created_by && !/AI/i.test(m.created_by) && !/Tú Audio Page/i.test(m.created_by))
+      const hasHumanReply = real.some(m => m.direction === 'OUT' && m.created_by && !/AI/i.test(m.created_by) && !/Tú Audio Page/i.test(m.created_by) && !isBotTemplateMessage(m.body))
 
       const reminderCheck = evaluateReminderEligibility({
         latestMsg: newest,

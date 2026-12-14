@@ -176,9 +176,9 @@ function detectGroupFromText(text, payload = '') {
   if (!norm) return ''
 
   // Nhóm 2: Mua mới / nâng cấp / thu cũ đổi mới
-  const isGroup2 = /(mua moi|nang cap|doi dan|thu cu|doi moi|thu mua|thanh ly|mua loa|mua vang|mua day|mua mic|mua sub|mua dan|lap dan|sam dan|combo|len doi|tu van mua|tim mua|muon mua|doi vang|doi loa)/.test(norm)
-  // Nhóm 1: Căn chỉnh / hỗ trợ tận nhà / lỗi dàn
-  const isGroup1 = /(can chinh|chinh dan|chinh vang|chinh giup|chinh ho|setup|set up|ho tro tan nha|tan nha|qua nha|den nha|tai nha|hu rit|bi hu|rit mic|hat nang|nang mic|mat tieng|tieng khong hay|tieng bi|bi re|bi u|chinh lai)/.test(norm)
+  const isGroup2 = /(mua moi|nang cap|doi dan|doi gian|doi bo|doi sang bo|chao doi|thu cu|doi moi|thu mua|thanh ly|mua loa|mua vang|mua day|mua mic|mua sub|mua dan|lap dan|sam dan|combo|len doi|tu van mua|tim mua|muon mua|doi vang|doi loa|bo ngoai troi|choi ngoai troi)/.test(norm)
+  // Nhóm 1: Căn chỉnh / hỗ trợ tận nhà / sửa chữa bảo dưỡng / lỗi dàn
+  const isGroup1 = /(can chinh|chinh dan|chinh gian|chinh vang|chinh am thanh|chinh cho|chinh giup|chinh ho|ho cho chinh|ho tro chinh|setup|set up|sua chua|bao duong|sua dan|sua gian|sua vang|sua loa|ho tro tan nha|tan nha|qua nha|den nha|tai nha|hu rit|bi hu|rit mic|hat nang|nang mic|kho hat|hat kho|hat met|mat tieng|tieng khong hay|tieng bi|bi re|bi u|chinh lai)/.test(norm)
 
   if (isGroup2 && !isGroup1) return LEAD_GROUPS.NHOM_2_MUA_NANG_CAP
   if (isGroup1) return LEAD_GROUPS.NHOM_1_CAN_CHINH
@@ -197,8 +197,10 @@ function detectGroup1Issue(text, payload = '') {
   if (!norm) return ''
   const tags = []
   if (/(hu rit|bi hu|hay hu|rit mic|hu mic|bi rit|reo)/.test(norm)) tags.push('Hú rít')
-  if (/(tieng khong hay|hat khong hay|khong hay|hat nang|nang mic|bi tieng|toi tieng|choi|gat|thieu bass|mat bass|echo|reverb|bi re|bi u|nhieu)/.test(norm)) tags.push('Tiếng không hay')
+  if (/(tieng khong hay|hat khong hay|khong hay|hat nang|nang mic|kho hat|hat kho|hat met|bi tieng|toi tieng|choi|gat|thieu bass|mat bass|echo|reverb|bi re|bi u|nhieu)/.test(norm)) tags.push('Tiếng không hay')
   if (/(mat tieng|khong len tieng|khong ra tieng|mat mic|khong ket noi)/.test(norm)) tags.push('Mất tiếng')
+  if (/(sua chua|bao duong|sua dan|sua gian|sua vang|sua loa)/.test(norm)) tags.push('Sửa chữa / bảo dưỡng dàn')
+  if (/(chinh cho am thanh chuan|am thanh chuan|khong sao het.*chinh)/.test(norm)) tags.push('Căn chỉnh chuẩn âm thanh')
   if (tags.length > 0) return tags.join(', ')
   if (norm === 'khac') return 'Lỗi khác'
   return ''
@@ -213,7 +215,7 @@ function detectGroup2Need(text, payload = '') {
 
   const parts = []
   if (/(mua moi|lap dan|sam dan|tron bo|combo)/.test(norm)) parts.push('Mua dàn mới')
-  else if (/(thu cu|doi moi|doi dan|len doi|doi cac)/.test(norm)) parts.push('Đổi dàn cũ / lên đời')
+  else if (/(thu cu|doi moi|doi dan|doi gian|doi bo|doi sang bo|chao doi|len doi|doi cac)/.test(norm)) parts.push('Đổi dàn cũ / lên đời')
   else if (/(nang cap)/.test(norm)) parts.push('Nâng cấp dàn')
 
   const gearMatches = []
@@ -222,16 +224,27 @@ function detectGroup2Need(text, payload = '') {
   if (/cuc day|\bday\b|amply|am ly/.test(norm)) gearMatches.push('đẩy/amply')
   if (/micro|\bmic\b/.test(norm)) gearMatches.push('micro')
   if (/\bsub\b|tram/.test(norm)) gearMatches.push('sub')
-  if (/dan karaoke/.test(norm)) gearMatches.push('dàn karaoke')
+  if (/(dan|gian|bo)\s*karaok/.test(norm)) gearMatches.push('dàn karaoke')
+  if (/(ngoai troi)/.test(norm)) gearMatches.push('chơi ngoài trời')
   if (gearMatches.length > 0) parts.push(`thiết bị (${gearMatches.join(', ')})`)
 
   const roomMatch = text.match(/(\d{1,3})\s*(?:m2|m²|mét\s*vuông|met\s*vuong)/i)
   if (roomMatch) parts.push(`phòng ${roomMatch[1]}m²`)
 
-  // Nếu khách chỉ nói chung chung "mua mới" / "nâng cấp" mà chưa nêu thiết bị hay diện tích phòng -> để bot hỏi M05
+  // Nếu khách chỉ nói chung chung "mua mới" / "nâng cấp" / "thu cũ đổi mới" mà chưa nêu thiết bị hay diện tích phòng -> để bot hỏi M05
   if (parts.length <= 1 && gearMatches.length === 0 && !roomMatch) return ''
 
   return parts.join(' - ')
+}
+
+function isAskingShopPhone(text) {
+  const norm = normVi(text)
+  if (!norm) return false
+  return (
+    /(cho\s+(?:minh|em|anh|toi|bac|m)\s+)?(?:xin|sin)\s+(?:sdt|so\s*(?:dt|dien\s*thoai|zalo|ra\s*lo|da\s*lo|hotline|lien\s*he|cua\s*(?:shop|ben|anh|bac))|zalo|ra\s*lo|da\s*lo|hotline)/.test(norm) ||
+    /(?:co|cho)\s+(?:so\s*)?(?:zalo|ra\s*lo|da\s*lo|sdt|hotline|dien\s*thoai)\s+(?:ko|khong|cho|cua|ben|shop)/.test(norm) ||
+    /(?:so\s*(?:dt|dien\s*thoai|zalo|ra\s*lo|da\s*lo|hotline)|sdt)\s+(?:cua\s+)?(?:shop|ben\s*(?:ban|em|minh)|anh\s*tu|tu\s*audio)/.test(norm)
+  )
 }
 
 function isAskingPrice(text) {
@@ -242,7 +255,7 @@ function isAskingPrice(text) {
 
 function isAskingAddress(text) {
   const norm = normVi(text)
-  return /(^|[\s,.\-?!])(o dau|dia chi|cho nao|showroom|cua hang o dau|shop o dau)([\s,.\-?!]|$)/.test(norm)
+  return /(^|[\s,.\-?!])(o dau|o đau|dia chi|cho nao|showroom|cua hang o dau|shop o dau|ban o cho nao|co so.*o dau)([\s,.\-?!]|$)/.test(norm)
 }
 
 function isPortableSpeakerQuery(text) {
@@ -275,7 +288,9 @@ export function runLeadFlowStep({
     van_de_hoac_nhu_cau: customerData.van_de_hoac_nhu_cau || '',
     sdt: customerData.sdt || '',
     invalidPhoneRetried: Boolean(customerData.invalidPhoneRetried),
-    priceAnsweredOnce: Boolean(customerData.priceAnsweredOnce)
+    priceAnsweredOnce: Boolean(customerData.priceAnsweredOnce),
+    groupAskCount: Number(customerData.groupAskCount || 0),
+    phoneAskCount: Number(customerData.phoneAskCount || 0)
   }
 
   // 0. Nếu khách ĐÃ CÓ SĐT (DA_CO_SDT) -> lưu thêm thông tin nếu có, trả M20, KHÔNG hỏi thêm, KHÔNG gửi link
@@ -315,10 +330,12 @@ export function runLeadFlowStep({
     data.nhom_khach = detectedGroup
   }
 
-  const detectedArea = extractAreaFromText(text)
+  // Nếu khách đang hỏi địa chỉ shop ("Bạn ở chỗ nào Hà Nội đấy") -> không lấy nhầm địa danh trong câu hỏi đó làm khu vực nhà khách
+  const askingShopAddr = isAskingAddress(text)
+  const detectedArea = askingShopAddr ? '' : extractAreaFromText(text)
   if (detectedArea) {
     data.khu_vuc = detectedArea
-  } else if (state === LEAD_FLOW_STATES.HOI_KHU_VUC && text.length >= 2 && !validateStrictVnMobilePhone(text).hasPhoneInput && !isAskingPrice(text) && !isAskingAddress(text)) {
+  } else if (state === LEAD_FLOW_STATES.HOI_KHU_VUC && text.length >= 2 && !validateStrictVnMobilePhone(text).hasPhoneInput && !isAskingPrice(text) && !askingShopAddr && !isAskingShopPhone(text)) {
     // Khách đang trả lời trực tiếp câu hỏi khu vực (VD: "Yên Lạc", "Mỹ Đình", "Bỉm Sơn"...)
     data.khu_vuc = text.slice(0, 80)
   }
@@ -420,8 +437,22 @@ export function runLeadFlowStep({
     }
   }
 
+  // 2.5 Khách hỏi xin SĐT / số Zalo của shop -> Trả lời trực tiếp hotline cố định (FIXED_KNOWLEDGE) + mời bác để lại số luôn
+  if (isAskingShopPhone(text)) {
+    data.phoneAskCount = Math.max(1, data.phoneAskCount + 1)
+    return {
+      nextState: LEAD_FLOW_STATES.XIN_SDT,
+      data,
+      reply: `Dạ số điện thoại/Zalo của Tú Audio là ${FIXED_KNOWLEDGE.hotline} bác ạ. Bác để lại số điện thoại của bác luôn để nhân viên Tú Audio gọi hỗ trợ nhanh cho bác nhé ạ!`,
+      quickReplies: null,
+      phoneCaptured: null,
+      notifyStaff: null,
+      handoff: false
+    }
+  }
+
   // 3. Khách hỏi địa chỉ cửa hàng trước khi cho SĐT -> trả lời từ FIXED_KNOWLEDGE (A3)
-  if (isAskingAddress(text) && !data.khu_vuc) {
+  if (askingShopAddr && !data.khu_vuc) {
     return {
       nextState: data.nhom_khach ? LEAD_FLOW_STATES.HOI_KHU_VUC : LEAD_FLOW_STATES.CHON_NHOM,
       data,
@@ -436,6 +467,7 @@ export function runLeadFlowStep({
   // 4. Khách hỏi giá trước khi cho SĐT -> trả lời 1-2 câu chung (KHÔNG bịa giá), rồi quay lại xin SĐT
   if (isAskingPrice(text)) {
     data.priceAnsweredOnce = true
+    data.phoneAskCount = Math.max(1, data.phoneAskCount + 1)
     const generalPriceAnswer = data.nhom_khach === LEAD_GROUPS.NHOM_1_CAN_CHINH
       ? 'Dạ chi phí căn chỉnh tận nơi tùy cấu hình dàn và khu vực nhà bác ạ, bên em luôn báo rõ trước khi làm.'
       : 'Dạ bên em có nhiều cấu hình từ bình dân đến cao cấp tùy diện tích phòng và thiết bị nhà bác ạ.'
@@ -451,8 +483,24 @@ export function runLeadFlowStep({
   }
 
   // 5. Điều phối bước kế tiếp theo trạng thái & thông tin còn thiếu
-  // Chưa chọn nhóm -> gửi M01_CHAO kèm 2 nút nhanh
+  // Chưa chọn nhóm -> gửi M01_CHAO kèm 2 nút nhanh (không lặp vô hạn nếu đã chào rồi)
   if (!data.nhom_khach) {
+    if (data.groupAskCount >= 1) {
+      if (text.length >= 3 && !data.van_de_hoac_nhu_cau) {
+        data.van_de_hoac_nhu_cau = text.slice(0, 200)
+      }
+      data.phoneAskCount = Math.max(1, data.phoneAskCount + 1)
+      return {
+        nextState: LEAD_FLOW_STATES.XIN_SDT,
+        data,
+        reply: 'Dạ em đã ghi nhận tin nhắn của bác rồi ạ. Bác để lại số điện thoại để nhân viên Tú Audio gọi tư vấn trực tiếp cho nhanh nhé ạ!',
+        quickReplies: null,
+        phoneCaptured: null,
+        notifyStaff: null,
+        handoff: false
+      }
+    }
+    data.groupAskCount += 1
     return {
       nextState: LEAD_FLOW_STATES.CHON_NHOM,
       data,
@@ -488,23 +536,59 @@ export function runLeadFlowStep({
         handoff: false
       }
     }
+    if (state === LEAD_FLOW_STATES.XIN_SDT && text.length >= 3 && !data.van_de_hoac_nhu_cau.includes(text.slice(0, 80))) {
+      data.van_de_hoac_nhu_cau = `${data.van_de_hoac_nhu_cau}; ${text.slice(0, 120)}`.slice(0, 350)
+    }
+    data.phoneAskCount += 1
+    if (data.phoneAskCount === 1) {
+      return {
+        nextState: LEAD_FLOW_STATES.XIN_SDT,
+        data,
+        reply: TEMPLATES.M06_XIN_SDT,
+        quickReplies: null,
+        phoneCaptured: null,
+        notifyStaff: null,
+        handoff: false
+      }
+    }
+    if (data.phoneAskCount === 2) {
+      return {
+        nextState: LEAD_FLOW_STATES.XIN_SDT,
+        data,
+        reply: 'Dạ em đã ghi nhận thêm thông tin của bác rồi ạ. Bác nhắn giúp em số điện thoại để nhân viên Tú Audio gọi trao đổi cụ thể cho bác nhé ạ!',
+        quickReplies: null,
+        phoneCaptured: null,
+        notifyStaff: null,
+        handoff: false
+      }
+    }
     return {
       nextState: LEAD_FLOW_STATES.XIN_SDT,
       data,
-      reply: TEMPLATES.M06_XIN_SDT,
+      reply: TEMPLATES.M23_DU_PHONG_LOI,
       quickReplies: null,
       phoneCaptured: null,
-      notifyStaff: null,
-      handoff: false
+      notifyStaff: {
+        type: 'HANDOFF_NO_PHONE_AFTER_RETRIES',
+        customerName,
+        nhom_khach: data.nhom_khach,
+        khu_vuc: data.khu_vuc || 'Chưa rõ',
+        van_de_hoac_nhu_cau: data.van_de_hoac_nhu_cau || text.slice(0, 160)
+      },
+      handoff: true
     }
   }
 
   // NHÓM 2: Mua mới / nâng cấp / thu cũ đổi mới -> thu nhu cầu + diện tích -> sdt (khu vực hỏi nhẹ, không bắt buộc)
   if (!data.van_de_hoac_nhu_cau) {
+    const isTradeInQuestion = /(thu cu|doi moi|doi dan|doi bo)/.test(normVi(text)) && /(ko|khong|\?)/.test(normVi(text))
+    const replyM05 = isTradeInQuestion
+      ? `Dạ bên em CÓ nhận thu cũ đổi mới dàn karaoke bác ạ! ${TEMPLATES.M05_HOI_NHU_CAU.replace(/^Dạ\s+bác/i, 'Bác')}`
+      : TEMPLATES.M05_HOI_NHU_CAU
     return {
       nextState: LEAD_FLOW_STATES.HOI_NHU_CAU,
       data,
-      reply: TEMPLATES.M05_HOI_NHU_CAU,
+      reply: replyM05,
       quickReplies: null,
       phoneCaptured: null,
       notifyStaff: null,
@@ -512,18 +596,50 @@ export function runLeadFlowStep({
     }
   }
 
-  const askPhoneReply = data.khu_vuc
-    ? TEMPLATES.M06_XIN_SDT
-    : 'Dạ bác cho em xin số điện thoại (và khu vực nếu tiện) để nhân viên Tú Audio gọi tư vấn nhanh cho bác nhé ạ?'
+  if (state === LEAD_FLOW_STATES.XIN_SDT && text.length >= 3 && !data.van_de_hoac_nhu_cau.includes(text.slice(0, 80))) {
+    data.van_de_hoac_nhu_cau = `${data.van_de_hoac_nhu_cau}; ${text.slice(0, 120)}`.slice(0, 350)
+  }
 
+  data.phoneAskCount += 1
+  if (data.phoneAskCount === 1) {
+    const askPhoneReply = data.khu_vuc
+      ? TEMPLATES.M06_XIN_SDT
+      : 'Dạ bác cho em xin số điện thoại (và khu vực nếu tiện) để nhân viên Tú Audio gọi tư vấn nhanh cho bác nhé ạ?'
+    return {
+      nextState: LEAD_FLOW_STATES.XIN_SDT,
+      data,
+      reply: askPhoneReply,
+      quickReplies: null,
+      phoneCaptured: null,
+      notifyStaff: null,
+      handoff: false
+    }
+  }
+  if (data.phoneAskCount === 2) {
+    return {
+      nextState: LEAD_FLOW_STATES.XIN_SDT,
+      data,
+      reply: 'Dạ em đã ghi nhận thêm thông tin của bác rồi ạ. Bác nhắn giúp em số điện thoại để nhân viên Tú Audio gọi trao đổi cụ thể cho bác nhé ạ!',
+      quickReplies: null,
+      phoneCaptured: null,
+      notifyStaff: null,
+      handoff: false
+    }
+  }
   return {
     nextState: LEAD_FLOW_STATES.XIN_SDT,
     data,
-    reply: askPhoneReply,
+    reply: TEMPLATES.M23_DU_PHONG_LOI,
     quickReplies: null,
     phoneCaptured: null,
-    notifyStaff: null,
-    handoff: false
+    notifyStaff: {
+      type: 'HANDOFF_NO_PHONE_AFTER_RETRIES',
+      customerName,
+      nhom_khach: data.nhom_khach,
+      khu_vuc: data.khu_vuc || 'Chưa rõ',
+      van_de_hoac_nhu_cau: data.van_de_hoac_nhu_cau || text.slice(0, 160)
+    },
+    handoff: true
   }
 }
 

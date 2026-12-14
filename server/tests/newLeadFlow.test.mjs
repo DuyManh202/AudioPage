@@ -473,6 +473,99 @@ await runCase('8', 'Bình luận C01-C03 (+ C04): không còn link, mời nhắn
 })
 
 // =============================================================================
+// CA 9: REGRESSION — CÁC ĐOẠN CHAT THỰC TẾ BỊ LỖI NGÀY 13-14/12
+// (Khách hỏi SĐT shop, sửa chữa bảo dưỡng, nhắn thêm thông tin ở XIN_SDT, hỏi địa chỉ Hà Nội)
+// =============================================================================
+await runCase('9', 'Regression các đoạn chat thực tế (hỏi SĐT shop, sửa chữa bảo dưỡng, nhắn tiếp không đứt đoạn)', async (log) => {
+  const workTime = new Date('2026-12-14T02:00:00.000Z') // 09:00 giờ VN
+
+  // 9a. Trần Tú: hỏi xin SĐT shop + muốn đổi bộ giàn karaoke
+  const tranTu = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.START,
+    messageText: 'Shop cho mình xin sđt mình muốn chào đổi đổi bộ giàn karaoke',
+    now: workTime
+  })
+  assert.ok(tranTu.reply.includes(FIXED_KNOWLEDGE.hotline), 'Phải trả lời ngay số hotline 0984.259.898')
+  assert.equal(tranTu.data.nhom_khach, LEAD_GROUPS.NHOM_2_MUA_NANG_CAP)
+  assert.equal(tranTu.nextState, LEAD_FLOW_STATES.XIN_SDT)
+  assert.equal(hasAnyLink(tranTu.reply), false)
+  log(`[9a Trần Tú] IN: "Shop cho mình xin sđt mình muốn chào đổi đổi bộ giàn karaoke" -> OUT: "${tranTu.reply}"`)
+
+  // 9b. Tình Nguyễn: "Có số ra lô cho mình sin và sintu vẫn" (lỗi chính tả Zalo)
+  const tinhNguyen = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.CHON_NHOM,
+    messageText: 'Có số ra lô cho mình sin  và sintu vẫn',
+    now: workTime
+  })
+  assert.ok(tinhNguyen.reply.includes(FIXED_KNOWLEDGE.hotline), 'Phải bắt được "số ra lô" và trả hotline 0984.259.898')
+  assert.equal(tinhNguyen.nextState, LEAD_FLOW_STATES.XIN_SDT)
+  log(`[9b Tình Nguyễn] IN: "Có số ra lô cho mình sin và sintu vẫn" -> OUT: "${tinhNguyen.reply}"`)
+
+  // 9c. Nguyễn Tiến: "Mình cần sửa chữa bảo dưỡng , giàn karaok của gia đình, bên bạn có làm ko"
+  const tien1 = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.CHON_NHOM,
+    messageText: 'Mình cần sửa chữa bảo dưỡng , giàn karaok của gia đình,  bên bạn có làm ko',
+    now: workTime
+  })
+  assert.equal(tien1.data.nhom_khach, LEAD_GROUPS.NHOM_1_CAN_CHINH)
+  assert.equal(tien1.nextState, LEAD_FLOW_STATES.HOI_KHU_VUC)
+  const tien2 = runLeadFlowStep({
+    currentState: tien1.nextState,
+    customerData: tien1.data,
+    messageText: 'Mình ở ngay huyện mê linh cũ , giáp phúc yên',
+    now: workTime
+  })
+  assert.equal(tien2.nextState, LEAD_FLOW_STATES.XIN_SDT)
+  assert.equal(tien2.reply, TEMPLATES.M06_XIN_SDT)
+  log(`[9c Nguyễn Tiến] Turn1 -> [${tien1.nextState}] "${tien1.reply}" | Turn2 -> [${tien2.nextState}] "${tien2.reply}"`)
+
+  // 9d. Văn Khánh: nhắn tiếp "Bộ đấy chơi ngoài trời bác ạ" khi đã ở XIN_SDT -> KHÔNG trùng câu cũ, KHÔNG đứt đoạn
+  const khanh1 = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.START,
+    messageText: 'Có thu cũ đổi mới ko bác',
+    now: workTime
+  })
+  assert.ok(khanh1.reply.includes('CÓ nhận thu cũ đổi mới'))
+  assert.equal(khanh1.nextState, LEAD_FLOW_STATES.HOI_NHU_CAU)
+  const khanh2 = runLeadFlowStep({
+    currentState: khanh1.nextState,
+    customerData: khanh1.data,
+    messageText: 'E đang muốn đổi sang bộ mới',
+    now: workTime
+  })
+  assert.equal(khanh2.nextState, LEAD_FLOW_STATES.XIN_SDT)
+  const khanh3 = runLeadFlowStep({
+    currentState: khanh2.nextState,
+    customerData: khanh2.data,
+    messageText: 'Bộ đấy chơi ngoài trời bác ạ',
+    now: workTime
+  })
+  assert.notEqual(khanh3.reply, khanh2.reply, 'Câu lượt 3 phải khác lượt 2 để không bị anti-duplicate nuốt mất')
+  assert.equal(khanh3.nextState, LEAD_FLOW_STATES.XIN_SDT)
+  log(`[9d Văn Khánh] T1: "${khanh1.reply}" | T2: "${khanh2.reply}" | T3: "${khanh3.reply}"`)
+
+  // 9e. Nguyễn Quân: hỏi địa chỉ kèm "Hà Nội" -> không lấy nhầm Hà Nội làm khu vực nhà khách; gửi SĐT -> nhận M19 + Zalo (không trả M20)
+  const quan1 = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.START,
+    messageText: 'Ban ở chỗ nào Hà Nội đấy chỉnh giúp mình cái vang so với',
+    now: workTime
+  })
+  assert.equal(quan1.reply, TEMPLATES.M02_DIA_CHI)
+  assert.equal(quan1.data.khu_vuc, '', 'Không lấy nhầm Hà Nội trong câu hỏi địa chỉ shop làm khu vực nhà khách')
+  const quanPhone = runLeadFlowStep({
+    currentState: LEAD_FLOW_STATES.XIN_SDT,
+    customerData: { nhom_khach: LEAD_GROUPS.NHOM_1_CAN_CHINH, khu_vuc: 'Hà Nội', van_de_hoac_nhu_cau: 'Tiếng không hay', sdt: '' },
+    messageText: '0975781104',
+    customerName: 'Nguyễn Quân',
+    now: workTime,
+    zaloGroupLinkEnabled: true
+  })
+  assert.equal(quanPhone.phoneCaptured, '0975781104')
+  assert.equal(quanPhone.reply, `${TEMPLATES.M19_DA_NHAN_SDT('0975781104')}${ZALO_LINK_BLOCK}`)
+  log(`[9e Nguyễn Quân] Hỏi địa chỉ -> "${quan1.reply}" | Gửi SĐT -> M19 + Link Zalo (phoneCaptured=${quanPhone.phoneCaptured})`)
+})
+
+// =============================================================================
 // IN BÁO CÁO TỔNG HỢP
 // =============================================================================
 let failed = 0
