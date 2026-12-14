@@ -13,6 +13,7 @@ export async function ensureLeadFlowColumns(query) {
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS lead_flow_data JSON NULL',
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS nhom_khach VARCHAR(64) NULL',
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS khu_vuc VARCHAR(150) NULL',
+    'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS thiet_bi VARCHAR(255) NULL',
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS van_de_hoac_nhu_cau TEXT NULL',
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS sdt VARCHAR(30) NULL',
     'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS thoi_diem_co_sdt DATETIME NULL',
@@ -26,6 +27,7 @@ export async function ensureLeadFlowColumns(query) {
   const leadColumns = [
     'ALTER TABLE leads ADD COLUMN IF NOT EXISTS nhom_khach VARCHAR(64) NULL',
     'ALTER TABLE leads ADD COLUMN IF NOT EXISTS khu_vuc VARCHAR(150) NULL',
+    'ALTER TABLE leads ADD COLUMN IF NOT EXISTS thiet_bi VARCHAR(255) NULL',
     'ALTER TABLE leads ADD COLUMN IF NOT EXISTS van_de_hoac_nhu_cau TEXT NULL',
     'ALTER TABLE leads ADD COLUMN IF NOT EXISTS sdt VARCHAR(30) NULL',
     'ALTER TABLE leads ADD COLUMN IF NOT EXISTS thoi_diem_co_sdt DATETIME NULL',

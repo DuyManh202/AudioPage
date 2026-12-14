@@ -3,7 +3,16 @@ import { query } from './db.js'
 import { phoneFromMessage, addressFromMessage } from './aiChat.js'
 import { findProvince } from './vietnamProvinces.js'
 import { getAiPsychologicalTrainingContext } from './aiPsychologicalTraining.js'
-import { verifyAndCleanOutput, classifyLeadInterest, TEMPLATES } from './aiConsultantV2.js'
+import {
+  verifyAndCleanOutput,
+  classifyLeadInterest,
+  TEMPLATES,
+  SYSTEM_PROMPT_COMMENT,
+  buildCommentUserContent,
+  buildAiConversationFallbackModels,
+  maskPhonesInLog
+} from './aiConsultantV2.js'
+import { formatUrgentAiErrorAlert } from './leadFlowMachine.js'
 import { recordAiTokenUsage } from './aiUsageTracker.js'
 import { sendAdminPushNotification } from './pushNotifier.js'
 
@@ -63,6 +72,61 @@ export function selectFastCommentReply(cleanMsg, { newLeadFlow = true } = {}) {
 }
 
 /**
+ * Sinh câu trả lời bình luận công khai hoàn toàn bằng Gemini (chế độ AI_CONVERSATION_MODE, PHỤ LỤC B).
+ * Không dùng C01–C04; lỗi cả 3 lần trả { ok: false, handoff: true } để báo popup khẩn và KHÔNG gửi câu mặc định.
+ */
+export async function generateAiCommentReply({
+  userName = 'bác',
+  commentText = '',
+  callGeminiFn,
+  maxRetries = 3
+} = {}) {
+  let correctionNote = ''
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const baseUserContent = buildCommentUserContent({ userName, commentText })
+    const userContent = correctionNote
+      ? `${baseUserContent}\n\n[SỬA LỖI LƯỢT TRƯỚC]: Câu trước bị từ chối vì "${correctionNote}". Hãy viết lại 1–2 câu ngắn (dưới 35 từ), xưng em - gọi bác, không link, không giá, không xin SĐT công khai.`
+      : baseUserContent
+    try {
+      const geminiRes = await callGeminiFn({
+        systemInstruction: SYSTEM_PROMPT_COMMENT,
+        userContent,
+        temperature: 0.4,
+        maxOutputTokens: 256
+      })
+      const aiData = geminiRes?.data || geminiRes
+      const cand = aiData?.candidates?.[0]
+      const rawText = (cand?.content?.parts?.[0]?.text || '')
+        .replace(/^\[(PUBLIC|PRIVATE)_REPLY\]\s*:?\s*/gi, '')
+        .replace(/^[:\-\s]+/, '')
+        .trim()
+      const verified = verifyAndCleanOutput({
+        rawReply: rawText,
+        finishReason: cand?.finishReason || 'STOP',
+        isComment: true,
+        forbidLinks: true,
+        forbidLichTrinh: true,
+        strictNoPrices: true,
+        strictPronouns: true,
+        aiConversationMode: true
+      })
+      if (verified.ok) {
+        return { ok: true, reply: verified.cleanedReply, attempts: attempt, modelUsed: geminiRes?.modelUsed || '' }
+      }
+      console.warn(`[AI Comment Mode] Lần ${attempt} không đạt (${verified.reason}): "${maskPhonesInLog(rawText)}"`)
+      correctionNote = verified.reason
+    } catch (err) {
+      console.warn(`[AI Comment Mode] Lỗi gọi Gemini lần ${attempt}:`, maskPhonesInLog(err?.message || String(err)))
+      if (attempt === maxRetries) {
+        return { ok: false, handoff: true, reason: 'API_ERROR: ' + maskPhonesInLog(err?.message || 'Unknown'), attempts: attempt }
+      }
+      correctionNote = 'API_ERROR'
+    }
+  }
+  return { ok: false, handoff: true, reason: `FAILED_AFTER_${maxRetries}_ATTEMPTS: ${correctionNote}`, attempts: maxRetries }
+}
+
+/**
  * Xử lý bình luận từ Facebook Webhook (Tự động kéo khách vào Messenger, trả lời cmt và ẩn SĐT)
  */
 export const handleFacebookComment = async ({
@@ -77,7 +141,8 @@ export const handleFacebookComment = async ({
   graphVersion = 'v19.0',
   apiKey = null,
   model = 'gemini-3.1-flash-lite',
-  newLeadFlow = null
+  newLeadFlow = null,
+  aiConversationMode = null
 }) => {
   try {
     if (!commentId || !message || !pageToken) return { skipped: true, reason: 'missing_params' }
@@ -87,17 +152,23 @@ export const handleFacebookComment = async ({
       return { skipped: true, reason: 'is_page_comment' }
     }
 
-    // Kiểm tra cấu hình test_only và feature flag NEW_LEAD_FLOW trong system_settings
+    // Kiểm tra cấu hình test_only, NEW_LEAD_FLOW và AI_CONVERSATION_MODE trong system_settings
     let testOnly = false
     let useNewLeadFlow = typeof newLeadFlow === 'boolean'
       ? newLeadFlow
       : String(process.env.NEW_LEAD_FLOW || '').toLowerCase() === 'true'
+    let useAiConversationMode = typeof aiConversationMode === 'boolean'
+      ? aiConversationMode
+      : String(process.env.AI_CONVERSATION_MODE || '').toLowerCase() === 'true'
     try {
-      const s = await query("SELECT `key`, value FROM system_settings WHERE `key` IN ('facebook_ai_test_only', 'new_lead_flow_enabled')")
+      const s = await query("SELECT `key`, value FROM system_settings WHERE `key` IN ('facebook_ai_test_only', 'new_lead_flow_enabled', 'ai_conversation_mode')")
       for (const row of s.rows) {
         if (row.key === 'facebook_ai_test_only') testOnly = Boolean(row.value)
         if (row.key === 'new_lead_flow_enabled' && typeof newLeadFlow !== 'boolean') {
           useNewLeadFlow = Boolean(row.value)
+        }
+        if (row.key === 'ai_conversation_mode' && typeof aiConversationMode !== 'boolean' && !process.env.AI_CONVERSATION_MODE) {
+          useAiConversationMode = Boolean(row.value)
         }
       }
     } catch (_) {}
@@ -187,6 +258,131 @@ export const handleFacebookComment = async ({
       await sendPublicCommentReply({ commentId, pageToken, graphVersion, text: publicText }).catch(console.warn)
 
       return { success: true, action: 'PHONE_CAPTURED_AND_HIDDEN', phone: detectedPhone, hasExistingChat }
+    }
+
+    // =========================================================================
+    // CHẾ ĐỘ AI HOÀN TOÀN (AI_CONVERSATION_MODE = true) — MỤC 2.9 & PHỤ LỤC B
+    // Bỏ hoàn toàn C01–C04; mọi bình luận đi qua Gemini dùng systemInstruction riêng.
+    // Lỗi cả 3 lần & hết 3 model dự phòng -> KHÔNG gửi câu mặc định, bắn popup khẩn.
+    // =========================================================================
+    if (useAiConversationMode) {
+      const alreadyRepliedLiveAi = await hasPageRepliedToComment({ commentId, pageId, pageToken, graphVersion })
+      if (alreadyRepliedLiveAi) {
+        return { success: false, skipped: true, reason: 'already_replied_on_facebook' }
+      }
+
+      if (!apiKey) {
+        sendAdminPushNotification({
+          ...formatUrgentAiErrorAlert({ customerName: userName, channel: 'Bình luận FB', reason: 'MISSING_GEMINI_API_KEY' }),
+          tag: `ai-err-cmt-${commentId}`
+        }).catch(() => {})
+        return { success: false, handoff: true, reason: 'missing_api_key' }
+      }
+
+      const fallbackChain = buildAiConversationFallbackModels(model)
+      const callCommentGeminiFn = async ({ systemInstruction, userContent, temperature = 0.4, maxOutputTokens = 256 }) => {
+        let lastErr = null
+        for (let idx = 0; idx < fallbackChain.length; idx++) {
+          const activeModel = fallbackChain[idx]
+          if (idx > 0) {
+            console.warn(`[AI Comment Fallback] Chuyển sang model phụ #${idx + 1}: ${activeModel} (sau lỗi ${fallbackChain[idx - 1]})`)
+          }
+          try {
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${apiKey}`
+            const supportsThinkingBudgetZero = !/^(gemini-3\.5-flash-lite|gemini-flash-lite-latest)$/i.test(activeModel)
+            const aiRes = await fetch(geminiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: 'user', parts: [{ text: userContent }] }],
+                generationConfig: {
+                  temperature,
+                  maxOutputTokens,
+                  ...(supportsThinkingBudgetZero ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+                }
+              }),
+              signal: AbortSignal.timeout(10000)
+            })
+            const aiData = await aiRes.json().catch(() => ({}))
+            if (!aiRes.ok) {
+              recordAiTokenUsage({
+                channel: 'facebook_comment',
+                model: activeModel,
+                statusCode: aiRes.status,
+                errorMessage: aiData?.error?.message || `HTTP ${aiRes.status}`
+              })
+              const err = new Error(`Gemini ${activeModel} HTTP ${aiRes.status}: ${aiData?.error?.message || 'Error'}`)
+              err.status = aiRes.status
+              lastErr = err
+              if ([401, 402, 403].includes(aiRes.status)) throw err
+              continue
+            }
+            recordAiTokenUsage({
+              channel: 'facebook_comment',
+              model: activeModel,
+              usageMetadata: aiData?.usageMetadata,
+              statusCode: 200
+            })
+            return { data: aiData, modelUsed: activeModel }
+          } catch (err) {
+            lastErr = err
+            if (err?.status === 401 || err?.status === 402 || err?.status === 403) throw err
+          }
+        }
+        throw lastErr || new Error('All fallback models failed')
+      }
+
+      const aiCmtRes = await generateAiCommentReply({
+        userName,
+        commentText: cleanMsg,
+        callGeminiFn: callCommentGeminiFn,
+        maxRetries: 3
+      })
+
+      if (!aiCmtRes.ok) {
+        sendAdminPushNotification({
+          ...formatUrgentAiErrorAlert({ customerName: userName, channel: 'Bình luận FB', reason: aiCmtRes.reason }),
+          tag: `ai-err-cmt-${commentId}`
+        }).catch(() => {})
+        await query(`
+          INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, error_message, sent_status)
+          VALUES ($1, $2, 'facebook_comment_ai', $3, $4, 'FAILED')
+        `, [randomUUID(), `FB-CMT-${userId || 'unknown'}`, maskPhonesInLog(cleanMsg), String(aiCmtRes.reason || '').slice(0, 500)]).catch(() => {})
+        return { success: false, handoff: true, reason: aiCmtRes.reason }
+      }
+
+      const publicResultAi = await sendPublicCommentReply({
+        commentId,
+        pageToken,
+        graphVersion,
+        text: aiCmtRes.reply
+      })
+
+      const tempCustomerIdAi = `FB-CMT-${userId || randomUUID().slice(0, 8)}`
+      await saveCustomerToCrm({
+        customerId: tempCustomerIdAi,
+        name: userName,
+        phone: null,
+        message: `[Bình luận Facebook]: ${cleanMsg}`,
+        province: inferredProvince?.displayName || null,
+        lat: inferredProvince?.lat || null,
+        lng: inferredProvince?.lng || null,
+        address: inferredAddress || null,
+        interest: classifyLeadInterest(cleanMsg)
+      }).catch(() => {})
+
+      await query(`
+        INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
+        VALUES ($1, $2, 'facebook_comment_ai', $3, $4, $5)
+      `, [randomUUID(), tempCustomerIdAi, maskPhonesInLog(cleanMsg), aiCmtRes.reply, publicResultAi?.success ? 'SENT' : 'FAILED']).catch(() => {})
+
+      return {
+        success: Boolean(publicResultAi?.success),
+        publicReply: aiCmtRes.reply,
+        modelUsed: aiCmtRes.modelUsed,
+        aiConversationMode: true
+      }
     }
 
     // 4. Nếu KHÔNG có SĐT:

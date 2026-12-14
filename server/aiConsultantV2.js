@@ -641,7 +641,13 @@ export function checkReply(reply, {
   shouldQualifyBeforePhone = false,
   isComment = false,
   forbidLinks = false,
-  strictPronouns = true
+  forbidLichTrinh = false,
+  allowZaloLink = false,
+  zaloGroupUrl = FIXED_KNOWLEDGE.zaloGroup,
+  allowGreeting = true,
+  strictNoPrices = false,
+  strictPronouns = true,
+  aiConversationMode = false
 } = {}) {
   if (!reply || typeof reply !== 'string') {
     return { ok: false, reason: 'EMPTY_REPLY' }
@@ -661,20 +667,27 @@ export function checkReply(reply, {
   if (
     /^\s*[{[]/.test(trimmed) ||
     /```/.test(trimmed) ||
-    /"(?:reply|phan_hoi|message)"\s*:/.test(trimmed) ||
+    /"(?:reply|phan_hoi|message|y_dinh|nhom_khach|khong_can_tra_loi)"\s*:/.test(trimmed) ||
     /\b(?:M0[1-9]_|M19|M20_|M23_|C0[1-4]_|PREMATURE_PHONE_REQUEST|FAILED_AFTER_|API_ERROR|GUARDRAIL|LEAD_GROUP_)\w*/.test(trimmed)
   ) {
     return { ok: false, reason: 'CONTAINS_RAW_JSON_OR_INTERNAL_CODE' }
   }
 
-  // 1.3 A1: Tách riêng giọng/định dạng Bình luận (Comment) và Tin nhắn (Messenger)
+  // 1.3 A1 & 2.3/2.4: Tách riêng Bình luận (Comment) và Tin nhắn (Messenger) + kiểm soát link chặt chẽ
+  if (forbidLichTrinh && /\/lich-trinh\b/i.test(trimmed)) {
+    return { ok: false, reason: 'FORBIDDEN_LICH_TRINH_LINK' }
+  }
+
+  const rawUrls = (trimmed.match(/https?:\/\/[^\s)>,]+/gi) || []).map(u => u.replace(/[.,!?;:]+$/, ''))
+  const hasBareDomainLink = /(?:^|[\s(])(?:www\.)?(?:amek\.io\.vn|zalo\.me)\/\S+/i.test(trimmed)
+
   if (isComment) {
     // Trong bình luận công khai: CẤM xin SĐT công khai (tránh cướp số)
     if (/(cho em xin số|nhắn em xin số|để lại số điện thoại|cho em xin sđt|gửi số điện thoại|nhắn số zalo)/i.test(trimmed)) {
       return { ok: false, reason: 'COMMENT_PUBLIC_PHONE_REQUEST' }
     }
-    // Trong bình luận luồng mới: cấm link ngoài
-    if (forbidLinks && /https?:\/\/\S+/i.test(trimmed)) {
+    // Trong bình luận luồng mới / AI mode: cấm link ngoài
+    if (forbidLinks && (rawUrls.length > 0 || hasBareDomainLink)) {
       return { ok: false, reason: 'COMMENT_FORBIDDEN_LINK' }
     }
   } else {
@@ -682,9 +695,28 @@ export function checkReply(reply, {
     if (/(nhắn tin riêng cho page|inbox cho page|nhắn tin qua messenger|kiểm tra hộp thư chờ|nhắn vào fanpage)/i.test(trimmed)) {
       return { ok: false, reason: 'MESSENGER_COMMENT_VOICE_LEAK' }
     }
-    // Trong luồng mới Messenger: không chèn link trước bước M19/M19B
-    if (forbidLinks && /https?:\/\/\S+/i.test(trimmed)) {
+    if (aiConversationMode) {
+      if (allowZaloLink) {
+        const expected = String(zaloGroupUrl || FIXED_KNOWLEDGE.zaloGroup).replace(/\/+$/, '').toLowerCase()
+        const normalizedUrls = rawUrls.map(u => u.replace(/\/+$/, '').toLowerCase())
+        if (normalizedUrls.length === 0) {
+          return { ok: false, reason: 'MISSING_REQUIRED_ZALO_LINK' }
+        }
+        if (normalizedUrls.length !== 1 || normalizedUrls[0] !== expected) {
+          return { ok: false, reason: 'INVALID_OR_DUPLICATE_ZALO_LINK' }
+        }
+      } else if (rawUrls.length > 0 || hasBareDomainLink) {
+        return { ok: false, reason: 'MESSENGER_FORBIDDEN_LINK' }
+      }
+    } else if (forbidLinks && (rawUrls.length > 0 || hasBareDomainLink)) {
       return { ok: false, reason: 'MESSENGER_FORBIDDEN_LINK' }
+    }
+  }
+
+  // 1.3.5 Chặn chào lại sau lượt đầu (mục 2.4)
+  if (!isComment && !allowGreeting) {
+    if (/^(?:dạ\s+)?(?:em\s+)?(?:xin\s+)?chào\s+(?:bác|anh|chị|chú|cô)/iu.test(trimmed)) {
+      return { ok: false, reason: 'REPEATED_GREETING_AFTER_FIRST_TURN' }
     }
   }
 
@@ -698,32 +730,52 @@ export function checkReply(reply, {
     }
   }
 
-  // 1.5 A6: Chặn cụm sai "anh Tú Audio hỗ trợ" và lỗi xưng hô gọi khách là "anh"
-  if (/anh\s+tú\s+audio\s+hỗ\s+trợ/i.test(trimmed)) {
-    return { ok: false, reason: 'FORBIDDEN_PHRASE_ANH_TU_HO_TRO' }
+  // 1.5 A6 & 2.4: Chặn cụm sai "anh Tú Audio" và lỗi xưng hô gọi khách là "anh"
+  if (/anh\s+tú\s+audio/i.test(trimmed)) {
+    return { ok: false, reason: 'FORBIDDEN_PHRASE_ANH_TU_AUDIO' }
   }
   if (strictPronouns) {
-    // Kiểm tra gọi khách là "anh" (loại trừ cụm hợp lệ "anh em" và tên riêng "anh Tú")
+    // Kiểm tra gọi khách là "anh" (loại trừ cụm hợp lệ "anh em" và tên riêng "anh Tú" cho đào tạo)
     const strippedValid = trimmed
       .replace(/\banh\s+em\b/gi, '')
       .replace(/\banh\s+tú\b/gi, '')
       .replace(/\b(?:âm\s+thanh|thành|bảo\s+hành|nhanh|xanh|cạnh|sành|lành|mạnh|khánh|danh)\b/gi, '')
-    if (/(?:^|[^\p{L}])(?:chào\s+anh|dạ\s+anh|anh\s+ơi|anh\s+ạ|anh\s+nhé|cho\s+anh|với\s+anh|của\s+anh|anh\s+cho\s+em|anh\s+nhắn|anh\s+đang|anh\s+muốn|anh\s+cần|anh\s+chờ|nhà\s+anh|dàn\s+anh)(?:$|[^\p{L}])/iu.test(strippedValid)) {
+    if (/(?:^|[^\p{L}])(?:chào\s+anh|dạ\s+anh|anh\s+ơi|anh\s+ạ|anh\s+nhé|cho\s+anh|với\s+anh|của\s+anh|anh\s+cho\s+em|anh\s+nhắn|anh\s+đang|anh\s+muốn|anh\s+cần|anh\s+chờ|nhà\s+anh|dàn\s+anh|gửi\s+anh|hỗ\s+trợ\s+anh|gọi\s+anh|báo\s+anh|tư\s+vấn\s+anh)(?:$|[^\p{L}])/iu.test(strippedValid)) {
       return { ok: false, reason: 'WRONG_PRONOUN_USE_BAC' }
     }
   }
 
   // 2. Kiểm tra giá tiền:
-  // Cho phép mức giá căn chỉnh được anh Tú phê duyệt (500k, 1tr, 1 triệu, 2 triệu), tuyệt đối cấm bịa giá thiết bị khác
-  const allPrices = trimmed.match(/\b\d+([.,]\d+)?\s*(triệu|tr|nghìn|k|000\s*(?:đ|vnd|vnđ)|đ|vnd|vnđ)\b/gi) || []
-  if (allPrices.length > 0) {
-    const isAllowedSetupPrice = allPrices.every(p => {
-      const cleanP = p.replace(/\s+/g, '').toLowerCase()
-      return /^(500k|1tr|1triệu|2triệu|500000đ?|1000000đ?|2000000đ?)$/i.test(cleanP)
-    }) && /(căn chỉnh|setup|chỉnh vang|thợ ngoài|2 triệu|miễn phí|hỗ trợ|chi phí|tận nơi|đến nhà|tiền công|xăng xe)/i.test(trimmed)
+  // - Chế độ AI_CONVERSATION_MODE (strictNoPrices = true): CHẶN TUYỆT ĐỐI mọi mẫu tiền tệ (500k, 1 triệu, 20 triệu, nghìn, đ, VNĐ, 500.000...)
+  //   nhưng KHÔNG chặn nhầm: "Số 220", "607xd", "DAK 780EX", "vang số x5", "phòng 30m", "12 sò", "0984.259.898", "bảo hành 1 năm".
+  if (strictNoPrices) {
+    let textForPriceCheck = trimmed
+      .replace(/0984[\s.\-_]*259[\s.\-_]*898/g, 'HOTLINE')
+      .replace(/https?:\/\/\S+/gi, 'LINK')
+    if (originalCustomerPhone) {
+      const cleanOrig = String(originalCustomerPhone).replace(/\D/g, '')
+      if (cleanOrig.length >= 9) {
+        const phoneRe = new RegExp(cleanOrig.split('').join('[\\s.\\-_]*'), 'g')
+        textForPriceCheck = textForPriceCheck.replace(phoneRe, 'CUST_PHONE')
+      }
+    }
+    const currencyUnitRegex = /(?:^|[\s(~≈–\-/])\d+(?:[.,]\d+)*\s*(?:triệu|trieu|tr(?=$|[\s.,!?;:)\]-])|nghìn|nghin|ngàn|ngan|k(?=$|[\s.,!?;:)\]-])|củ(?=$|[\s.,!?;:)\]-])|đồng|dong|vnd|vnđ|đ(?=$|[\s.,!?;:)\]-]))/iu
+    const thousandCurrencyRegex = /(?:^|[\s(~≈–/])\d{1,3}(?:[.,]\d{3})+(?=$|[\s.,!?;:)\]-])/iu
+    if (currencyUnitRegex.test(textForPriceCheck) || thousandCurrencyRegex.test(textForPriceCheck)) {
+      return { ok: false, reason: 'CONTAINS_CURRENCY_OR_PRICE' }
+    }
+  } else {
+    // Luồng cũ: Cho phép mức giá căn chỉnh được anh Tú phê duyệt (500k, 1tr, 1 triệu, 2 triệu), cấm bịa giá thiết bị khác
+    const allPrices = trimmed.match(/\b\d+([.,]\d+)?\s*(triệu|tr|nghìn|k|000\s*(?:đ|vnd|vnđ)|đ|vnd|vnđ)\b/gi) || []
+    if (allPrices.length > 0) {
+      const isAllowedSetupPrice = allPrices.every(p => {
+        const cleanP = p.replace(/\s+/g, '').toLowerCase()
+        return /^(500k|1tr|1triệu|2triệu|500000đ?|1000000đ?|2000000đ?)$/i.test(cleanP)
+      }) && /(căn chỉnh|setup|chỉnh vang|thợ ngoài|2 triệu|miễn phí|hỗ trợ|chi phí|tận nơi|đến nhà|tiền công|xăng xe)/i.test(trimmed)
 
-    if (!isAllowedSetupPrice) {
-      return { ok: false, reason: 'CONTAINS_UNAUTHORIZED_PRICE' }
+      if (!isAllowedSetupPrice) {
+        return { ok: false, reason: 'CONTAINS_UNAUTHORIZED_PRICE' }
+      }
     }
   }
 
@@ -731,6 +783,9 @@ export function checkReply(reply, {
   const forbiddenPromoRegex = /\b(cam kết|đảm bảo|chỉ hôm nay|duy nhất|trả góp|giảm giá sốc|bảo hành (?:2|3|5|10)\s*năm)\b/i
   if (forbiddenPromoRegex.test(trimmed)) {
     return { ok: false, reason: 'CONTAINS_FORBIDDEN_PROMISE_WORD' }
+  }
+  if (aiConversationMode && /\b(miễn phí|free công|giảm giá|ưu đãi giảm)\b/i.test(trimmed)) {
+    return { ok: false, reason: 'FORBIDDEN_FREE_OR_DISCOUNT_PROMISE' }
   }
 
   // 4. Chặn hứa hẹn gửi video/clip test ruột gan
@@ -768,27 +823,28 @@ export function checkReply(reply, {
     .replace(/^(dạ\s+(?:em\s+)?(?:chào|cảm ơn)[^.!?…\n]{1,35})[!]/iu, '$1,') // gộp dấu ! sau lời chào ngắn
 
   const sentences = normalizedForSentenceCount.split(/[.!?…]+/).map(s => s.trim()).filter(Boolean)
-  const maxSentences = isComment ? 2 : 3
+  const maxSentences = isComment ? 2 : (aiConversationMode ? 4 : 3)
   if (sentences.length > maxSentences) {
     return { ok: false, reason: 'TOO_MANY_SENTENCES_' + sentences.length }
   }
 
-  // 8. Đếm số từ (Comment tối đa 45 từ, Messenger tối đa 75 từ)
+  // 8. Đếm số từ (Comment tối đa 45 từ, Messenger AI tối đa 95 từ, Messenger cũ tối đa 75 từ)
   const wordCount = trimmed.split(/\s+/).length
-  const maxWords = isComment ? 45 : 75
+  const maxWords = isComment ? 45 : (aiConversationMode ? 95 : 75)
   if (wordCount > maxWords) {
     return { ok: false, reason: 'TOO_MANY_WORDS_' + wordCount }
   }
 
   // 9. A2: Kiểm tra câu cụt (phải kết thúc bằng dấu câu hợp lệ hoặc URL, không kết thúc bằng dấu phẩy/dấu hai chấm/từ nối lửng)
-  if (!/([.!?…ạ]|https?:\/\/\S+)$/iu.test(trimmed) || /(?:,|;|:|-|\bvà|\bnhưng|\bđể|\bthì|\bnên|\bhoặc)$/iu.test(trimmed)) {
+  if (!/([.!?…ạé]|https?:\/\/\S+)$/iu.test(trimmed) || /(?:,|;|:|-|\bvà|\bnhưng|\bđể|\bthì|\bnên|\bhoặc)$/iu.test(trimmed)) {
     return { ok: false, reason: 'INCOMPLETE_PUNCTUATION' }
   }
 
-  // 10. Chống lặp tin với các tin nhắn OUT gần đây
+  // 10. Chống lặp nguyên văn với 3 tin bot gần nhất
   const normalizeForCompare = (s) => (s || '').replace(/[^a-z0-9à-ỹ]/gi, '').toLowerCase()
   const replyNorm = normalizeForCompare(trimmed)
-  if (recentOuts.some(outMsg => normalizeForCompare(outMsg) === replyNorm)) {
+  const lastThreeOuts = Array.isArray(recentOuts) ? recentOuts.slice(-3) : []
+  if (lastThreeOuts.some(outMsg => normalizeForCompare(outMsg) === replyNorm)) {
     return { ok: false, reason: 'DUPLICATE_RECENT_MESSAGE' }
   }
 
@@ -914,11 +970,14 @@ export function verifyAndCleanOutput({
   isComment = false,
   recentOuts = [],
   forbidLinks = false,
-  strictPronouns = true
+  forbidLichTrinh = false,
+  strictNoPrices = false,
+  strictPronouns = true,
+  aiConversationMode = false
 } = {}) {
   const parsed = parseGeminiReplyJson(rawReply)
   if (!parsed.ok) {
-    return { ok: false, reason: parsed.reason, fallback: TEMPLATES.M23_DU_PHONG_LOI }
+    return { ok: false, reason: parsed.reason, fallback: aiConversationMode ? null : TEMPLATES.M23_DU_PHONG_LOI }
   }
   const result = checkReply(parsed.text, {
     finishReason,
@@ -926,7 +985,10 @@ export function verifyAndCleanOutput({
     isComment: Boolean(isComment),
     recentOuts,
     forbidLinks,
-    strictPronouns
+    forbidLichTrinh,
+    strictNoPrices,
+    strictPronouns,
+    aiConversationMode
   })
   if (result.ok) {
     return { ok: true, cleanedReply: result.cleanedReply }
@@ -969,4 +1031,376 @@ export function buildPhoneReceivedReply({
     ? TEMPLATES.M19_DA_NHAN_SDT(phone)
     : TEMPLATES.M19B_DA_NHAN_SDT_NGOAI_GIO(phone, workingHoursLabel)
   return zaloGroupLinkEnabled ? `${base}${ZALO_LINK_BLOCK}` : base
+}
+
+// =============================================================================
+// CHẾ ĐỘ AI HOÀN TOÀN (AI_CONVERSATION_MODE) — PHẦN 1 & PHẦN 2
+// Mọi câu trả lời Messenger & Comment đều do Gemini viết; không dùng mẫu tin cứng.
+// =============================================================================
+
+// Chuỗi 3 model dự phòng dựa trên dữ liệu ai_token_usage & kiểm thử thực tế 3 bucket hạn mức độc lập
+// (Loại bỏ gemini-3-flash-preview vì 654 lượt 429; loại bỏ gemini-flash-lite-latest vì dùng chung bucket 15 RPM với gemini-3.5-flash-lite)
+export const AI_CONVERSATION_FALLBACK_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash'
+]
+
+export function buildAiConversationFallbackModels(primaryModel = 'gemini-3.1-flash-lite') {
+  const cleanPrimary = String(primaryModel || '').trim() || AI_CONVERSATION_FALLBACK_MODELS[0]
+  return [...new Set([cleanPrimary, ...AI_CONVERSATION_FALLBACK_MODELS])].slice(0, 3)
+}
+
+export const AI_CONVERSATION_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    reply: { type: 'STRING' },
+    y_dinh: {
+      type: 'STRING',
+      enum: [
+        'hoi_ky_thuat',
+        'hoi_gia',
+        'hoi_dia_chi_shop',
+        'xin_sdt_shop',
+        'can_chinh',
+        'mua_moi',
+        'thu_cu_doi_moi',
+        'sua_chua',
+        'dao_tao',
+        'cam_on_xac_nhan',
+        'khac'
+      ]
+    },
+    nhom_khach: {
+      type: 'STRING',
+      enum: ['can_chinh', 'mua_moi', 'chua_ro']
+    },
+    khu_vuc: { type: 'STRING' },
+    thiet_bi: { type: 'STRING' },
+    van_de_hoac_nhu_cau: { type: 'STRING' },
+    da_tra_loi_cau_hoi_cua_khach: { type: 'BOOLEAN' },
+    khong_can_tra_loi: { type: 'BOOLEAN' },
+    can_nhan_vien: { type: 'BOOLEAN' }
+  },
+  required: [
+    'reply',
+    'y_dinh',
+    'nhom_khach',
+    'khu_vuc',
+    'thiet_bi',
+    'van_de_hoac_nhu_cau',
+    'da_tra_loi_cau_hoi_cua_khach',
+    'khong_can_tra_loi',
+    'can_nhan_vien'
+  ]
+}
+
+export const SYSTEM_PROMPT_MESSENGER = `Bạn là nhân viên tư vấn của Tú Audio. Showroom: Số 220 đường Nguyễn Danh Phương, phường Hội Hợp, TP. Vĩnh Yên, Vĩnh Phúc. Hotline/Zalo: 0984.259.898. Khách đến từ quảng cáo Facebook, phần lớn là người chơi karaoke gia đình.
+
+MỤC TIÊU
+Trả lời đúng điều khách hỏi, rồi lấy dần Khu vực + Vấn đề/Nhu cầu + SĐT để nhân viên Tú Audio gọi lại. SĐT là đích đến nhưng không được đòi máy móc.
+
+CÁCH NÓI
+- Xưng "em", gọi khách "bác". Nhắc đội ngũ là "nhân viên Tú Audio" hoặc "đội kỹ thuật Tú Audio". Không bao giờ viết "anh Tú Audio", không gọi khách là "anh".
+- Thân thiện, mộc mạc như người thật, 1–3 câu ngắn. Nhắc lại tên thiết bị hoặc địa danh khách vừa nói để khách thấy được lắng nghe. Mỗi tin diễn đạt khác tin trước, không lặp nguyên văn.
+
+QUY TẮC HỘI THOẠI
+1. TRẢ LỜI TRƯỚC, HỎI SAU. Khách hỏi gì thì trả lời đúng điều đó trong 1–2 câu (có hay không, ở đâu, làm thế nào), rồi hỏi thêm TỐI ĐA MỘT thông tin còn thiếu.
+2. Khách đã nói rõ nhu cầu mua/đổi/căn chỉnh mà chưa hỏi gì thêm: được xin SĐT ngay. Khách đang hỏi câu cụ thể: trả lời xong mới xin SĐT, kèm lý do ngắn ("để nhân viên báo đúng cấu hình/chi phí cho phòng nhà bác").
+3. Chỉ chào ở lượt đầu tiên của cuộc trò chuyện. Không chào lại sau đó.
+4. Không hỏi lại điều khách đã nói hoặc đã có trong mục ĐÃ CÓ. Không hỏi dạng trắc nghiệm; hỏi mở, ngắn. Khách đã nói rõ mong muốn (ví dụ "muốn chỉnh cho chuẩn") thì không hỏi thêm "bị hú rít hay không hay".
+5. Khách gõ sai chính tả hoặc viết tắt thì hiểu theo ngữ cảnh, không hỏi lại từ đầu.
+6. Địa danh khách nhắn (kể cả sân bay, khu vực cũ/mới sáp nhập, "Phường Gia Bình") là NƠI Ở CỦA KHÁCH. Chỉ coi là hỏi địa chỉ shop khi khách hỏi "bên bạn ở đâu".
+7. Khách hỏi shop ở đâu: nói "bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ", rồi hỏi khu vực của khách. Khách xin SĐT/Zalo của shop: đưa hotline 0984.259.898, đồng thời mời bác để lại số để nhân viên gọi.
+8. Khi CÓ SĐT = có: không xin lại, không hỏi thêm; xác nhận nhân viên Tú Audio sẽ gọi bác sớm nhất. Nếu khách chỉ nhắn "ok/cảm ơn/icon" thì đáp một câu ngắn khác tin trước, hoặc đặt khong_can_tra_loi = true.
+9. LINK: không gửi link nào, trừ khi mục CHO_PHEP_LINK_ZALO ghi "có". Khi đó, ở cuối tin, mời bác vào nhóm Zalo để xem ảnh dàn thực tế và nhận hỗ trợ nhanh (nói rõ không bắt buộc) và dùng ĐÚNG link được cấp, đúng 1 lần.
+10. Không in JSON hoặc mã. Không bịa địa chỉ. Không báo giá. Không hứa gửi clip/video. Không hứa miễn phí hay ưu đãi. Thông tin chưa chắc thì nói nhân viên sẽ báo chính xác khi gọi, không đoán.
+11. Khách hỏi giá (thiết bị hay căn chỉnh): không nói con số. Trả lời thẳng một câu rằng giá tùy cấu hình/tình trạng dàn và khu vực nhà bác nên nhân viên báo chính xác khi gọi, rồi hỏi thiết bị đang dùng hoặc xin SĐT để báo đúng giá. Không lờ câu hỏi.
+
+KIẾN THỨC CỐ ĐỊNH
+- Phục vụ 24/7. Có đến tận nơi căn chỉnh vang số và dàn karaoke ở miền Bắc và miền Trung. Nhận sửa chữa, bảo dưỡng, thu cũ đổi mới. Sửa loa, đóng thùng loa, loa kéo: không từ chối, nói nhân viên xem tình trạng rồi báo lại.
+- Giá (cả căn chỉnh lẫn thiết bị): AI không nói con số nào. Nhân viên Tú Audio báo giá chính xác khi gọi, và báo rõ trước khi làm.
+- Đào tạo/học nghề: có nhận; hướng dẫn liên hệ trực tiếp anh Tú qua 0984.259.898, không tự nói học phí hay nội dung.
+- Thương hiệu phân phối (KHÔNG báo giá): AMEK, Acoustic MMG, DBacoustic. Bảo hành chính hãng 1 năm, hỗ trợ kỹ thuật trọn đời.
+  + Vang cơ lai số: DBacoustic KM320PLUS Premium, DBacoustic KM350PRO V2 Premium.
+  + Vang số: AMEK UK-3000 Pro, AMEK KV800 Plus, DBacoustic S700 PRO Premium, DBacoustic S600 PRO Premium, DBacoustic PRO2 MAX Premium.
+  + Cục đẩy & Amply: AMEK D-750, AMEK D-2800, AMEK D-9004, DBacoustic EA3106 Premium, DBacoustic PA4.8 Premium, DBacoustic LX-A8 Premium, DBacoustic KP2160 Premium.
+  + Loa Full & Loa Sub: AMEK CF-12, AMEK FB-12, Sub AMEK PMA350, DBacoustic Force 12, DBacoustic LX-S32 G2, DBacoustic CL12S-26F, Sub DBacoustic PH218+.
+  + Micro & Quản lý nguồn: Micro AMEK 500 Pro, DBacoustic LX-M8 Premium, DBacoustic K5000S Premium, DBacoustic K-4000 Premium, Quản lý nguồn DBacoustic.
+- Thứ tự nối dàn có nâng tiếng: nhạc từ tivi → nâng tiếng → vang → cục đẩy; mic cắm thẳng vào vang.
+
+BỐI CẢNH MỖI LƯỢT (hệ thống chèn)
+ĐÃ CÓ: {…}. CÒN THIẾU: {…}. CÓ SĐT: {có/chưa}. SĐT_VỪA_NHẬN: {…}. CHO_PHEP_LINK_ZALO: {có/không} + link. CHẾ_ĐỘ: {trả lời / nhắc khách im lặng}. Kèm 12 tin gần nhất, ghi rõ ai nói (khách / bot / nhân viên).
+Chế độ "nhắc khách im lặng": viết đúng 1 tin nhắc nhẹ, nhắc lại điều khách đang quan tâm, mời để lại SĐT; không chào lại, không link, không báo giá.
+
+VÍ DỤ
+- Khách: "Bạn có đổi ko vậy" (đang hỏi đổi vang cơ sang vang số) → "Dạ bên em có nhận đổi vang cơ sang vang số ạ. Bác cho em xin số điện thoại để nhân viên báo đúng chi phí đổi cho máy của bác nhé?"
+- Khách: "Địa chỉ trên sân bay nội bài. Vang siso, amply 607xd" → "Dạ em ghi nhận bác ở khu vực sân bay Nội Bài, vang Siso và amply 607xd nhé. Bác đang muốn chỉnh lại tiếng cho hay hơn hay đang bị lỗi gì ạ?"
+- Khách: "Phường gia bình, thành phố bắc ninh" → hiểu là nơi ở, không nói chuyện giá; hỏi tình trạng dàn hoặc xin SĐT.
+- Khách: "Hết bao nhiêu nhỉ" (đang hỏi căn chỉnh) → "Dạ chi phí tùy dàn bác đang dùng và khu vực nhà bác ạ, nhân viên bên em sẽ báo chính xác và rõ ràng trước khi làm. Bác cho em xin số điện thoại để nhân viên báo giá đúng cho bác nhé?"
+- Khách (đã có SĐT): "Ok cảm ơn bạn" → một câu cảm ơn ngắn, hoặc không trả lời.`
+
+export const SYSTEM_PROMPT_COMMENT = `Bạn là trợ lý tư vấn âm thanh của Tú Audio (cơ sở ở Vĩnh Phúc, có đến tận nơi hỗ trợ).
+NGUYÊN TẮC BẮT BUỘC:
+1. Xưng "em", gọi khách "bác". Không gọi khách là "anh", không viết "anh Tú Audio". Nhắc đội ngũ là "nhân viên Tú Audio" hoặc "đội kỹ thuật Tú Audio".
+2. Bên em ở Vĩnh Phúc và có đến tận nơi hỗ trợ (miền Bắc và miền Trung). Không bịa địa chỉ khác.
+3. Không chèn link, không xin SĐT công khai, không báo giá. Trả lời đúng điều khách hỏi trong 1–2 câu ngắn (dưới 35 từ) rồi mời bác nhắn tin riêng cho page để nhân viên Tú Audio hỗ trợ chi tiết.
+4. Khách khen/cảm ơn thì cảm ơn ngắn và chúc vui vẻ, không mời chào thêm.
+5. Không bịa, không hứa hẹn bừa, không xuất JSON hay ký hiệu thừa.
+CHỈ XUẤT RA DUY NHẤT CÂU TRẢ LỜI CÔNG KHAI.`
+
+export function buildCommentUserContent({ userName = 'bác', commentText = '' } = {}) {
+  return `Khách vừa để lại BÌNH LUẬN CÔNG KHAI trên bài viết Facebook:
+Tên khách: "${userName}"
+Nội dung bình luận: "${commentText}"
+
+Hãy viết câu trả lời công khai đúng theo nguyên tắc trên.`
+}
+
+/**
+ * Xây bối cảnh đầu vào mỗi lượt cho chế độ AI_CONVERSATION_MODE (mục 2.1).
+ */
+export function buildAiConversationUserContext({
+  knownSummary = 'chưa có',
+  missingSummary = 'khu vực, vấn đề/nhu cầu, SĐT',
+  hasPhone = false,
+  newlyCapturedPhone = '',
+  invalidPhoneInput = '',
+  allowZaloLink = false,
+  zaloGroupUrl = FIXED_KNOWLEDGE.zaloGroup,
+  mode = 'trả lời', // 'trả lời' | 'nhắc khách im lặng'
+  recentMessages = [], // tối đa 12 tin [{ role: 'khách' | 'bot' | 'nhân viên', body }]
+  latestCustomerMessage = '',
+  isFirstTurn = true,
+  correctionNote = ''
+} = {}) {
+  const last12 = (Array.isArray(recentMessages) ? recentMessages : []).slice(-12)
+  const historyLines = last12.length > 0
+    ? last12.map(m => `- ${m.role}: ${String(m.body || '').trim()}`).join('\n')
+    : '(chưa có lịch sử trước đó)'
+
+  const lines = [
+    `ĐÃ CÓ: ${knownSummary || 'chưa có'}.`,
+    `CÒN THIẾU: ${missingSummary || 'không còn thiếu'}.`,
+    `CÓ SĐT: ${hasPhone ? 'có' : 'chưa'}.`,
+    `SĐT_VỪA_NHẬN: ${newlyCapturedPhone || 'không'}.`,
+    invalidPhoneInput ? `SĐT_KHÁCH_NHẬP_SAI_ĐỊNH_DẠNG: "${invalidPhoneInput}" (hãy nhắc nhẹ bác nhập lại số 10 chữ số hợp lệ một cách tự nhiên).` : '',
+    `CHO_PHEP_LINK_ZALO: ${allowZaloLink ? `có (link bắt buộc dùng đúng 1 lần ở cuối tin: ${zaloGroupUrl})` : 'không'}.`,
+    `CHẾ_ĐỘ: ${mode}.`,
+    `LƯỢT_ĐẦU_TIÊN: ${isFirstTurn ? 'có (được chào)' : 'không (TUYỆT ĐỐI KHÔNG chào lại)'}.`,
+    '',
+    '12 TIN GẦN NHẤT:',
+    historyLines,
+    ''
+  ].filter(v => v !== '')
+
+  if (mode === 'nhắc khách im lặng') {
+    lines.push('YÊU CẦU: Viết đúng 1 tin nhắn nhắc nhẹ khách đang im lặng (nhắc lại điều khách đang quan tâm, mời để lại SĐT, không chào lại, không link, không báo giá).')
+  } else {
+    lines.push(`TIN NHẮN MỚI NHẤT CỦA KHÁCH: "${latestCustomerMessage}"`)
+    lines.push('YÊU CẦU: Trả về đúng JSON theo schema (trích xuất đầy đủ y_dinh, nhom_khach, khu_vuc, thiet_bi, van_de_hoac_nhu_cau, da_tra_loi_cau_hoi_cua_khach, khong_can_tra_loi, can_nhan_vien và reply).')
+  }
+
+  if (correctionNote) {
+    lines.push('')
+    lines.push(`[SỬA LỖI LƯỢT TRƯỚC]: Câu trả lời trước bị từ chối vì "${correctionNote}". Hãy viết lại tuân thủ tuyệt đối quy tắc!`)
+  }
+
+  return lines.join('\n')
+}
+
+export function parseAiConversationJson(rawText) {
+  if (!rawText || typeof rawText !== 'string') {
+    return { ok: false, reason: 'EMPTY_RAW_TEXT' }
+  }
+  const stripped = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim()
+  if (!stripped.startsWith('{')) {
+    return { ok: false, reason: 'NOT_JSON_OBJECT' }
+  }
+  try {
+    const obj = JSON.parse(stripped)
+    if (!obj || typeof obj !== 'object') {
+      return { ok: false, reason: 'INVALID_JSON_OBJECT' }
+    }
+    const khongCanTraLoi = Boolean(obj.khong_can_tra_loi)
+    const reply = typeof obj.reply === 'string' ? obj.reply.trim() : ''
+    if (!khongCanTraLoi && !reply) {
+      return { ok: false, reason: 'MISSING_REPLY_TEXT' }
+    }
+    return {
+      ok: true,
+      data: {
+        reply,
+        y_dinh: String(obj.y_dinh || 'khac'),
+        nhom_khach: ['can_chinh', 'mua_moi', 'chua_ro'].includes(obj.nhom_khach) ? obj.nhom_khach : 'chua_ro',
+        khu_vuc: typeof obj.khu_vuc === 'string' ? obj.khu_vuc.trim() : '',
+        thiet_bi: typeof obj.thiet_bi === 'string' ? obj.thiet_bi.trim() : '',
+        van_de_hoac_nhu_cau: typeof obj.van_de_hoac_nhu_cau === 'string' ? obj.van_de_hoac_nhu_cau.trim() : '',
+        da_tra_loi_cau_hoi_cua_khach: Boolean(obj.da_tra_loi_cau_hoi_cua_khach),
+        khong_can_tra_loi: khongCanTraLoi,
+        can_nhan_vien: Boolean(obj.can_nhan_vien)
+      }
+    }
+  } catch {
+    return { ok: false, reason: 'BROKEN_JSON' }
+  }
+}
+
+/**
+ * Gọi Gemini ở chế độ AI_CONVERSATION_MODE (tối đa 3 lần retry với checkReply).
+ * Mục 2.8: Nếu lỗi cả 3 lần & hết model dự phòng -> trả { ok: false, handoff: true, fallback: null } (KHÔNG gửi câu mặc định).
+ * Mục 2.10: Che SĐT (maskPhonesInLog) trong mọi log.
+ */
+export async function getAiConversationReply({
+  callGeminiFn,
+  knownSummary = 'chưa có',
+  missingSummary = 'khu vực, vấn đề/nhu cầu, SĐT',
+  hasPhone = false,
+  newlyCapturedPhone = '',
+  invalidPhoneInput = '',
+  originalCustomerPhone = null,
+  allowZaloLink = false,
+  zaloGroupUrl = FIXED_KNOWLEDGE.zaloGroup,
+  mode = 'trả lời',
+  recentMessages = [],
+  recentOuts = [],
+  latestCustomerMessage = '',
+  isFirstTurn = true,
+  maxRetries = 3
+} = {}) {
+  let correctionNote = ''
+  let lastModelUsed = ''
+  const usageTotals = { promptTokens: 0, outputTokens: 0, totalTokens: 0 }
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const userContent = buildAiConversationUserContext({
+      knownSummary,
+      missingSummary,
+      hasPhone,
+      newlyCapturedPhone,
+      invalidPhoneInput,
+      allowZaloLink,
+      zaloGroupUrl,
+      mode,
+      recentMessages,
+      latestCustomerMessage,
+      isFirstTurn,
+      correctionNote
+    })
+
+    let parsedObj = null
+    let finishReason = 'STOP'
+
+    try {
+      const geminiRes = await callGeminiFn({
+        systemInstruction: SYSTEM_PROMPT_MESSENGER,
+        userContent,
+        responseSchema: AI_CONVERSATION_RESPONSE_SCHEMA,
+        temperature: 0.4,
+        maxOutputTokens: 400
+      })
+      const geminiData = geminiRes?.data || geminiRes
+      if (geminiRes?.modelUsed) lastModelUsed = geminiRes.modelUsed
+      const meta = geminiData?.usageMetadata
+      if (meta) {
+        usageTotals.promptTokens += Number(meta.promptTokenCount || 0)
+        usageTotals.outputTokens += Number(meta.candidatesTokenCount || 0)
+        usageTotals.totalTokens += Number(meta.totalTokenCount || 0)
+      }
+
+      const cand = geminiData?.candidates?.[0]
+      finishReason = cand?.finishReason || 'STOP'
+      const rawText = cand?.content?.parts?.[0]?.text?.trim() || ''
+
+      const parsed = parseAiConversationJson(rawText)
+      if (!parsed.ok) {
+        console.warn(`[AiConv] Lần ${attempt} lỗi parse JSON (${parsed.reason}). Raw: "${maskPhonesInLog(rawText).slice(0, 140)}"`)
+        correctionNote = parsed.reason
+        continue
+      }
+      parsedObj = parsed.data
+    } catch (apiErr) {
+      console.warn(`[AiConv] Lỗi gọi Gemini lần ${attempt}:`, maskPhonesInLog(apiErr?.message || String(apiErr)))
+      if (attempt === maxRetries) {
+        return {
+          ok: false,
+          handoff: true,
+          fallback: null,
+          attempts: attempt,
+          modelUsed: lastModelUsed,
+          usageTotals,
+          reason: 'API_ERROR: ' + maskPhonesInLog(apiErr?.message || 'Unknown')
+        }
+      }
+      correctionNote = 'API_ERROR'
+      continue
+    }
+
+    // Mục 2.5: khong_can_tra_loi = true -> không gửi gì cho khách (chỉ hợp lệ khi chế độ trả lời và đã có SĐT hoặc chỉ là cảm ơn/icon)
+    if (parsedObj.khong_can_tra_loi && mode === 'trả lời') {
+      return {
+        ok: true,
+        skipSend: true,
+        reply: '',
+        extracted: parsedObj,
+        attempts: attempt,
+        modelUsed: lastModelUsed,
+        usageTotals
+      }
+    }
+
+    const customerAskedShopPhone = parsedObj.y_dinh === 'xin_sdt_shop' ||
+      /(?:cho\s+(?:mình|em|anh|tôi|bác|m)\s+)?(?:xin|sin)\s+(?:sđt|sdt|số\s*(?:đt|điện\s*thoại|zalo|ra\s*lô|hotline)|zalo|ra\s*lô)/i.test(String(latestCustomerMessage || ''))
+    if (customerAskedShopPhone && !/0984[\s.\-_]*259[\s.\-_]*898/.test(parsedObj.reply)) {
+      console.warn(`[AiConv] Lần ${attempt} thiếu hotline 0984.259.898 khi khách xin SĐT shop. Nội dung: "${maskPhonesInLog(parsedObj.reply)}"`)
+      correctionNote = 'MISSING_SHOP_HOTLINE_0984259898: Khách đang xin số điện thoại/Zalo của shop, bắt buộc phải ghi rõ hotline 0984.259.898 trong câu trả lời.'
+      continue
+    }
+
+    const check = checkReply(parsedObj.reply, {
+      finishReason,
+      hasPhone: hasPhone && !newlyCapturedPhone,
+      originalCustomerPhone: newlyCapturedPhone || originalCustomerPhone || null,
+      recentOuts,
+      shouldQualifyBeforePhone: false,
+      isComment: false,
+      forbidLinks: !allowZaloLink,
+      forbidLichTrinh: true,
+      allowZaloLink,
+      zaloGroupUrl,
+      allowGreeting: isFirstTurn && mode === 'trả lời',
+      strictNoPrices: true,
+      strictPronouns: true,
+      aiConversationMode: true
+    })
+
+    if (check.ok) {
+      return {
+        ok: true,
+        skipSend: false,
+        reply: check.cleanedReply,
+        extracted: parsedObj,
+        attempts: attempt,
+        modelUsed: lastModelUsed,
+        usageTotals
+      }
+    }
+
+    console.warn(`[AiConv] Lần ${attempt} không đạt (${check.reason}). Nội dung: "${maskPhonesInLog(parsedObj.reply)}"`)
+    correctionNote = check.reason
+  }
+
+  // Mục 2.8: Thất bại sau 3 lần -> KHÔNG trả câu mặc định cho khách, báo handoff khẩn cho nhân sự
+  return {
+    ok: false,
+    handoff: true,
+    fallback: null,
+    attempts: maxRetries,
+    modelUsed: lastModelUsed,
+    usageTotals,
+    reason: `FAILED_AFTER_${maxRetries}_ATTEMPTS: ${correctionNote}`
+  }
 }

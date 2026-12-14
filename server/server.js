@@ -11,7 +11,22 @@ import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
 import { handleFacebookComment, deleteFacebookComment } from './facebookCommentHandler.js'
-import { getAiReply, checkReply, buildGeminiPromptV2, analyzeFacebookCustomerSlots, buildMissingInfoQuestion, classifyLeadInterest, extractPhoneNumber, validateVietnamesePhone, maskPhonesInLog, FIXED_KNOWLEDGE, GEMINI_REPLY_SCHEMA, TEMPLATES } from './aiConsultantV2.js'
+import {
+  getAiReply,
+  checkReply,
+  buildGeminiPromptV2,
+  analyzeFacebookCustomerSlots,
+  buildMissingInfoQuestion,
+  classifyLeadInterest,
+  extractPhoneNumber,
+  validateVietnamesePhone,
+  maskPhonesInLog,
+  FIXED_KNOWLEDGE,
+  GEMINI_REPLY_SCHEMA,
+  TEMPLATES,
+  getAiConversationReply,
+  buildAiConversationFallbackModels
+} from './aiConsultantV2.js'
 import {
   runLeadFlowStep,
   LEAD_FLOW_STATES,
@@ -20,7 +35,11 @@ import {
   shouldBotPauseForHuman,
   evaluateReminderEligibility,
   evaluateAiHandoffAction,
-  formatStaffLeadAlert
+  formatStaffLeadAlert,
+  validateStrictVnMobilePhone,
+  buildCustomerTrackingContext,
+  mergeExtractedLeadData,
+  formatUrgentAiErrorAlert
 } from './leadFlowMachine.js'
 import { ensureLeadFlowColumns } from './leadFlowMigration.js'
 import { getAiPsychologicalTrainingContext, clearAiPsychologicalTrainingCache } from './aiPsychologicalTraining.js'
@@ -474,6 +493,74 @@ const isWebAiEnabled = async () => {
   const enabled = await getSystemSetting('web_ai_enabled', false)
   return Boolean(enabled)
 }
+// Feature flag AI_CONVERSATION_MODE (mặc định TẮT): chuyển Messenger & Comment sang Gemini viết toàn bộ câu trả lời
+const isAiConversationModeEnabled = async () => {
+  if (typeof process.env.AI_CONVERSATION_MODE === 'string' && process.env.AI_CONVERSATION_MODE.trim() !== '') {
+    return process.env.AI_CONVERSATION_MODE.trim().toLowerCase() === 'true'
+  }
+  const enabled = await getSystemSetting('ai_conversation_mode', false)
+  return Boolean(enabled)
+}
+
+// Tạo hàm gọi Gemini dùng trường systemInstruction riêng + chuỗi 3 model dự phòng (chỉ chạy khi AI_CONVERSATION_MODE=true)
+const createAiConversationGeminiCaller = ({ apiKey, primaryModel, channel = 'facebook_messenger' }) => {
+  const fallbackChain = buildAiConversationFallbackModels(primaryModel)
+  return async ({ systemInstruction, userContent, responseSchema, temperature = 0.4, maxOutputTokens = 400 }) => {
+    let lastErr = null
+    for (let idx = 0; idx < fallbackChain.length; idx++) {
+      const targetModel = fallbackChain[idx]
+      if (idx > 0) {
+        console.warn(`[AI Fallback][${channel}] Chuyển sang model phụ #${idx + 1}: ${targetModel} (do ${fallbackChain[idx - 1]} lỗi: ${maskPhonesInLog(lastErr?.message || 'unknown')})`)
+      }
+      try {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`
+        const supportsThinkingBudgetZero = !/^(gemini-3\.5-flash-lite|gemini-flash-lite-latest)$/i.test(targetModel)
+        const generationConfig = {
+          temperature,
+          maxOutputTokens,
+          ...(responseSchema ? { responseMimeType: 'application/json', responseSchema } : {}),
+          ...(supportsThinkingBudgetZero ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+        }
+        const res = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userContent }] }],
+            generationConfig
+          }),
+          signal: AbortSignal.timeout(12000)
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          recordAiTokenUsage({
+            channel,
+            model: targetModel,
+            statusCode: res.status,
+            errorMessage: json?.error?.message || `HTTP ${res.status}`
+          })
+          const err = new Error(`Gemini ${targetModel} HTTP ${res.status}: ${json?.error?.message || 'Error'}`)
+          err.status = res.status
+          lastErr = err
+          if ([401, 402, 403].includes(res.status)) throw err
+          continue
+        }
+        recordAiTokenUsage({
+          channel,
+          model: targetModel,
+          usageMetadata: json?.usageMetadata,
+          statusCode: 200
+        })
+        return { data: json, modelUsed: targetModel }
+      } catch (err) {
+        lastErr = err
+        if (err?.status === 401 || err?.status === 402 || err?.status === 403) throw err
+      }
+    }
+    throw lastErr || new Error('All 3 fallback Gemini models failed')
+  }
+}
+
 // Feature flag NEW_LEAD_FLOW (tắt/bật nhanh luồng máy trạng thái mới về luồng cũ không cần sửa code)
 const isNewLeadFlowEnabled = async () => {
   if (typeof process.env.NEW_LEAD_FLOW === 'string' && process.env.NEW_LEAD_FLOW.trim() !== '') {
@@ -1458,12 +1545,15 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
       console.log(`[Facebook AI] Khách ${customerId} đang được tiến trình khác xử lý -> Bỏ qua.`)
       return
     }
-    const useNewLeadFlow = await isNewLeadFlowEnabled()
+    const [useAiConversationMode, useNewLeadFlow] = await Promise.all([
+      isAiConversationModeEnabled(),
+      isNewLeadFlowEnabled()
+    ])
     await ensureLeadFlowColumns(query)
     const [customerResult, humanCheckResult, historyResult] = await Promise.all([
       query(
-        useNewLeadFlow
-          ? 'SELECT customer_name, facebook_id, phone, province, address, location_manually_set, interest, notes, status, assigned_to, ai_enabled, source_ad_name, lead_flow_state, lead_flow_data, nhom_khach, khu_vuc, van_de_hoac_nhu_cau, sdt, thoi_diem_co_sdt, nhan_su_phu_trach, trang_thai_goi, da_nhac, thoi_diem_nhac, handoff_sent_at FROM facebook_care_customers WHERE id=$1'
+        (useAiConversationMode || useNewLeadFlow)
+          ? 'SELECT customer_name, facebook_id, phone, province, address, location_manually_set, interest, notes, status, assigned_to, ai_enabled, source_ad_name, lead_flow_state, lead_flow_data, nhom_khach, khu_vuc, thiet_bi, van_de_hoac_nhu_cau, sdt, thoi_diem_co_sdt, nhan_su_phu_trach, trang_thai_goi, da_nhac, thoi_diem_nhac, handoff_sent_at FROM facebook_care_customers WHERE id=$1'
           : 'SELECT customer_name, facebook_id, phone, province, address, location_manually_set, interest, notes, status, assigned_to, ai_enabled, source_ad_name, handoff_sent_at FROM facebook_care_customers WHERE id=$1',
         [customerId]
       ),
@@ -1639,6 +1729,258 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
       if (Number.isFinite(handoffMs) && ageMin >= 0 && ageMin < 60 && inboundMs <= handoffMs) {
         return
       }
+    }
+
+    // =========================================================================
+    // CHẾ ĐỘ AI HOÀN TOÀN (FEATURE FLAG: AI_CONVERSATION_MODE, mặc định TẮT)
+    // Khi cờ này TẮT, bỏ qua hoàn toàn khối này -> hành vi các kênh cũ Y HỆT hiện tại.
+    // =========================================================================
+    if (useAiConversationMode) {
+      const pauseCheck = shouldBotPauseForHuman({
+        hasHumanManualReply: Boolean(realHumanMsg) || isHumanStaffActive,
+        assignedTo: customer.nhan_su_phu_trach || customer.assigned_to || ''
+      })
+      if (pauseCheck.pause) {
+        console.log(`[AiConv] Dừng bot cho khách ${customerId} (${customer.customer_name}) vì ${pauseCheck.reason}.`)
+        return
+      }
+
+      const apiKey = await getGeminiApiKey()
+      if (!apiKey) {
+        sendAdminPushNotification({
+          ...formatUrgentAiErrorAlert({ customerName: customer.customer_name || 'Khách Facebook', channel: 'Messenger', reason: 'MISSING_GEMINI_API_KEY' }),
+          tag: `ai-err-${customerId}`
+        }).catch(() => {})
+        return
+      }
+
+      const [zaloGroupLinkEnabled, primaryModel] = await Promise.all([
+        isZaloGroupLinkEnabled(),
+        getGeminiModel()
+      ])
+
+      // Mục 2.2: Nhận diện SĐT bằng mã (10 số đầu 03/05/07/08/09 hoặc +84)
+      const phoneCheck = validateStrictVnMobilePhone(latestText)
+      const hadConfirmedPhoneBefore = Boolean(customer.sdt) || customer.lead_flow_state === LEAD_FLOW_STATES.DA_CO_SDT
+      const newlyCapturedPhone = (!hadConfirmedPhoneBefore && phoneCheck.hasPhoneInput && phoneCheck.isValid)
+        ? phoneCheck.phone
+        : ''
+      const invalidPhoneInput = (!hadConfirmedPhoneBefore && phoneCheck.hasPhoneInput && !phoneCheck.isValid)
+        ? phoneCheck.raw
+        : ''
+      const effectivePhone = newlyCapturedPhone || customer.sdt || ''
+      const hasPhoneNow = Boolean(effectivePhone)
+
+      // Mục 2.3: CHO_PHEP_LINK_ZALO = có CHỈ ở lượt ngay sau khi nhận SĐT lần đầu và ZALO_GROUP_LINK_ENABLED = true
+      const allowZaloLink = Boolean(newlyCapturedPhone && zaloGroupLinkEnabled)
+
+      const existingRecord = {
+        nhom_khach: customer.nhom_khach || '',
+        khu_vuc: customer.khu_vuc || customer.province || '',
+        thiet_bi: customer.thiet_bi || '',
+        van_de_hoac_nhu_cau: customer.van_de_hoac_nhu_cau || '',
+        sdt: effectivePhone
+      }
+      const trackingCtx = buildCustomerTrackingContext(existingRecord)
+
+      // Mục 2.1: Lấy 12 tin gần nhất, ghi rõ nhãn khách / bot / nhân viên
+      const recent12 = realMsgs.slice(-12).map(m => {
+        if (m.direction === 'IN') return { role: 'khách', body: m.body || '' }
+        const isBot = !m.created_by || /AI/i.test(m.created_by) || /Tú Audio Page/i.test(m.created_by) || isBotTemplateMessage(m.body)
+        return { role: isBot ? 'bot' : 'nhân viên', body: m.body || '' }
+      })
+      const recentBotOuts = realMsgs
+        .filter(m => m.direction === 'OUT' && (!m.created_by || /AI/i.test(m.created_by) || isBotTemplateMessage(m.body)))
+        .slice(-3)
+        .map(m => m.body || '')
+      const isFirstTurn = recentBotOuts.length === 0
+
+      const callGeminiFn = createAiConversationGeminiCaller({
+        apiKey,
+        primaryModel: primaryModel || 'gemini-3.1-flash-lite',
+        channel: 'facebook_messenger'
+      })
+
+      const aiRes = await getAiConversationReply({
+        callGeminiFn,
+        knownSummary: trackingCtx.knownSummary,
+        missingSummary: trackingCtx.missingSummary,
+        hasPhone: hasPhoneNow,
+        newlyCapturedPhone,
+        invalidPhoneInput,
+        originalCustomerPhone: effectivePhone || null,
+        allowZaloLink,
+        zaloGroupUrl: FIXED_KNOWLEDGE.zaloGroup,
+        mode: 'trả lời',
+        recentMessages: recent12,
+        recentOuts: recentBotOuts,
+        latestCustomerMessage: latestText,
+        isFirstTurn,
+        maxRetries: 3
+      })
+
+      const nowIso = new Date().toISOString()
+
+      // Mục 2.8: Nếu AI lỗi sau 3 lần & hết model dự phòng -> KHÔNG gửi câu mặc định, ghi handoff_sent_at + bắn popup khẩn
+      if (!aiRes.ok) {
+        const handoffCheck = evaluateAiHandoffAction({
+          handoffSentAt: customer.handoff_sent_at,
+          existingNotes: customer.notes || '',
+          customerName: customer.customer_name || 'Khách Facebook',
+          reason: aiRes.reason,
+          now: new Date()
+        })
+        await query(
+          "UPDATE facebook_care_customers SET status='CHO_PHAN_HOI', notes=$1, handoff_sent_at=$2, updated_at=$2 WHERE id=$3",
+          [handoffCheck.nextNotes, nowIso, customerId]
+        ).catch(() => {})
+        await query(`
+          INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, error_message, sent_status)
+          VALUES ($1, $2, 'facebook_messenger_ai_mode', $3, $4, 'FAILED')
+        `, [randomUUID(), customerId, maskPhonesInLog(latestText), maskPhonesInLog(aiRes.reason || '').slice(0, 500)]).catch(() => {})
+        if (handoffCheck.shouldNotifyStaff) {
+          sendAdminPushNotification({
+            ...formatUrgentAiErrorAlert({
+              customerName: customer.customer_name || 'Khách Facebook',
+              channel: 'Messenger',
+              reason: maskPhonesInLog(aiRes.reason || 'AI_FAILED')
+            }),
+            tag: `ai-err-${customerId}`
+          }).catch(() => {})
+        }
+        console.warn(`[AiConv Handoff] Khách ${customerId}: ${maskPhonesInLog(aiRes.reason)} -> Không gửi câu mặc định, đã báo nhân sự.`)
+        return
+      }
+
+      // Gộp dữ liệu AI trích xuất vào DB (nhom_khach, khu_vuc, thiet_bi, van_de_hoac_nhu_cau, sdt)
+      const merged = mergeExtractedLeadData(existingRecord, aiRes.extracted || {})
+      const resolvedProvince = merged.khu_vuc ? findProvince(merged.khu_vuc) : null
+      const interestLabel = LEAD_GROUP_LABELS[merged.nhom_khach] || customer.interest || ''
+      const nextStateLabel = hasPhoneNow ? LEAD_FLOW_STATES.DA_CO_SDT : 'AI_ACTIVE'
+
+      await query(`
+        UPDATE facebook_care_customers
+        SET lead_flow_state = $1,
+            nhom_khach = COALESCE(NULLIF($2, ''), nhom_khach),
+            khu_vuc = COALESCE(NULLIF($3, ''), khu_vuc),
+            thiet_bi = COALESCE(NULLIF($4, ''), thiet_bi),
+            van_de_hoac_nhu_cau = COALESCE(NULLIF($5, ''), van_de_hoac_nhu_cau),
+            sdt = COALESCE(NULLIF($6, ''), sdt),
+            phone = COALESCE(NULLIF($6, ''), phone),
+            thoi_diem_co_sdt = CASE WHEN $6 != '' AND thoi_diem_co_sdt IS NULL THEN $7 ELSE thoi_diem_co_sdt END,
+            trang_thai_goi = CASE WHEN $6 != '' AND (trang_thai_goi IS NULL OR trang_thai_goi = '') THEN 'chua_goi' ELSE trang_thai_goi END,
+            interest = COALESCE(NULLIF($8, ''), interest),
+            province = CASE WHEN location_manually_set = 1 THEN province ELSE COALESCE(NULLIF($9, ''), province) END,
+            location_lat = CASE WHEN location_manually_set = 1 THEN location_lat ELSE COALESCE($10, location_lat) END,
+            location_lng = CASE WHEN location_manually_set = 1 THEN location_lng ELSE COALESCE($11, location_lng) END,
+            status = CASE WHEN $6 != '' THEN 'DANG_TU_VAN' ELSE status END,
+            updated_at = $7
+        WHERE id = $12
+      `, [
+        nextStateLabel,
+        merged.nhom_khach || '',
+        merged.khu_vuc || '',
+        merged.thiet_bi || '',
+        merged.van_de_hoac_nhu_cau || '',
+        effectivePhone || '',
+        nowIso,
+        interestLabel,
+        resolvedProvince?.displayName || '',
+        resolvedProvince?.lat ?? null,
+        resolvedProvince?.lng ?? null,
+        customerId
+      ]).catch(dbErr => console.error('[AiConv] Lưu dữ liệu khách thất bại:', dbErr.message))
+
+      // Mục 2.2 & 2.7: Khi vừa nhận được SĐT -> lưu DB, chặn trùng trong leads, bắn popup đủ 6 trường (có thiet_bi)
+      if (newlyCapturedPhone) {
+        try {
+          const leadId = `FB-${customerId.replace(/^FB-/, '')}`.slice(0, 50)
+          const leadName = customer.customer_name || ('Khách Facebook ' + newlyCapturedPhone.slice(-4))
+          const leadArea = (merged.khu_vuc || customer.province || '').trim()
+          const leadGroup = merged.nhom_khach || 'chua_phan_nhom'
+          const leadGroupLabel = LEAD_GROUP_LABELS[leadGroup] || 'Chưa phân nhóm'
+          const leadGear = (merged.thiet_bi || '').trim()
+          const leadIssue = (merged.van_de_hoac_nhu_cau || latestText || '').trim().slice(0, 500)
+          const leadNote = [
+            customer.source_ad_name ? `QC: ${customer.source_ad_name}` : '',
+            `Nhóm: ${leadGroupLabel}`,
+            leadArea ? `Khu vực: ${leadArea}` : '',
+            leadGear ? `Thiết bị: ${leadGear}` : '',
+            leadIssue ? `Nhu cầu/Lỗi: ${leadIssue}` : '',
+            `SĐT: ${newlyCapturedPhone}`
+          ].filter(Boolean).join(' · ')
+
+          const existingLead = await query('SELECT id, notes FROM leads WHERE phone = $1 OR sdt = $1 LIMIT 1', [newlyCapturedPhone])
+          if (existingLead.rows.length > 0) {
+            const curId = existingLead.rows[0].id
+            const curNotes = existingLead.rows[0].notes || ''
+            const updatedNotes = curNotes.includes(newlyCapturedPhone) && curNotes.includes(leadIssue)
+              ? curNotes
+              : (curNotes ? `${curNotes} · ${leadNote}` : leadNote).slice(0, 2000)
+            await query(`
+              UPDATE leads SET
+                name = CASE WHEN name IS NULL OR name = '' OR name LIKE 'Khách Facebook %' THEN $1 ELSE name END,
+                address = COALESCE(NULLIF($2, ''), address),
+                interest = COALESCE(NULLIF($3, ''), interest),
+                nhom_khach = COALESCE(NULLIF($4, ''), nhom_khach),
+                khu_vuc = COALESCE(NULLIF($2, ''), khu_vuc),
+                thiet_bi = COALESCE(NULLIF($5, ''), thiet_bi),
+                van_de_hoac_nhu_cau = COALESCE(NULLIF($6, ''), van_de_hoac_nhu_cau),
+                sdt = $7,
+                thoi_diem_co_sdt = COALESCE(thoi_diem_co_sdt, $8),
+                trang_thai_goi = COALESCE(NULLIF(trang_thai_goi, ''), 'chua_goi'),
+                notes = $9,
+                status = 'MOI',
+                updated_at = $8
+              WHERE id = $10
+            `, [leadName, leadArea, leadGroupLabel, leadGroup, leadGear, leadIssue, newlyCapturedPhone, nowIso, updatedNotes, curId])
+          } else {
+            await query(`
+              INSERT INTO leads (
+                id, name, phone, address, interest, room_info, status, deal_value, notes,
+                nhom_khach, khu_vuc, thiet_bi, van_de_hoac_nhu_cau, sdt, thoi_diem_co_sdt, trang_thai_goi,
+                created_at, updated_at
+              )
+              VALUES ($1, $2, $3, $4, $5, '', 'MOI', 0, $6, $7, $4, $8, $9, $3, $10, 'chua_goi', $10, $10)
+            `, [leadId, leadName, newlyCapturedPhone, leadArea, leadGroupLabel, leadNote, leadGroup, leadGear, leadIssue, nowIso])
+          }
+
+          sendAdminPushNotification(formatStaffLeadAlert({
+            customerName: leadName,
+            sdt: newlyCapturedPhone,
+            nhom_khach: leadGroup,
+            khu_vuc: leadArea,
+            thiet_bi: leadGear,
+            van_de_hoac_nhu_cau: leadIssue
+          })).catch(() => {})
+        } catch (leadErr) {
+          console.error('[AiConv] Lỗi lưu/chặn trùng Leads:', maskPhonesInLog(leadErr.message))
+        }
+      }
+
+      // Mục 2.5: khong_can_tra_loi = true -> không gửi gì cho khách
+      if (aiRes.skipSend || !aiRes.reply) {
+        console.log(`[AiConv] Khách ${customerId}: khong_can_tra_loi=true -> Không gửi tin.`)
+        await query(`
+          INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
+          VALUES ($1, $2, 'facebook_messenger_ai_mode', $3, '[khong_can_tra_loi=true]', 'SKIPPED')
+        `, [randomUUID(), customerId, maskPhonesInLog(latestText)]).catch(() => {})
+        return
+      }
+
+      const sentPayload = await sendFacebookText(psid, aiRes.reply, null, { skipRichCards: true })
+      const sentAtIso = new Date().toISOString()
+      await query(
+        "INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at) VALUES ($1,$2,$3,'OUT','AI Tú Audio',$4,$5)",
+        [randomUUID(), customerId, aiRes.reply, sentPayload?.message_id || null, sentAtIso]
+      )
+      await query('UPDATE facebook_care_customers SET last_message=$1, updated_at=$2 WHERE id=$3', [aiRes.reply, sentAtIso, customerId])
+      await query(`
+        INSERT INTO ai_message_logs (id, customer_id, channel, incoming_text, reply_text, sent_status)
+        VALUES ($1, $2, 'facebook_messenger_ai_mode', $3, $4, 'SENT')
+      `, [randomUUID(), customerId, maskPhonesInLog(latestText), maskPhonesInLog(aiRes.reply)]).catch(() => {})
+      console.log(`[AiConv] Khách ${customerId} (${aiRes.modelUsed || 'gemini'}, ${aiRes.attempts} lần) -> OK | y_dinh=${aiRes.extracted?.y_dinh} | phone=${newlyCapturedPhone ? maskPhonesInLog(newlyCapturedPhone) : 'none'}`)
+      return
     }
 
     // =========================================================================
@@ -6623,11 +6965,12 @@ app.get('/api/v1/admin/ai-quota', authenticateAdmin, authorizeRoles('SUPER_ADMIN
 
 app.get('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const [webAi, fbAi, fbCommentAi, newLeadFlow, zaloGroupLink, apiKey, model] = await Promise.all([
+    const [webAi, fbAi, fbCommentAi, newLeadFlow, aiConversationMode, zaloGroupLink, apiKey, model] = await Promise.all([
       isWebAiEnabled(),
       isFacebookAiEnabled(),
       isFacebookCommentAiEnabled(),
       isNewLeadFlowEnabled(),
+      isAiConversationModeEnabled(),
       isZaloGroupLinkEnabled(),
       getGeminiApiKey(),
       getGeminiModel()
@@ -6642,6 +6985,7 @@ app.get('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_AD
         facebookAiEnabled: fbAi,
         facebookCommentAiEnabled: fbCommentAi,
         newLeadFlowEnabled: newLeadFlow,
+        aiConversationMode,
         zaloGroupLinkEnabled: zaloGroupLink,
         geminiConfigured: Boolean(apiKey),
         hasKey: Boolean(apiKey),
@@ -6656,7 +7000,7 @@ app.get('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_AD
 
 app.post('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_ADMIN'), async (req, res) => {
   try {
-    const { webAiEnabled, facebookAiEnabled, facebookCommentAiEnabled, newLeadFlowEnabled, zaloGroupLinkEnabled, apiKey, model } = req.body
+    const { webAiEnabled, facebookAiEnabled, facebookCommentAiEnabled, newLeadFlowEnabled, aiConversationMode, zaloGroupLinkEnabled, apiKey, model } = req.body
     const adminUser = req.admin?.username || req.admin?.email || 'admin'
 
     if (typeof webAiEnabled === 'boolean') {
@@ -6691,6 +7035,14 @@ app.post('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_A
         VALUES ('new_lead_flow_enabled', $1, $2, $3, 'Bật/tắt feature flag NEW_LEAD_FLOW')
       `, [oldVal, newLeadFlowEnabled, adminUser]).catch(() => {})
     }
+    if (typeof aiConversationMode === 'boolean') {
+      const oldVal = await isAiConversationModeEnabled()
+      await setSystemSetting('ai_conversation_mode', aiConversationMode)
+      await query(`
+        INSERT INTO ai_switch_logs (switch_name, old_value, new_value, changed_by, reason)
+        VALUES ('ai_conversation_mode', $1, $2, $3, 'Bật/tắt feature flag AI_CONVERSATION_MODE')
+      `, [oldVal, aiConversationMode, adminUser]).catch(() => {})
+    }
     if (typeof zaloGroupLinkEnabled === 'boolean') {
       const oldVal = await isZaloGroupLinkEnabled()
       await setSystemSetting('zalo_group_link_enabled', zaloGroupLinkEnabled)
@@ -6705,11 +7057,12 @@ app.post('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_A
     if (typeof model === 'string' && model.trim()) {
       await setSystemSetting('gemini_model', model.trim())
     }
-    const [newWeb, newFb, newFbComment, newLeadFlag, newZaloFlag, currentKey, currentModel] = await Promise.all([
+    const [newWeb, newFb, newFbComment, newLeadFlag, newAiConvFlag, newZaloFlag, currentKey, currentModel] = await Promise.all([
       isWebAiEnabled(),
       isFacebookAiEnabled(),
       isFacebookCommentAiEnabled(),
       isNewLeadFlowEnabled(),
+      isAiConversationModeEnabled(),
       isZaloGroupLinkEnabled(),
       getGeminiApiKey(),
       getGeminiModel()
@@ -6725,6 +7078,7 @@ app.post('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_A
         facebookAiEnabled: newFb,
         facebookCommentAiEnabled: newFbComment,
         newLeadFlowEnabled: newLeadFlag,
+        aiConversationMode: newAiConvFlag,
         zaloGroupLinkEnabled: newZaloFlag,
         geminiConfigured: Boolean(currentKey),
         hasKey: Boolean(currentKey),
@@ -7469,10 +7823,13 @@ const runFacebookIdleFollowUp = async () => {
   const aiEnabled = await isFacebookAiEnabled()
   if (!aiEnabled) return
 
-  const useNewLeadFlow = await isNewLeadFlowEnabled()
+  const [useAiConversationMode, useNewLeadFlow] = await Promise.all([
+    isAiConversationModeEnabled(),
+    isNewLeadFlowEnabled()
+  ])
   const reminder24x7 = typeof process.env.REMINDER_24_7 === 'string' && process.env.REMINDER_24_7.trim() !== ''
     ? process.env.REMINDER_24_7.trim().toLowerCase() === 'true'
-    : useNewLeadFlow
+    : (useAiConversationMode || useNewLeadFlow)
 
   // Nếu tắt chế độ 24/7 thì chỉ gửi trong khung 08:00 - 21:30 giờ Việt Nam
   if (!reminder24x7) {
@@ -7490,13 +7847,13 @@ const runFacebookIdleFollowUp = async () => {
 
     const testOnly = await isFacebookAiTestOnly()
     await ensureLeadFlowColumns(query)
-    const minWaitMinutes = useNewLeadFlow ? 20 : 25
+    const minWaitMinutes = (useAiConversationMode || useNewLeadFlow) ? 20 : 25
     const cutoffMinIso = new Date(Date.now() - minWaitMinutes * 60 * 1000).toISOString()
     const cutoffMaxIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
 
     // Tìm tối đa 3 khách chưa có SĐT, da_nhac = 0, tin cuối là của bot cách đây 20-30p (trong cửa sổ 24h)
     const candidates = await query(`
-      SELECT c.id, c.customer_name, c.facebook_id, c.province, c.address, c.da_nhac, c.sdt, c.phone
+      SELECT c.id, c.customer_name, c.facebook_id, c.province, c.address, c.da_nhac, c.sdt, c.phone, c.nhom_khach, c.khu_vuc, c.thiet_bi, c.van_de_hoac_nhu_cau
       FROM facebook_care_customers c
       WHERE c.facebook_id IS NOT NULL AND c.facebook_id != ''
         AND (c.phone IS NULL OR c.phone = '')
@@ -7560,11 +7917,55 @@ const runFacebookIdleFollowUp = async () => {
       })
       if (!reminderCheck.shouldSend) continue
 
-      const followUpMsg = useNewLeadFlow
-        ? reminderCheck.reply
-        : `Dạ bác rảnh nhắn em xin số Zalo${cust.province || cust.address ? '' : ' và khu vực nhà mình'} (hoặc vào nhóm Zalo hỗ trợ bên dưới) để nhân viên Tú Audio gọi trao đổi nhanh cho bác đỡ phải nhắn dài nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo`
+      let followUpMsg = ''
+      if (useAiConversationMode) {
+        // Mục 2.6: Chế độ AI hoàn toàn -> gọi Gemini ở CHẾ_ĐỘ "nhắc khách im lặng" để viết đúng 1 tin (không dùng mẫu cứng M07)
+        const apiKey = await getGeminiApiKey()
+        if (!apiKey) continue
+        const primaryModel = await getGeminiModel()
+        const callGeminiFn = createAiConversationGeminiCaller({
+          apiKey,
+          primaryModel: primaryModel || 'gemini-3.1-flash-lite',
+          channel: 'facebook_followup'
+        })
+        const trackingCtx = buildCustomerTrackingContext({
+          nhom_khach: cust.nhom_khach || '',
+          khu_vuc: cust.khu_vuc || cust.province || '',
+          thiet_bi: cust.thiet_bi || '',
+          van_de_hoac_nhu_cau: cust.van_de_hoac_nhu_cau || '',
+          sdt: ''
+        })
+        const recent12 = real.slice().reverse().slice(-12).map(m => {
+          if (m.direction === 'IN') return { role: 'khách', body: m.body || '' }
+          const isBot = !m.created_by || /AI/i.test(m.created_by) || /Tú Audio Page/i.test(m.created_by) || isBotTemplateMessage(m.body)
+          return { role: isBot ? 'bot' : 'nhân viên', body: m.body || '' }
+        })
+        const recentOuts = real.filter(m => m.direction === 'OUT').slice(0, 3).map(m => m.body || '')
+        const aiRemind = await getAiConversationReply({
+          callGeminiFn,
+          knownSummary: trackingCtx.knownSummary,
+          missingSummary: trackingCtx.missingSummary,
+          hasPhone: false,
+          allowZaloLink: false,
+          mode: 'nhắc khách im lặng',
+          recentMessages: recent12,
+          recentOuts,
+          latestCustomerMessage: lastIn?.body || '',
+          isFirstTurn: false,
+          maxRetries: 3
+        })
+        if (!aiRemind.ok || !aiRemind.reply) {
+          console.warn(`[AiConv Follow-up] Bỏ qua khách ${cust.id} vì AI không tạo được tin nhắc: ${maskPhonesInLog(aiRemind.reason || '')}`)
+          continue
+        }
+        followUpMsg = aiRemind.reply
+      } else {
+        followUpMsg = useNewLeadFlow
+          ? reminderCheck.reply
+          : `Dạ bác rảnh nhắn em xin số Zalo${cust.province || cust.address ? '' : ' và khu vực nhà mình'} (hoặc vào nhóm Zalo hỗ trợ bên dưới) để nhân viên Tú Audio gọi trao đổi nhanh cho bác đỡ phải nhắn dài nhé!\n🔹 Nhóm Zalo hỗ trợ: https://www.amek.io.vn/zalo`
+      }
       try {
-        const sent = await sendFacebookText(cust.facebook_id, followUpMsg, null, { skipRichCards: useNewLeadFlow })
+        const sent = await sendFacebookText(cust.facebook_id, followUpMsg, null, { skipRichCards: useAiConversationMode || useNewLeadFlow })
         const nowIso = new Date().toISOString()
         await query(
           "INSERT IGNORE INTO facebook_care_messages (id, customer_id, body, direction, created_by, platform_message_id, created_at) VALUES ($1,$2,$3,'OUT','AI Tú Audio (Nhắc hẹn)',$4,$5)",

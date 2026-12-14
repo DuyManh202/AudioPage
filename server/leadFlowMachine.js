@@ -777,16 +777,137 @@ export function formatStaffLeadAlert({
   sdt = '',
   nhom_khach = '',
   khu_vuc = '',
+  thiet_bi = '',
   van_de_hoac_nhu_cau = ''
 } = {}) {
   const nhomLabel = LEAD_GROUP_LABELS[nhom_khach] || (nhom_khach || 'Chưa phân nhóm')
   const areaLabel = (khu_vuc || '').trim() || 'Chưa rõ'
+  const gearLabel = (thiet_bi || '').trim()
   const needLabel = (van_de_hoac_nhu_cau || '').trim() || 'Chưa rõ'
+  const parts = [
+    `Nhóm: ${nhomLabel}`,
+    `Khu vực: ${areaLabel}`,
+    gearLabel ? `Thiết bị: ${gearLabel}` : '',
+    `Nhu cầu/Lỗi: ${needLabel}`
+  ].filter(Boolean)
   return {
     type: 'facebook_lead_phone',
     title: `📞 Lead mới: ${customerName} · ${sdt}`,
-    body: `Nhóm: ${nhomLabel} | Khu vực: ${areaLabel} | Nhu cầu/Lỗi: ${needLabel}`,
+    body: parts.join(' | '),
     url: '/admin/leads',
     tag: `fb-phone-${sdt}`
+  }
+}
+
+// =============================================================================
+// BỘ THEO DÕI DỮ LIỆU THUẦN TÚY CHO AI_CONVERSATION_MODE (MỤC 2.1, 2.7, 2.8)
+// Không chứa bất kỳ câu chữ nào gửi cho khách; chỉ quản lý trạng thái ĐÃ CÓ / CÒN THIẾU.
+// =============================================================================
+
+export const AI_GROUP_TO_DB_MAP = {
+  can_chinh: LEAD_GROUPS.NHOM_1_CAN_CHINH,
+  mua_moi: LEAD_GROUPS.NHOM_2_MUA_NANG_CAP,
+  chua_ro: ''
+}
+
+export function normalizeAiGroupToDb(aiGroup = '') {
+  const key = String(aiGroup || '').trim()
+  if (key in AI_GROUP_TO_DB_MAP) return AI_GROUP_TO_DB_MAP[key]
+  if (key === LEAD_GROUPS.NHOM_1_CAN_CHINH || key === LEAD_GROUPS.NHOM_2_MUA_NANG_CAP) return key
+  return ''
+}
+
+function cleanExtractedSlotValue(val) {
+  const s = String(val || '').trim()
+  if (!s) return ''
+  const norm = normVi(s)
+  if (/^(chua ro|khong ro|chua xac dinh|chua co|khong co|chua biet|khong biet|none|null|n\/a|-+)$/.test(norm)) {
+    return ''
+  }
+  return s
+}
+
+/**
+ * Gộp dữ liệu AI vừa trích ra với dữ liệu đã lưu trong DB (không ghi đè chuỗi rỗng/placeholder lên dữ liệu đã có).
+ */
+export function mergeExtractedLeadData(existing = {}, extracted = {}) {
+  const prevGroup = existing.nhom_khach || ''
+  const nextGroup = normalizeAiGroupToDb(extracted.nhom_khach) || prevGroup
+
+  const prevArea = cleanExtractedSlotValue(existing.khu_vuc)
+  const extArea = cleanExtractedSlotValue(extracted.khu_vuc)
+  const nextArea = extArea || prevArea
+
+  const prevGear = cleanExtractedSlotValue(existing.thiet_bi)
+  const extGear = cleanExtractedSlotValue(extracted.thiet_bi)
+  let nextGear = prevGear
+  if (extGear) {
+    nextGear = !prevGear
+      ? extGear
+      : (prevGear.toLowerCase().includes(extGear.toLowerCase()) ? prevGear : `${prevGear}, ${extGear}`.slice(0, 250))
+  }
+
+  const prevNeed = cleanExtractedSlotValue(existing.van_de_hoac_nhu_cau)
+  const extNeed = cleanExtractedSlotValue(extracted.van_de_hoac_nhu_cau)
+  let nextNeed = prevNeed
+  if (extNeed) {
+    nextNeed = !prevNeed
+      ? extNeed
+      : (prevNeed.toLowerCase().includes(extNeed.toLowerCase()) ? prevNeed : `${prevNeed}; ${extNeed}`.slice(0, 500))
+  }
+
+  return {
+    nhom_khach: nextGroup,
+    khu_vuc: nextArea,
+    thiet_bi: nextGear,
+    van_de_hoac_nhu_cau: nextNeed,
+    sdt: String(existing.sdt || '').trim()
+  }
+}
+
+/**
+ * Tạo tóm tắt ĐÃ CÓ / CÒN THIẾU để đưa vào bối cảnh mỗi lượt cho Gemini (không chứa câu thoại mẫu).
+ */
+export function buildCustomerTrackingContext(record = {}) {
+  const nhom = record.nhom_khach || ''
+  const nhomLabel = LEAD_GROUP_LABELS[nhom] || (nhom === 'can_chinh' ? 'Căn chỉnh / Hỗ trợ tận nhà' : (nhom === 'mua_moi' ? 'Mua mới / Nâng cấp / Thu cũ đổi mới' : ''))
+  const khuVuc = String(record.khu_vuc || '').trim()
+  const thietBi = String(record.thiet_bi || '').trim()
+  const vanDe = String(record.van_de_hoac_nhu_cau || '').trim()
+  const sdt = String(record.sdt || '').trim()
+  const hasPhone = /^0[35789]\d{8}$/.test(sdt.replace(/\D/g, ''))
+
+  const known = []
+  if (nhomLabel) known.push(`Nhóm=${nhomLabel}`)
+  if (khuVuc) known.push(`Khu vực=${khuVuc}`)
+  if (thietBi) known.push(`Thiết bị=${thietBi}`)
+  if (vanDe) known.push(`Vấn đề/Nhu cầu=${vanDe}`)
+  if (hasPhone) known.push('SĐT=đã có')
+
+  const missing = []
+  if (!khuVuc) missing.push('khu vực')
+  if (!vanDe) missing.push('vấn đề/nhu cầu')
+  if (!hasPhone) missing.push('SĐT')
+
+  return {
+    knownSummary: known.length > 0 ? known.join('; ') : 'chưa có',
+    missingSummary: missing.length > 0 ? missing.join(', ') : 'không còn thiếu',
+    hasPhone
+  }
+}
+
+/**
+ * Mục 2.8: Popup khẩn báo nhân sự trực khi AI lỗi cả 3 lần & hết model dự phòng.
+ */
+export function formatUrgentAiErrorAlert({
+  customerName = 'Khách Facebook',
+  channel = 'Messenger',
+  reason = 'AI_FAILED'
+} = {}) {
+  return {
+    type: 'ai_urgent_error',
+    title: `🚨 AI lỗi, cần trả lời tay (${channel}): ${customerName}`,
+    body: `AI không tạo được câu trả lời hợp lệ sau 3 lần thử (${reason}). Bot KHÔNG gửi tin mặc định, mời nhân sự vào trả lời tay ngay.`,
+    url: '/admin/facebook-care'
   }
 }
