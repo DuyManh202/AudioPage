@@ -1776,8 +1776,10 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
     // Khi cờ này TẮT, bỏ qua hoàn toàn khối này -> hành vi các kênh cũ Y HỆT hiện tại.
     // =========================================================================
     if (useAiConversationMode) {
+      // Chỉ dừng khi nhân viên đang trực chat (nhắn trong 30 phút qua, hoặc khách chưa nhắn lại sau tin nhân viên).
+      // Tin nhân viên cũ từ nhiều ngày trước KHÔNG được khóa bot vĩnh viễn.
       const pauseCheck = shouldBotPauseForHuman({
-        hasHumanManualReply: Boolean(realHumanMsg) || isHumanStaffActive,
+        hasHumanManualReply: isHumanStaffActive,
         assignedTo: customer.nhan_su_phu_trach || customer.assigned_to || ''
       })
       if (pauseCheck.pause) {
