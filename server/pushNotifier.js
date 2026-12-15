@@ -107,7 +107,7 @@ async function ensurePushTables() {
   await query(`
     CREATE TABLE IF NOT EXISTS admin_push_subscriptions (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NULL,
+      user_id VARCHAR(64) NULL,
       username VARCHAR(120) NULL,
       endpoint VARCHAR(700) NOT NULL,
       p256dh VARCHAR(255) NOT NULL,
@@ -118,6 +118,9 @@ async function ensurePushTables() {
       UNIQUE KEY uniq_push_endpoint (endpoint(500))
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
+
+  // Đảm bảo cột user_id lưu được UUID của bảng admins (tránh lỗi 400 Incorrect integer value)
+  await query(`ALTER TABLE admin_push_subscriptions MODIFY COLUMN user_id VARCHAR(64) NULL`).catch(() => {})
 
   await query(`
     CREATE TABLE IF NOT EXISTS admin_push_events (
@@ -186,8 +189,8 @@ export async function savePushSubscription({ userId, username, endpoint, p256dh,
        user_agent = VALUES(user_agent),
        updated_at = CURRENT_TIMESTAMP`,
     [
-      userId || null,
-      username || null,
+      userId ? String(userId).slice(0, 64) : null,
+      username ? String(username).slice(0, 120) : null,
       String(endpoint).slice(0, 700),
       String(p256dh).slice(0, 255),
       String(auth).slice(0, 255),
