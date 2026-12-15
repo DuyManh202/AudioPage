@@ -1597,9 +1597,10 @@ const submitLeadForm = async () => {
 
   .leads-card .xsm-list-bar {
     border-radius: 0 !important;
-    padding: 10px 14px 12px;
+    padding: 4px 14px 12px;
+    border-top: none;
     border-bottom: 1px solid #e9eef5;
-    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.03);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
   }
 
   .crm-m-list {

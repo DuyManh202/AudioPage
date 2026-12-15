@@ -1321,6 +1321,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 
 @media (max-width: 768px) {
+  .adm-page {
+    overflow-x: visible;
+  }
+
   .admin-shell {
     --xsm-teal: #00b1a9;
     --xsm-teal-dark: #008b85;
@@ -1777,9 +1781,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 12px 10px;
+    padding: 4px 14px 12px;
     background: #ffffff;
-    border-radius: 20px 20px 0 0;
+    border-radius: 0;
+    border-top: none;
     border-bottom: 1px solid #edf1f6;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   }

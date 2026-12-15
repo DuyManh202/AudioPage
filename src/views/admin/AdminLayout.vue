@@ -2252,7 +2252,7 @@ const handleLogout = async () => {
     background: #ffffff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border-bottom: 1px solid #edf1f6;
+    border-bottom: none;
     box-shadow: none;
   }
 
