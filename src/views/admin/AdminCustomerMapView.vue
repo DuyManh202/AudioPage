@@ -1884,7 +1884,10 @@ const normalizePlaceText = value => String(value || '')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
 const customerArea = customer => {
-  const address = String(customer?.address || '').replace(/^\s*(?:đc|địa\s*chỉ)\s*[:：-]?\s*/i, '').trim().replace(/[,\s]+$/, '')
+  const address = String(customer?.address || '')
+    .replace(/^\s*(?:địa\s*chỉ\s*chi\s*tiết|địa\s*chỉ|đ\/c|đc)\s*[:：-]?\s*/i, '')
+    .trim()
+    .replace(/[,\s]+$/, '')
   const province = String(customer?.province || '').trim()
   if (!address) return province
   if (!province || normalizePlaceText(address).includes(normalizePlaceText(province))) return address
@@ -1898,7 +1901,25 @@ const distanceBetween = (from, to) => {
 }
 
 const safeImage = value => /^(https?:\/\/|data:image\/)/i.test(String(value || '')) ? value : ''
-const googleMapsUrl = customer => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${customer.lat},${customer.lng}`)}`
+const googleMapsUrl = customer => {
+  if (!customer) return ''
+  // Điểm tự ghim tay trên bản đồ (CUSTOM) dùng đúng tọa độ người dùng đã chấm
+  if (customer.recordType === 'CUSTOM' && Number.isFinite(Number(customer.lat)) && Number.isFinite(Number(customer.lng))) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${customer.lat},${customer.lng}`)}`
+  }
+  // Các điểm Lịch hẹn / Facebook / CRM: lat/lng chỉ là tâm huyện/tỉnh ước tính -> ưu tiên địa chỉ chi tiết nếu có để Google Maps dẫn đúng nhà
+  const rawAddr = String(customer.address || '')
+    .replace(/^\s*(?:địa\s*chỉ\s*chi\s*tiết|địa\s*chỉ|đ\/c|đc)\s*[:：-]?\s*/i, '')
+    .trim()
+  const fullArea = customerArea(customer)
+  if (rawAddr && fullArea && fullArea.length >= 4) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullArea)}`
+  }
+  if (Number.isFinite(Number(customer.lat)) && Number.isFinite(Number(customer.lng))) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${customer.lat},${customer.lng}`)}`
+  }
+  return fullArea ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullArea)}` : ''
+}
 const parseUtcDate = (value) => {
   if (!value) return null
   if (value instanceof Date) return value
