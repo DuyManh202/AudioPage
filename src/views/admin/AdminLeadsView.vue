@@ -486,7 +486,7 @@
         <div class="pagination-controls">
           <button
             type="button"
-            class="pg-btn pg-nav-btn"
+            class="pg-btn pg-nav-btn pg-edge-btn"
             :disabled="currentPage === 1"
             @click="changePage(1)"
             title="Trang đầu"
@@ -503,7 +503,7 @@
             ‹
           </button>
 
-          <template v-for="(p, idx) in pageNumbers" :key="idx">
+          <template v-for="(p, idx) in visiblePageNumbers" :key="idx">
             <span v-if="p === '...'" class="pg-dots">…</span>
             <button
               v-else
@@ -526,7 +526,7 @@
           </button>
           <button
             type="button"
-            class="pg-btn pg-nav-btn"
+            class="pg-btn pg-nav-btn pg-edge-btn"
             :disabled="currentPage === totalPages"
             @click="changePage(totalPages)"
             title="Trang cuối"
@@ -539,7 +539,8 @@
           <label for="leadPageSize">Dòng / trang:</label>
           <select id="leadPageSize" v-model.number="pageSize" class="pg-size-select">
             <option :value="15">15</option>
-            <option :value="25">25</option>
+            <option :value="20">20</option>
+            <option :value="30">30</option>
             <option :value="50">50</option>
             <option :value="100">100</option>
           </select>
@@ -718,6 +719,13 @@ const paginationTo = computed(() => {
   return Math.min(currentPage.value * pageSize.value, visibleLeads.value.length)
 })
 
+const isCompactPagination = ref(typeof window !== 'undefined' ? window.innerWidth <= 768 : false)
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', () => {
+    isCompactPagination.value = window.innerWidth <= 768
+  }, { passive: true })
+}
+
 const pageNumbers = computed(() => {
   const total = totalPages.value
   const current = currentPage.value
@@ -733,9 +741,28 @@ const pageNumbers = computed(() => {
   return [1, '...', current - 1, current, current + 1, '...', total]
 })
 
+const visiblePageNumbers = computed(() => {
+  if (!isCompactPagination.value) return pageNumbers.value
+  const total = totalPages.value
+  const current = currentPage.value
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, i) => i + 1)
+  }
+  if (current <= 2) {
+    return [1, 2, 3, '...', total]
+  }
+  if (current >= total - 1) {
+    return [1, '...', total - 2, total - 1, total]
+  }
+  return [1, '...', current, '...', total]
+})
+
 const changePage = (page) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
+  if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 }
 
 // Tự động chuyển về trang 1 khi lọc thay đổi
@@ -1494,10 +1521,10 @@ const submitLeadForm = async () => {
 }
 
 .pg-num-btn.active {
-  background: #d4af37;
-  color: #1e1e1e;
-  border-color: #bfa130;
-  box-shadow: 0 2px 6px rgba(212, 175, 55, 0.3);
+  background: #1428a0;
+  color: #ffffff;
+  border-color: #1428a0;
+  box-shadow: 0 3px 8px rgba(20, 40, 160, 0.22);
 }
 
 .pg-dots {
@@ -1515,11 +1542,13 @@ const submitLeadForm = async () => {
 }
 
 .pg-size-select {
-  padding: 5px 8px;
-  border-radius: 6px;
+  min-width: 68px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
   border: 1px solid #cbd5e1;
   background: #f8fafc;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #0f172a;
   cursor: pointer;
@@ -1758,8 +1787,42 @@ const submitLeadForm = async () => {
   }
 
   .leads-card .adm-pagination-bar {
-    margin: 0 14px 14px;
-    border-radius: 16px;
+    margin: 4px 14px 18px;
+    padding: 14px 12px;
+    border-radius: 18px;
+    border: 1px solid #eef1f6;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    gap: 10px;
+  }
+
+  .leads-card .pagination-controls {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .leads-card .pg-edge-btn {
+    display: none;
+  }
+
+  .leads-card .pg-btn {
+    min-width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+  }
+
+  .leads-card .pg-num-btn.active {
+    background: #00b1a9;
+    border-color: #00b1a9;
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(0, 177, 169, 0.28);
+  }
+
+  .leads-card .pagination-size {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>
