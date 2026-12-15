@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="ai-console-page">
     <!-- 0. MOBILE XANH SM HERO HEADER (<= 768px) -->
-    <section class="xsm-ai-hero">
+    <header class="xsm-ai-sticky-bar">
       <div class="xsm-ai-hero-top">
         <div class="xsm-ai-brand">
           <span class="xsm-ai-avatar">
@@ -46,7 +46,9 @@
           </button>
         </div>
       </div>
+    </header>
 
+    <section class="xsm-ai-hero">
       <!-- Khung kính mờ 3 chỉ số nhanh -->
       <div class="xsm-ai-glass-stats">
         <div class="xsm-ai-stat">
@@ -3114,6 +3116,7 @@ const sendTestMessage = async () => {
 }
 
 /* ===== MOBILE-ONLY ELEMENTS (HIDDEN ON DESKTOP) ===== */
+.xsm-ai-sticky-bar,
 .xsm-ai-hero,
 .xsm-ai-seg-nav,
 .xsm-key-card {
@@ -3168,12 +3171,23 @@ const sendTestMessage = async () => {
   }
 
   /* 1. Teal Curved Xanh SM Hero */
+  .xsm-ai-sticky-bar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: linear-gradient(135deg, #00b1a9 0%, #00928b 100%);
+    color: #ffffff;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px;
+    box-shadow: 0 2px 10px rgba(0, 119, 113, 0.16);
+  }
+
   .xsm-ai-hero {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    background: linear-gradient(155deg, #00b1a9 0%, #008f88 62%, #007771 100%);
-    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 46px;
+    background: linear-gradient(160deg, #00928b 0%, #00827c 62%, #007771 100%);
+    padding: 4px 16px 46px;
     border-radius: 0 0 28px 28px;
     color: #ffffff;
     position: relative;

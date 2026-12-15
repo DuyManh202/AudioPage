@@ -3,7 +3,7 @@
     <!-- ========================================================
          XANH SM MOBILE HOME HERO & FLOATING SERVICE CARD (<= 768px)
          ======================================================== -->
-    <section class="xsm-home-hero">
+    <header class="xsm-hero-sticky-bar">
       <div class="xsm-hero-top">
         <div class="xsm-hero-user">
           <div class="xsm-hero-avatar">{{ userInitials }}</div>
@@ -28,7 +28,9 @@
           </button>
         </div>
       </div>
+    </header>
 
+    <section class="xsm-home-hero">
       <!-- 2 chỉ số nổi bật ngay trong khung kính mờ Xanh SM -->
       <div class="xsm-hero-stats">
         <div class="xsm-hero-stat">
@@ -1032,6 +1034,7 @@ const getOrderStatusLabel = (st) => ({
   }
 }
 
+.xsm-hero-sticky-bar,
 .xsm-home-hero,
 .xsm-home-card,
 .xsm-mobile-utilities {
@@ -1056,14 +1059,25 @@ const getOrderStatusLabel = (st) => ({
     display: none !important;
   }
 
-  /* Xanh SM Curved Teal Hero Header (có safe-area-inset-top cho iPhone/Android tai thỏ) */
+  .xsm-hero-sticky-bar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: linear-gradient(135deg, #00c2b9 0%, #009992 100%);
+    color: #ffffff;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px;
+    box-shadow: 0 2px 10px rgba(0, 114, 109, 0.16);
+  }
+
+  /* Xanh SM Curved Teal Hero Header (phần chỉ số nối liền dưới thanh ghim) */
   .xsm-home-hero {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    background: linear-gradient(145deg, #00c2b9 0%, #00958e 58%, #00726d 100%);
+    gap: 14px;
+    background: linear-gradient(160deg, #009992 0%, #00827c 58%, #00726d 100%);
     color: #ffffff;
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 52px;
+    padding: 4px 16px 52px;
     border-radius: 0 0 28px 28px;
   }
 
