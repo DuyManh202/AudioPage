@@ -686,9 +686,26 @@ const baseLeadsBeforeArea = computed(() => {
 const leadAreaOptions = computed(() => buildAreaOptions(baseLeadsBeforeArea.value))
 const leadAreaTotalCount = computed(() => baseLeadsBeforeArea.value.length)
 
+// Thứ tự ưu tiên hiển thị: Chưa gọi (MOI) lên đầu -> Hẹn thử -> Đã gọi -> Đã chốt -> Đã hủy (xuống cuối)
+const LEAD_STATUS_ORDER = {
+  MOI: 0,
+  HEN_THU_TAI_NHA: 1,
+  DA_GOI: 2,
+  DA_CHOT: 3,
+  HUY: 4
+}
+
 // Chỉ hiển thị các khách hàng có số điện thoại Việt Nam hợp lệ và đúng khu vực đã chọn
 const visibleLeads = computed(() => {
-  return baseLeadsBeforeArea.value.filter(l => matchesAreaFilter(l, selectedArea.value))
+  const filtered = baseLeadsBeforeArea.value.filter(l => matchesAreaFilter(l, selectedArea.value))
+  return filtered.slice().sort((a, b) => {
+    const rankA = LEAD_STATUS_ORDER[a.status] ?? 2
+    const rankB = LEAD_STATUS_ORDER[b.status] ?? 2
+    if (rankA !== rankB) return rankA - rankB
+    const timeA = Date.parse(a.createdAt || '') || 0
+    const timeB = Date.parse(b.createdAt || '') || 0
+    return timeB - timeA
+  })
 })
 
 // Doanh thu từ các hợp đồng đã chốt
