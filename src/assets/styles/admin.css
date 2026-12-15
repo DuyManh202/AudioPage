@@ -1031,15 +1031,13 @@ button, a, .nav-item, .mobile-tab-item, .xanhsm-chip, .card {
    APPLE iOS FLUID ANIMATIONS, MICRO-EFFECTS & HAPTIC TOUCH SYSTEM
    ========================================================================== */
 
-/* Keyframe Animations */
+/* Keyframe Animations (chỉ dùng opacity, không dùng transform trên .adm-page để không phá position: fixed của thanh header mobile) */
 @keyframes applePageEnter {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.998);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
