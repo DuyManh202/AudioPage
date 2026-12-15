@@ -5335,11 +5335,13 @@ onBeforeUnmount(() => {
   padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Cụm ghim cố định đầu màn hình Mobile (Tiêu đề + Tìm kiếm + Bộ lọc) */
+/* Cụm ghim cố định đầu màn hình Mobile (Tiêu đề + Tìm kiếm + Bộ lọc — tách layer GPU chống rung khi vuốt) */
 .ms-sticky-head {
   position: sticky;
   top: 0;
   z-index: 35;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
   background: #ffffff;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }

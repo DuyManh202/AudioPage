@@ -3173,9 +3173,13 @@ const sendTestMessage = async () => {
   /* 1. Teal Curved Xanh SM Hero */
   .xsm-ai-sticky-bar {
     display: block;
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 40;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
     background: linear-gradient(135deg, #00b1a9 0%, #00928b 100%);
     color: #ffffff;
     padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px;
@@ -3187,7 +3191,7 @@ const sendTestMessage = async () => {
     flex-direction: column;
     gap: 14px;
     background: linear-gradient(160deg, #00928b 0%, #00827c 62%, #007771 100%);
-    padding: 4px 16px 46px;
+    padding: calc(68px + env(safe-area-inset-top, 0px)) 16px 46px;
     border-radius: 0 0 28px 28px;
     color: #ffffff;
     position: relative;

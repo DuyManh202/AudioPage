@@ -2240,6 +2240,13 @@ const handleLogout = async () => {
   }
 
   .admin-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
     padding: env(safe-area-inset-top, 0px) 14px 0;
     height: calc(52px + env(safe-area-inset-top, 0px));
     background: #ffffff;
@@ -2247,6 +2254,10 @@ const handleLogout = async () => {
     -webkit-backdrop-filter: none;
     border-bottom: 1px solid #edf1f6;
     box-shadow: none;
+  }
+
+  .admin-shell:not(.is-mobile-immersive) .admin-main {
+    padding-top: calc(52px + env(safe-area-inset-top, 0px));
   }
 
   .topbar-left {
