@@ -180,17 +180,17 @@
             </div>
           </div>
 
-          <div class="adm-m-actions">
+          <div class="adm-m-actions prod-m-actions">
             <button
               type="button"
               :class="['adm-m-act-btn', product.inStock !== false ? 'primary' : '']"
               @click="toggleStockQuick(product)"
             >
-              <AdminIcon name="check" :size="14" />
+              <AdminIcon name="check" :size="13" />
               <span>{{ product.inStock !== false ? 'Sẵn hàng' : 'Đặt trước' }}</span>
             </button>
             <button type="button" class="adm-m-act-btn call" @click="openEditModal(product)">
-              <AdminIcon name="edit" :size="14" />
+              <AdminIcon name="edit" :size="13" />
               <span>Sửa / Sale</span>
             </button>
             <button
@@ -203,8 +203,7 @@
             </button>
             <button
               type="button"
-              class="adm-m-act-btn danger"
-              style="max-width: 44px; padding: 0;"
+              class="adm-m-act-btn danger prod-m-trash"
               @click="handleDelete(product.id)"
               aria-label="Xóa thiết bị"
             >
@@ -1362,5 +1361,35 @@ const handleDelete = async (id) => {
   .modal-split {
     grid-template-columns: 1fr;
   }
+}
+
+.prod-m-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.prod-m-actions .adm-m-act-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prod-m-actions .adm-m-act-btn svg {
+  flex-shrink: 0;
+}
+
+.prod-m-actions .adm-m-act-btn.prod-m-trash {
+  flex: 0 0 36px;
+  width: 36px;
+  max-width: 36px;
+  padding: 0;
 }
 </style>
