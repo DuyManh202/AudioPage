@@ -79,7 +79,7 @@
             :class="['ms-pill-chip', { active: selectedArea !== 'ALL' }]"
             @click="showAreaSheet = true"
           >
-            <AdminIcon name="map-pin" :size="13" />
+            <AdminIcon name="pin" :size="13" />
             <span>{{ areaFilterLabel(selectedArea) }}</span>
             <b v-if="selectedArea !== 'ALL'">{{ totalFilteredCount }}</b>
           </button>
@@ -121,7 +121,7 @@
             :class="{ 'has-ad': adFilter !== 'ALL' }"
             @click="showMobileFilterModal = true"
           >
-            <AdminIcon name="filter" :size="13" />
+            <AdminIcon name="settings" :size="13" />
             <span>Nguồn QC{{ adFilter !== 'ALL' ? ' ●' : '' }}</span>
           </button>
         </div>
@@ -176,7 +176,7 @@
               </div>
               <div class="ms-thread-tags">
                 <span v-if="c.phone" class="tag-phone"><AdminIcon name="phone" :size="11" /> {{ c.phone }}</span>
-                <span v-if="c.province" class="tag-province"><AdminIcon name="map-pin" :size="11" /> {{ c.province }}</span>
+                <span v-if="c.province" class="tag-province"><AdminIcon name="pin" :size="11" /> {{ c.province }}</span>
                 <span :class="['tag-status', c.status.toLowerCase()]">{{ labelFor(c.status) }}</span>
               </div>
             </div>
@@ -2247,7 +2247,12 @@ const fbAreaOptions = computed(() => {
   const fromServer = serverStats.value.areaCounts || []
   if (fromServer.length > 0) {
     const knownSum = fromServer.reduce((sum, a) => sum + Number(a.count || 0), 0)
-    const opts = fromServer.map(a => ({ key: a.label, label: a.label, count: Number(a.count || 0) }))
+    const opts = fromServer
+      .map(a => {
+        const lbl = String(a.area || a.label || a.province || '').trim()
+        return { key: lbl, label: lbl, count: Number(a.count || 0) }
+      })
+      .filter(a => Boolean(a.label))
     const unknownCount = Math.max(0, Number(serverStats.value.total || 0) - knownSum)
     if (unknownCount > 0) {
       opts.push({ key: '__UNKNOWN__', label: 'Chưa rõ khu vực', count: unknownCount })
