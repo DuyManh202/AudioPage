@@ -15,7 +15,7 @@
               <h1 class="ms-messenger-title">Tin nhắn FB</h1>
               <span class="ms-live-pulse" title="Messenger Live"></span>
             </div>
-            <span class="ms-chats-count">{{ customers.length }} hội thoại</span>
+            <span class="ms-chats-count">{{ totalCustomersCount }} hội thoại</span>
           </div>
           <div class="ms-top-actions">
             <button
@@ -79,14 +79,14 @@
             :class="['ms-pill-chip', { active: selectedArea !== 'ALL' }]"
             @click="showAreaSheet = true"
           >
-            📍 {{ areaFilterLabel(selectedArea) }}<b v-if="selectedArea !== 'ALL'"> {{ visibleCustomers.length }}</b>
+            📍 {{ areaFilterLabel(selectedArea) }}<b v-if="selectedArea !== 'ALL'"> {{ totalFilteredCount }}</b>
           </button>
           <button
             type="button"
             :class="['ms-pill-chip', { active: channelFilter === 'ALL' }]"
             @click="channelFilter = 'ALL'"
           >
-            Tất cả <b>{{ customers.length }}</b>
+            Tất cả <b>{{ totalCustomersCount }}</b>
           </button>
           <button
             type="button"
@@ -184,9 +184,10 @@
             v-if="hasMoreCustomers"
             type="button"
             class="fb-load-more-btn"
+            :disabled="loadingMore"
             @click="loadMoreCustomers"
           >
-            Xem thêm {{ Math.min(60, visibleCustomers.length - renderedCustomers.length) }} khách (đang hiện {{ renderedCustomers.length }} / {{ visibleCustomers.length }})
+            {{ loadingMore ? 'Đang tải thêm...' : `Xem thêm ${Math.min(PAGE_SIZE, Math.max(1, totalFilteredCount - renderedCustomers.length))} khách (đang hiện ${renderedCustomers.length} / ${totalFilteredCount})` }}
           </button>
 
           <div v-if="!visibleCustomers.length" class="ms-threads-empty">
@@ -691,8 +692,8 @@
           :class="['view-tab-btn', { active: currentTab === 'CARE' }]"
           @click="currentTab = 'CARE'"
         >
-          <span class="tab-label-full">💬 Chăm Sóc Tin Nhắn & Khách Hàng ({{ customers.length }})</span>
-          <span class="tab-label-short">💬 Khách Hàng ({{ customers.length }})</span>
+          <span class="tab-label-full">💬 Chăm Sóc Tin Nhắn & Khách Hàng ({{ totalCustomersCount }})</span>
+          <span class="tab-label-short">💬 Khách Hàng ({{ totalCustomersCount }})</span>
         </button>
         <button
           type="button"
@@ -883,7 +884,7 @@
           >
             <span class="channel-icon">🌐</span>
             <span>Tất cả</span>
-            <b class="pill-count">{{ customers.length }}</b>
+            <b class="pill-count">{{ totalCustomersCount }}</b>
           </button>
           <button
             type="button"
@@ -954,7 +955,7 @@
 
       <div class="workspace adm-card">
         <div class="customer-list">
-          <div class="list-title">Danh sách khách <span>{{ visibleCustomers.length }}</span></div>
+          <div class="list-title">Danh sách khách <span>{{ totalFilteredCount }}</span></div>
           <button
             v-for="c in renderedCustomers"
             :key="c.id"
@@ -1005,9 +1006,10 @@
             v-if="hasMoreCustomers"
             type="button"
             class="fb-load-more-btn"
+            :disabled="loadingMore"
             @click="loadMoreCustomers"
           >
-            Xem thêm {{ Math.min(60, visibleCustomers.length - renderedCustomers.length) }} khách (đang hiện {{ renderedCustomers.length }} / {{ visibleCustomers.length }})
+            {{ loadingMore ? 'Đang tải thêm...' : `Xem thêm ${Math.min(PAGE_SIZE, Math.max(1, totalFilteredCount - renderedCustomers.length))} khách (đang hiện ${renderedCustomers.length} / ${totalFilteredCount})` }}
           </button>
           <p v-if="!visibleCustomers.length" class="empty">Chưa có khách. Hệ thống tự động đồng bộ tin nhắn từ Fanpage.</p>
         </div>
@@ -2202,10 +2204,29 @@ const isCommentCustomer = (c) => {
 
 const isMessengerCustomer = (c) => Boolean(c && !isCommentCustomer(c))
 
-const messengerCustomersCount = computed(() => customers.value.filter(isMessengerCustomer).length)
-const commentCustomersCount = computed(() => customers.value.filter(isCommentCustomer).length)
+const PAGE_SIZE = 50
+const serverStats = ref({
+  total: 0,
+  messengerCount: 0,
+  commentCount: 0,
+  statusCounts: { ALL: 0, MOI: 0, DANG_TU_VAN: 0, CHO_PHAN_HOI: 0, DA_CHOT: 0, DA_HUY: 0 },
+  areaCounts: []
+})
+const serverPagination = ref({ paged: true, limit: PAGE_SIZE, offset: 0, totalFiltered: 0, hasMore: false })
+const loadingMore = ref(false)
+const loadingMessages = ref(false)
+const messagesCache = new Map()
+
+const totalCustomersCount = computed(() => serverStats.value.total || customers.value.length)
+const totalFilteredCount = computed(() => serverPagination.value.totalFiltered || customers.value.length)
+
+const messengerCustomersCount = computed(() => serverStats.value.messengerCount ?? customers.value.filter(isMessengerCustomer).length)
+const commentCustomersCount = computed(() => serverStats.value.commentCount ?? customers.value.filter(isCommentCustomer).length)
 
 const countForStatus = (statusKey) => {
+  if (serverStats.value.statusCounts && statusKey in serverStats.value.statusCounts) {
+    return Number(serverStats.value.statusCounts[statusKey] || 0)
+  }
   return customers.value.filter(c => {
     if (channelFilter.value === 'MESSENGER' && !isMessengerCustomer(c)) return false
     if (channelFilter.value === 'COMMENT' && !isCommentCustomer(c)) return false
@@ -2220,35 +2241,44 @@ const formatSnippet = (c) => {
   return text.replace(/^\[Bình luận Facebook\]:\s*/i, '').trim()
 }
 
-const fbAreaOptions = computed(() => buildAreaOptions(customers.value))
-const fbAreaTotalCount = computed(() => customers.value.length)
-
-const visibleCustomers = computed(() => customers.value.filter(c => {
-  if (channelFilter.value === 'MESSENGER' && !isMessengerCustomer(c)) return false
-  if (channelFilter.value === 'COMMENT' && !isCommentCustomer(c)) return false
-  if (filter.value !== 'ALL' && c.status !== filter.value) return false
-  if (!matchesAreaFilter(c, selectedArea.value)) return false
-  if (adFilter.value !== 'ALL') {
-    if (adFilter.value === 'NONE') {
-      if (c.sourceAdId) return false
-    } else if (c.sourceAdId !== adFilter.value) {
-      return false
+const fbAreaOptions = computed(() => {
+  const fromServer = serverStats.value.areaCounts || []
+  if (fromServer.length > 0) {
+    const knownSum = fromServer.reduce((sum, a) => sum + Number(a.count || 0), 0)
+    const opts = fromServer.map(a => ({ key: a.label, label: a.label, count: Number(a.count || 0) }))
+    const unknownCount = Math.max(0, Number(serverStats.value.total || 0) - knownSum)
+    if (unknownCount > 0) {
+      opts.push({ key: '__UNKNOWN__', label: 'Chưa rõ khu vực', count: unknownCount })
     }
+    return opts
   }
-  if (keyword.value.trim()) {
-    const kw = keyword.value.trim().toLowerCase()
-    const target = `${c.customerName} ${c.phone} ${c.province || ''} ${c.address || ''} ${c.interest} ${c.lastMessage || ''} ${c.facebookId} ${c.sourceAdName || ''} ${c.sourceCampaignName || ''} ${c.sourceAdId || ''}`.toLowerCase()
-    if (!target.includes(kw)) return false
-  }
-  return true
-}))
-const customerRenderLimit = ref(60)
+  return buildAreaOptions(customers.value)
+})
+const fbAreaTotalCount = computed(() => serverStats.value.total || customers.value.length)
+
+const visibleCustomers = computed(() => customers.value)
 const showInlineAdsTable = ref(false)
-const renderedCustomers = computed(() => visibleCustomers.value.slice(0, customerRenderLimit.value))
-const hasMoreCustomers = computed(() => visibleCustomers.value.length > customerRenderLimit.value)
-const loadMoreCustomers = () => { customerRenderLimit.value += 60 }
-watch([keyword, filter, channelFilter, selectedArea, adFilter], () => {
-  customerRenderLimit.value = 60
+const renderedCustomers = computed(() => visibleCustomers.value)
+const hasMoreCustomers = computed(() => Boolean(serverPagination.value.hasMore))
+const loadMoreCustomers = async () => {
+  if (loadingMore.value || !hasMoreCustomers.value) return
+  loadingMore.value = true
+  try {
+    await load({ append: true })
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+let keywordTimer = null
+watch(keyword, () => {
+  clearTimeout(keywordTimer)
+  keywordTimer = setTimeout(() => {
+    load({ silent: false })
+  }, 300)
+})
+watch([filter, channelFilter, selectedArea, adFilter], () => {
+  load({ silent: false })
 })
 watch(() => adminStore.syncVersions?.fbVer, (nextVer, prevVer) => {
   if (nextVer && prevVer && nextVer !== prevVer && document.visibilityState === 'visible' && !busy.value && !syncBusy.value) {
@@ -2256,27 +2286,115 @@ watch(() => adminStore.syncVersions?.fbVer, (nextVer, prevVer) => {
   }
 })
 const isEditingDetail = () => typeof document !== 'undefined' && Boolean(document.activeElement?.closest('.detail .edit-grid, .detail .notes, .detail .detail-head'))
-async function load({ silent = false, force = false } = {}) {
+
+function buildCareQueryUrl({ force = false, offset = 0, limit = PAGE_SIZE } = {}) {
+  const params = new URLSearchParams()
+  params.set('paged', '1')
+  params.set('limit', String(limit))
+  params.set('offset', String(offset))
+  if (force) params.set('sync', 'force')
+  if (keyword.value.trim()) params.set('q', keyword.value.trim())
+  if (channelFilter.value && channelFilter.value !== 'ALL') params.set('channel', channelFilter.value)
+  if (filter.value && filter.value !== 'ALL') params.set('status', filter.value)
+  if (selectedArea.value && selectedArea.value !== 'ALL') params.set('area', selectedArea.value)
+  if (adFilter.value && adFilter.value !== 'ALL') params.set('ad', adFilter.value)
+  return `/admin/facebook-care?${params.toString()}`
+}
+
+async function loadCustomerMessages(customer, { force = false } = {}) {
+  if (!customer?.id) return
+  const customerId = customer.id
+  if (!force && messagesCache.has(customerId)) {
+    customer.messages = messagesCache.get(customerId)
+    applySelectedMessagesSideEffects(customer)
+    return
+  }
+  loadingMessages.value = true
   try {
-    const r = await apiRequest(force ? '/admin/facebook-care?sync=force' : '/admin/facebook-care')
-    const incomingCustomers = r.data || []
-    if (knownCustomerIds) {
-      const arrivals = incomingCustomers.filter(customer => !knownCustomerIds.has(customer.id))
-      if (arrivals.length) newArrivals.value = [...arrivals, ...newArrivals.value].slice(0, 10)
+    const r = await apiRequest(`/admin/facebook-care/${encodeURIComponent(customerId)}/messages`, { silent: true })
+    const msgs = Array.isArray(r?.data) ? r.data : []
+    messagesCache.set(customerId, msgs)
+    customer.messages = msgs
+    if (selected.value && selected.value.id === customerId) {
+      selected.value.messages = msgs
+      applySelectedMessagesSideEffects(selected.value)
+      scrollChatToBottom(false)
     }
-    knownCustomerIds = new Set(incomingCustomers.map(customer => customer.id))
-    customers.value = incomingCustomers
+  } catch (e) {
+    console.warn('[FB Messages] Load error:', e.message)
+  } finally {
+    loadingMessages.value = false
+  }
+}
+
+function applySelectedMessagesSideEffects(c) {
+  if (!c) return
+  const msgs = Array.isArray(c.messages) ? c.messages : []
+  msgs.forEach(m => {
+    if (isMediaPlaceholder(m.body) && m.platformMessageId && (!m.attachments || m.attachments.length === 0)) {
+      loadMessageMedia(m).catch(() => {})
+    }
+  })
+  const realIn = msgs.filter(m => m.direction === 'IN' && m.platformMessageId).slice(-1)[0]
+    || msgs.filter(m => m.direction === 'IN').slice(-1)[0]
+  const diffHours = realIn ? (Date.now() - new Date(realIn.createdAt).getTime()) / (1000 * 60 * 60) : 9999
+  messageDirection.value = (messengerConnected.value && diffHours <= 24) ? 'OUT' : 'IN'
+}
+
+let activeLoadSeq = 0
+async function load({ silent = false, force = false, append = false } = {}) {
+  const seq = ++activeLoadSeq
+  try {
+    const offset = append ? customers.value.length : 0
+    const limit = (!append && silent && customers.value.length > PAGE_SIZE)
+      ? Math.min(customers.value.length, 200)
+      : PAGE_SIZE
+    const r = await apiRequest(buildCareQueryUrl({ force, offset, limit }))
+    if (seq !== activeLoadSeq) return
+    const incomingCustomers = (r.data || []).map(c => {
+      const cached = messagesCache.get(c.id)
+      return cached ? { ...c, messages: cached } : c
+    })
+    if (r.stats) serverStats.value = r.stats
+    if (r.pagination) serverPagination.value = r.pagination
+
+    if (!append) {
+      if (knownCustomerIds && !keyword.value.trim() && filter.value === 'ALL' && channelFilter.value === 'ALL' && selectedArea.value === 'ALL' && adFilter.value === 'ALL') {
+        const arrivals = incomingCustomers.filter(customer => !knownCustomerIds.has(customer.id))
+        if (arrivals.length) newArrivals.value = [...arrivals, ...newArrivals.value].slice(0, 10)
+      }
+      if (!keyword.value.trim() && filter.value === 'ALL' && channelFilter.value === 'ALL' && selectedArea.value === 'ALL' && adFilter.value === 'ALL') {
+        knownCustomerIds = new Set(incomingCustomers.map(customer => customer.id))
+      }
+      customers.value = incomingCustomers
+    } else {
+      const existingIds = new Set(customers.value.map(c => c.id))
+      const extra = incomingCustomers.filter(c => !existingIds.has(c.id))
+      customers.value = [...customers.value, ...extra]
+    }
+
     messengerConnected.value = Boolean(r.connected)
     aiEnabled.value = Boolean(r.aiEnabled)
     commentAiEnabled.value = r.commentAiEnabled !== false
     if (r.lastSyncedAt) lastSyncedAt.value = r.lastSyncedAt
     syncError.value = r.syncError || ''
+
+    if (append) return
+
     if (selected.value) {
       const updated = customers.value.find(c => c.id === selected.value.id) || null
-      if (updated && silent && isEditingDetail()) selected.value = updated
-      else select(updated)
+      if (updated) {
+        if (silent && isEditingDetail()) {
+          selected.value = updated
+        } else {
+          select(updated, { refreshMessages: silent || force })
+        }
+      } else if (!silent) {
+        select(customers.value[0] || null)
+      }
     } else if (customers.value.length && !silent) {
-      const routeCustomer = customers.value.find(c => c.id === String(route.query.customerId || ''))
+      const routeCustomerId = String(route.query.customerId || '')
+      const routeCustomer = routeCustomerId ? customers.value.find(c => c.id === routeCustomerId) : null
       if (routeCustomer) {
         select(routeCustomer)
         if (isMobile.value) mobileChatActive.value = true
@@ -2411,18 +2529,10 @@ async function loadMessageMedia(msg) {
   }
 }
 
-function select(c) {
+function select(c, { refreshMessages = false } = {}) {
   error.value = ''
   selected.value = c
   if (c) {
-    // Tự động kiểm tra và tải hình ảnh thực tế cho các tin nhắn đính kèm
-    if (Array.isArray(c.messages)) {
-      c.messages.forEach(m => {
-        if (isMediaPlaceholder(m.body) && m.platformMessageId && (!m.attachments || m.attachments.length === 0)) {
-          loadMessageMedia(m).catch(() => {})
-        }
-      })
-    }
     Object.assign(edit, {
       status: c.status,
       interest: c.interest,
@@ -2434,12 +2544,8 @@ function select(c) {
       assignedTo: c.assignedTo,
       sourceAdId: c.sourceAdId || ''
     })
-    // Tự động kiểm tra thời hạn: nếu trong 24h thì mặc định Trả lời khách qua Messenger ('OUT'), nếu quá 24h thì tự động chuyển sang Ghi chú nội bộ ('IN')
-    const msgs = c.messages || []
-    const realIn = msgs.filter(m => m.direction === 'IN' && m.platformMessageId).slice(-1)[0]
-      || msgs.filter(m => m.direction === 'IN').slice(-1)[0]
-    const diffHours = realIn ? (Date.now() - new Date(realIn.createdAt).getTime()) / (1000 * 60 * 60) : 9999
-    messageDirection.value = (messengerConnected.value && diffHours <= 24) ? 'OUT' : 'IN'
+    applySelectedMessagesSideEffects(c)
+    loadCustomerMessages(c, { force: refreshMessages })
   }
 }
 function onSourceAdChange() { const chosen = ads.value.find(a => a.id === edit.sourceAdId); if (chosen) { Object.assign(edit, { sourceAdName: chosen.name, sourceCampaignId: chosen.campaignId || '', sourceCampaignName: chosen.campaignName || '', sourceType: 'AD' }) } else { Object.assign(edit, { sourceAdName: '', sourceCampaignId: '', sourceCampaignName: '', sourceType: '' }) }; save() }
@@ -2594,7 +2700,8 @@ async function addMessage() {
     })
     messageBody.value = ''
     await load({ silent: true })
-    select(customers.value.find(c => c.id === customerId) || selected.value)
+    const targetCust = customers.value.find(c => c.id === customerId) || selected.value
+    if (targetCust) select(targetCust, { refreshMessages: true })
     scrollChatToBottom()
   } catch (e) {
     error.value = e.message

@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { randomUUID } from 'crypto'
 import { createHmac, timingSafeEqual } from 'crypto'
+import { gzipSync } from 'zlib'
 import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
 import { handleAiChatRequest, checkDeterministicAiResponse } from './aiChat.js'
@@ -181,6 +182,28 @@ app.use(cors({
   credentials: true
 }))
 app.use(express.json({ limit: '10mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer) } }))
+
+// Nén Gzip tự động cho các phản hồi JSON >= 2KB (giảm ~75-85% dung lượng mạng, không cần thư viện ngoài)
+app.use((req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '')
+  if (!acceptEncoding.includes('gzip')) return next()
+  const origJson = res.json.bind(res)
+  res.json = (body) => {
+    try {
+      const str = JSON.stringify(body)
+      if (str && str.length >= 2048) {
+        const gz = gzipSync(Buffer.from(str, 'utf8'), { level: 6 })
+        res.setHeader('Content-Encoding', 'gzip')
+        res.setHeader('Vary', 'Accept-Encoding')
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Content-Length', String(gz.length))
+        return res.send(gz)
+      }
+    } catch {}
+    return origJson(body)
+  }
+  next()
+})
 
 const formatUtcIso = (val) => {
   if (!val) return ''
@@ -4698,6 +4721,14 @@ app.patch('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_AD
       })
     }
 
+    const detectedLeadProv = address !== undefined ? findProvince(address) : null
+    if (address !== undefined) {
+      await query(
+        'UPDATE leads SET province=$1, location_lat=$2, location_lng=$3 WHERE id=$4',
+        [detectedLeadProv?.displayName || null, detectedLeadProv?.lat ?? null, detectedLeadProv?.lng ?? null, id]
+      ).catch(() => {})
+    }
+    invalidateCustomerMapCache()
     res.json({ success: true, data: mapLeadRow(updatedLead), syncedOrders })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
@@ -4711,6 +4742,7 @@ app.delete('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_A
     const existingResult = await query('SELECT name, phone, address FROM leads WHERE id=$1', [id])
     const lead = existingResult.rows[0]
     await query('DELETE FROM leads WHERE id = $1', [id])
+    invalidateCustomerMapCache()
     await recordAuditLog({
       admin: req.admin,
       action: 'LEAD_DELETE',
@@ -6030,6 +6062,8 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
   }
 })
 
+const FB_COMMENT_SQL_PREDICATE = `(source_type = 'FACEBOOK_COMMENT' OR id LIKE 'FB-CMT-%' OR facebook_id LIKE 'FB-CMT-%' OR last_message LIKE '[Bình luận Facebook]%' OR notes LIKE '%[Bình luận Facebook]%')`
+
 app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
     const forceSync = req.query.sync === 'force'
@@ -6040,41 +6074,135 @@ app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_
           new Promise(resolve => setTimeout(resolve, 5000))
         ])
       } else {
-        // Tối ưu tốc độ cao: Đồng bộ ngầm trong nền không chặn phản hồi HTTP, trả dữ liệu tức thì!
+        // Đồng bộ ngầm trong nền không chặn phản hồi HTTP
         syncFacebookConversations({ force: false }).catch(() => {})
       }
     }
-    const [custRes, msgRes] = await Promise.all([
-      query('SELECT * FROM facebook_care_customers ORDER BY updated_at DESC'),
-      query('SELECT id, customer_id, body, direction, created_at, platform_message_id, created_by, attachments FROM facebook_care_messages ORDER BY created_at ASC')
+
+    const isPaged = req.query.paged === '1' || req.query.paged === 'true'
+    const limit = Math.min(200, Math.max(10, Number(req.query.limit) || (isPaged ? 50 : 200)))
+    const offset = Math.max(0, Number(req.query.offset) || 0)
+    const q = String(req.query.q || '').trim().toLowerCase()
+    const channel = String(req.query.channel || 'ALL').toUpperCase()
+    const status = String(req.query.status || 'ALL').toUpperCase()
+    const area = String(req.query.area || 'ALL').trim()
+    const ad = String(req.query.ad || 'ALL').trim()
+
+    const whereClauses = []
+    const params = []
+    const pushParam = (val) => { params.push(val); return `$${params.length}` }
+
+    if (channel === 'COMMENT') {
+      whereClauses.push(FB_COMMENT_SQL_PREDICATE)
+    } else if (channel === 'MESSENGER') {
+      whereClauses.push(`NOT ${FB_COMMENT_SQL_PREDICATE}`)
+    }
+    if (status && status !== 'ALL') {
+      whereClauses.push(`status = ${pushParam(status)}`)
+    }
+    if (ad && ad !== 'ALL') {
+      if (ad === 'NONE') {
+        whereClauses.push(`(source_ad_id IS NULL OR source_ad_id = '')`)
+      } else {
+        whereClauses.push(`source_ad_id = ${pushParam(ad)}`)
+      }
+    }
+    if (area && area !== 'ALL') {
+      if (area === '__UNKNOWN__' || area === 'UNKNOWN') {
+        whereClauses.push(`(province IS NULL OR province = '') AND (address IS NULL OR address = '')`)
+      } else {
+        const p = pushParam(`%${area.toLowerCase()}%`)
+        whereClauses.push(`(LOWER(COALESCE(province, '')) LIKE ${p} OR LOWER(COALESCE(address, '')) LIKE ${p})`)
+      }
+    }
+    if (q) {
+      const p = pushParam(`%${q}%`)
+      whereClauses.push(`LOWER(CONCAT_WS(' ', COALESCE(customer_name,''), COALESCE(phone,''), COALESCE(province,''), COALESCE(address,''), COALESCE(interest,''), COALESCE(last_message,''), COALESCE(facebook_id,''), COALESCE(source_ad_name,''), COALESCE(source_campaign_name,''), COALESCE(source_ad_id,''))) LIKE ${p}`)
+    }
+
+    const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : ''
+    const channelWhereSql = channel === 'COMMENT'
+      ? `WHERE ${FB_COMMENT_SQL_PREDICATE}`
+      : (channel === 'MESSENGER' ? `WHERE NOT ${FB_COMMENT_SQL_PREDICATE}` : '')
+
+    const listParams = [...params]
+    const limitSql = isPaged
+      ? `LIMIT $${listParams.push(limit)} OFFSET $${listParams.push(offset)}`
+      : ''
+
+    const [custRes, countRes, statsRes, statusRes, areaRes, aiEnabled, commentAiEnabled] = await Promise.all([
+      query(`SELECT * FROM facebook_care_customers ${whereSql} ORDER BY updated_at DESC ${limitSql}`, listParams),
+      query(`SELECT COUNT(*) AS cnt FROM facebook_care_customers ${whereSql}`, params),
+      query(`
+        SELECT
+          COUNT(*) AS total,
+          SUM(CASE WHEN ${FB_COMMENT_SQL_PREDICATE} THEN 1 ELSE 0 END) AS comment_cnt,
+          SUM(CASE WHEN NOT ${FB_COMMENT_SQL_PREDICATE} THEN 1 ELSE 0 END) AS messenger_cnt
+        FROM facebook_care_customers
+      `),
+      query(`SELECT status, COUNT(*) AS cnt FROM facebook_care_customers ${channelWhereSql} GROUP BY status`),
+      query(`SELECT province, COUNT(*) AS cnt FROM facebook_care_customers WHERE province IS NOT NULL AND province != '' GROUP BY province ORDER BY cnt DESC`),
+      isFacebookAiEnabled(),
+      isFacebookCommentAiEnabled()
     ])
-    const msgsByCustomer = new Map()
-    for (const m of msgRes.rows) {
-      if (!msgsByCustomer.has(m.customer_id)) msgsByCustomer.set(m.customer_id, [])
-      msgsByCustomer.get(m.customer_id).push({
-        id: m.id,
-        body: m.body,
-        direction: m.direction,
-        createdAt: m.created_at,
-        platformMessageId: m.platform_message_id,
-        createdBy: m.created_by,
-        attachments: Array.isArray(m.attachments) ? m.attachments : []
-      })
+
+    const totalFiltered = Number(countRes.rows[0]?.cnt || 0)
+    const statRow = statsRes.rows[0] || {}
+    const statusCounts = {}
+    for (const r of statusRes.rows) {
+      if (r.status) statusCounts[r.status] = Number(r.cnt || 0)
     }
-    const result = {
-      rows: custRes.rows.map(c => ({ ...c, messages: msgsByCustomer.get(c.id) || [] }))
-    }
-    const connected = isFacebookMessengerConfigured()
+    const areaCounts = areaRes.rows.map(r => ({ area: r.province, count: Number(r.cnt || 0) }))
+
     res.json({
       success: true,
-      data: result.rows.map(mapFbCare),
-      connected,
-      aiEnabled: await isFacebookAiEnabled(),
-      commentAiEnabled: await isFacebookCommentAiEnabled(),
+      data: custRes.rows.map(c => mapFbCare({ ...c, messages: [] })),
+      pagination: {
+        paged: isPaged,
+        limit: isPaged ? limit : totalFiltered,
+        offset: isPaged ? offset : 0,
+        totalFiltered,
+        hasMore: isPaged ? (offset + custRes.rows.length < totalFiltered) : false
+      },
+      stats: {
+        total: Number(statRow.total || 0),
+        messengerCount: Number(statRow.messenger_cnt || 0),
+        commentCount: Number(statRow.comment_cnt || 0),
+        statusCounts,
+        areaCounts
+      },
+      connected: isFacebookMessengerConfigured(),
+      aiEnabled,
+      commentAiEnabled,
       lastSyncedAt: fbLastSyncedAt,
       syncError: fbLastSyncError || ''
     })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
+})
+
+// Lazy-load lịch sử tin nhắn của ĐÚNG 1 khách hàng (thay vì tải 14.000 tin nhắn khi mở danh sách)
+app.get('/api/v1/admin/facebook-care/:id/messages', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
+  try {
+    const msgRes = await query(
+      `SELECT id, customer_id, body, direction, created_at, platform_message_id, created_by, attachments
+       FROM facebook_care_messages
+       WHERE customer_id = $1
+       ORDER BY created_at ASC`,
+      [req.params.id]
+    )
+    const messages = msgRes.rows.map(m => ({
+      id: m.id,
+      body: m.body,
+      direction: m.direction,
+      createdAt: m.created_at ? formatUtcIso(m.created_at) : '',
+      platformMessageId: m.platform_message_id,
+      createdBy: m.created_by,
+      attachments: Array.isArray(m.attachments) ? m.attachments : []
+    }))
+    res.json({ success: true, data: messages })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
 })
 
 // Lấy chi tiết hồ sơ 1 khách hàng Facebook kèm toàn bộ tin nhắn & đơn hàng liên quan (cho Popup CRM)
@@ -6205,20 +6333,118 @@ app.get('/api/v1/admin/leads/:id', authenticateAdmin, authorizeRoles('SUPER_ADMI
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
 
+// --- Tối ưu tốc độ Bản đồ Khách hàng (Option D: Pre-computed geo + cached media resolver + 30s RAM cache) ---
+let mapPerfSchemaReady = false
+let mapPerfSchemaPromise = null
+const ensureMapPerfColumns = async () => {
+  if (mapPerfSchemaReady) return
+  if (mapPerfSchemaPromise) return mapPerfSchemaPromise
+  mapPerfSchemaPromise = (async () => {
+    const stmts = [
+      'ALTER TABLE facebook_care_customers ADD COLUMN IF NOT EXISTS interest_image VARCHAR(500) NULL',
+      'ALTER TABLE leads ADD COLUMN IF NOT EXISTS province VARCHAR(120) NULL',
+      'ALTER TABLE leads ADD COLUMN IF NOT EXISTS location_lat DOUBLE NULL',
+      'ALTER TABLE leads ADD COLUMN IF NOT EXISTS location_lng DOUBLE NULL',
+      'ALTER TABLE leads ADD COLUMN IF NOT EXISTS interest_image VARCHAR(500) NULL'
+    ]
+    for (const sql of stmts) {
+      try { await query(sql) } catch { /* ignore if already exists or permission limited */ }
+    }
+    const idxStmts = [
+      'CREATE INDEX idx_fb_msg_cust_time ON facebook_care_messages (customer_id, created_at)',
+      'CREATE INDEX idx_fb_cust_updated ON facebook_care_customers (updated_at)',
+      'CREATE INDEX idx_fb_cust_geo ON facebook_care_customers (location_lat, location_lng)',
+      'CREATE INDEX idx_leads_geo ON leads (location_lat, location_lng)'
+    ]
+    for (const sql of idxStmts) {
+      try { await query(sql) } catch { /* ignore duplicate index ER_DUP_KEYNAME */ }
+    }
+    mapPerfSchemaReady = true
+  })().finally(() => { mapPerfSchemaPromise = null })
+  return mapPerfSchemaPromise
+}
+
+let interestMediaCache = { expiresAt: 0, resolve: null }
+const getInterestMediaResolver = async () => {
+  const now = Date.now()
+  if (interestMediaCache.resolve && interestMediaCache.expiresAt > now) {
+    return interestMediaCache.resolve
+  }
+  const [productsLookupRes, combosLookupRes, comboCompLookupRes] = await Promise.all([
+    query('SELECT id, name, image_url FROM products'),
+    query('SELECT id, name, video_url FROM combos'),
+    query('SELECT combo_id, product_id, item_name, sort_order FROM combo_components ORDER BY sort_order ASC')
+  ])
+  const allProducts = productsLookupRes.rows.map(p => ({ id: p.id, nameLower: String(p.name || '').toLowerCase(), image_url: p.image_url || '' }))
+  const prodById = new Map(allProducts.map(p => [p.id, p]))
+  const comboEntries = combosLookupRes.rows.map(co => {
+    const prefixLower = String(co.name || '').split('—')[0].toLowerCase().trim()
+    const comps = comboCompLookupRes.rows.filter(cc => cc.combo_id === co.id)
+    let imageUrl = ''
+    for (const cc of comps) {
+      const direct = cc.product_id ? prodById.get(cc.product_id) : null
+      if (direct?.image_url) { imageUrl = direct.image_url; break }
+      const itemLower = String(cc.item_name || '').toLowerCase()
+      const matched = allProducts.find(p => p.nameLower && itemLower.includes(p.nameLower))
+      if (matched?.image_url) { imageUrl = matched.image_url; break }
+    }
+    return { prefixLower, image_url: imageUrl, video_url: co.video_url || null }
+  })
+  const resolve = (text) => {
+    const hay = String(text || '').toLowerCase()
+    if (!hay) return { interest_image: '', interest_video_url: null }
+    const pHit = allProducts.find(p => p.nameLower && hay.includes(p.nameLower))
+    const cHit = comboEntries.find(co => co.prefixLower && hay.includes(co.prefixLower))
+    return {
+      interest_image: (pHit?.image_url || cHit?.image_url || ''),
+      interest_video_url: cHit?.video_url || null
+    }
+  }
+  interestMediaCache = { expiresAt: now + 5 * 60 * 1000, resolve }
+  return resolve
+}
+
+let customerMapCache = { payload: null, expiresAt: 0 }
+const CUSTOMER_MAP_CACHE_TTL_MS = 30 * 1000
+const invalidateCustomerMapCache = () => {
+  customerMapCache = { payload: null, expiresAt: 0 }
+}
+
 app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const [fbRawResult, leadRawResult, ordersResult, customPointsResult, scheduleBookingsResult, productsLookupRes, combosLookupRes, comboCompLookupRes] = await Promise.all([
-      query(`SELECT c.id,c.customer_name,c.facebook_id,c.phone,c.address,c.province,c.location_lat,c.location_lng,c.location_manually_set,c.interest,c.last_message,c.status,c.source_ad_name,c.updated_at,
+    const force = req.query.force === '1'
+    if (!force && customerMapCache.payload && customerMapCache.expiresAt > Date.now()) {
+      return res.json(customerMapCache.payload)
+    }
+    await ensureMapPerfColumns()
+
+    const [
+      fbRawResult,
+      leadRawResult,
+      fbUnlocRes,
+      leadUnlocRes,
+      ordersResult,
+      customPointsResult,
+      scheduleBookingsResult,
+      resolveInterestMedia
+    ] = await Promise.all([
+      query(`SELECT c.id,c.customer_name,c.facebook_id,c.phone,c.address,c.province,c.location_lat,c.location_lng,c.location_manually_set,c.interest,c.interest_image,c.last_message,c.status,c.source_ad_name,c.updated_at,
         visits.visited_at,visits.visited_by
         FROM facebook_care_customers c
         LEFT JOIN customer_map_visits visits ON visits.record_type='FACEBOOK' AND visits.record_id=c.id
+        WHERE (c.location_lat IS NOT NULL AND c.location_lng IS NOT NULL)
+           OR (c.location_lat IS NULL AND c.address IS NOT NULL AND c.address <> '' AND c.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))
         ORDER BY c.updated_at DESC`),
-      query(`SELECT l.id,l.name AS customer_name,l.phone,l.address,l.interest,l.status,l.updated_at,
+      query(`SELECT l.id,l.name AS customer_name,l.phone,l.address,l.province,l.location_lat,l.location_lng,l.interest,l.interest_image,l.status,l.updated_at,
         visits.visited_at,visits.visited_by
         FROM leads l
         LEFT JOIN customer_map_visits visits ON visits.record_type='LEAD' AND visits.record_id=l.id
         WHERE l.id NOT LIKE 'LD-SCH-%'
+          AND ((l.location_lat IS NOT NULL AND l.location_lng IS NOT NULL)
+            OR (l.location_lat IS NULL AND l.address IS NOT NULL AND l.address <> '' AND l.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)))
         ORDER BY l.updated_at DESC`),
+      query(`SELECT COUNT(*) AS cnt FROM facebook_care_customers WHERE location_lat IS NULL OR location_lng IS NULL`),
+      query(`SELECT COUNT(*) AS cnt FROM leads WHERE id NOT LIKE 'LD-SCH-%' AND (location_lat IS NULL OR location_lng IS NULL)`),
       query(`SELECT id,customer_name,customer_phone,shipping_address,status,created_at FROM orders
         WHERE status IN ('DA_XAC_NHAN','DANG_GIAO') ORDER BY created_at DESC`),
       query(`SELECT id, name, phone, address, province, location_lat, location_lng, point_type, notes, interest, visited_at, visited_by, created_by, created_at, updated_at
@@ -6227,56 +6453,45 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
         FROM work_schedules
         WHERE entry_type = 'CUSTOMER_BOOKING' AND status != 'CANCELLED'
         ORDER BY start_date ASC, start_time ASC`).catch(() => ({ rows: [] })),
-      query('SELECT id, name, image_url FROM products'),
-      query('SELECT id, name, video_url FROM combos'),
-      query('SELECT combo_id, product_id, item_name, sort_order FROM combo_components ORDER BY sort_order ASC')
+      getInterestMediaResolver()
     ])
-    const allProducts = productsLookupRes.rows.map(p => ({ id: p.id, nameLower: String(p.name || '').toLowerCase(), image_url: p.image_url || '' }))
-    const prodById = new Map(allProducts.map(p => [p.id, p]))
-    const comboEntries = combosLookupRes.rows.map(co => {
-      const prefixLower = String(co.name || '').split('—')[0].toLowerCase().trim()
-      const comps = comboCompLookupRes.rows.filter(cc => cc.combo_id === co.id)
-      let imageUrl = ''
-      for (const cc of comps) {
-        const direct = cc.product_id ? prodById.get(cc.product_id) : null
-        if (direct?.image_url) { imageUrl = direct.image_url; break }
-        const itemLower = String(cc.item_name || '').toLowerCase()
-        const matched = allProducts.find(p => p.nameLower && itemLower.includes(p.nameLower))
-        if (matched?.image_url) { imageUrl = matched.image_url; break }
-      }
-      return { prefixLower, image_url: imageUrl, video_url: co.video_url || null }
-    })
-    const resolveInterestMedia = (text) => {
-      const hay = String(text || '').toLowerCase()
-      if (!hay) return { interest_image: '', interest_video_url: null }
-      const pHit = allProducts.find(p => p.nameLower && hay.includes(p.nameLower))
-      const cHit = comboEntries.find(co => co.prefixLower && hay.includes(co.prefixLower))
-      return {
-        interest_image: (pHit?.image_url || cHit?.image_url || ''),
-        interest_video_url: cHit?.video_url || null
-      }
-    }
-    const fbResult = {
-      rows: fbRawResult.rows.map(c => ({ ...c, ...resolveInterestMedia(c.interest || c.last_message) }))
-    }
-    const leadResult = {
-      rows: leadRawResult.rows.map(l => ({ ...l, ...resolveInterestMedia(l.interest) }))
-    }
+
     const byPhone = new Map()
-    let unlocatedCount = 0
+    let extraUnlocated = 0
+    const pendingGeoWrites = []
     const normalizePhone = value => String(value || '').replace(/\D/g, '').replace(/^84/, '0')
     const videoThumbnail = value => {
       const match = String(value || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)
       return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : ''
     }
     const add = (row, type) => {
-      // Prefer the complete address because a saved province may have been
-      // inferred incorrectly from a same-named ward in older records.
-      const province = findProvince(row.address) || findProvince(row.province)
-      const hasManualLocation = row.location_manually_set === true
-      const lat = hasManualLocation && row.location_lat != null ? Number(row.location_lat) : province?.lat
-      const lng = hasManualLocation && row.location_lng != null ? Number(row.location_lng) : province?.lng
-      if (!province || !Number.isFinite(lat) || !Number.isFinite(lng)) { unlocatedCount += 1; return }
+      const hasManualLocation = row.location_manually_set === true || row.location_manually_set === 1
+      let provinceName = row.province || ''
+      let lat = row.location_lat != null ? Number(row.location_lat) : NaN
+      let lng = row.location_lng != null ? Number(row.location_lng) : NaN
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !provinceName) {
+        const detected = findProvince(row.address) || findProvince(row.province)
+        if (detected) {
+          provinceName = detected.displayName
+          if (!hasManualLocation || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+            lat = detected.lat
+            lng = detected.lng
+          }
+          if (row.location_lat == null) {
+            pendingGeoWrites.push({ type, id: row.id, province: detected.displayName, lat: detected.lat, lng: detected.lng })
+          }
+        }
+      }
+      if (!provinceName || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        if (row.location_lat != null) extraUnlocated += 1
+        return
+      }
+      let interestImage = row.interest_image || ''
+      if (!interestImage) {
+        const media = resolveInterestMedia(row.interest || row.last_message)
+        interestImage = media.interest_image || videoThumbnail(media.interest_video_url) || ''
+      }
       const phoneKey = normalizePhone(row.phone)
       const previous = phoneKey ? byPhone.get(phoneKey) : null
       const record = {
@@ -6286,11 +6501,11 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
         facebookId: row.facebook_id || '',
         phone: row.phone || previous?.phone || '',
         address: row.address || previous?.address || '',
-        province: province.displayName,
+        province: provinceName,
         lat, lng,
         locationPrecision: hasManualLocation ? 'EXACT' : 'PROVINCE',
         interest: row.interest || row.last_message || previous?.interest || '',
-        interestImage: row.interest_image || videoThumbnail(row.interest_video_url) || previous?.interestImage || '',
+        interestImage: interestImage || previous?.interestImage || '',
         status: row.status || '',
         sourceAdName: row.source_ad_name || '',
         visitedAt: row.visited_at || '',
@@ -6325,8 +6540,21 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
         byPhone.set(phoneKey || `${type}:${row.id}`, record)
       }
     }
-    leadResult.rows.forEach(row => add(row, 'LEAD'))
-    fbResult.rows.forEach(row => add(row, 'FACEBOOK'))
+    leadRawResult.rows.forEach(row => add(row, 'LEAD'))
+    fbRawResult.rows.forEach(row => add(row, 'FACEBOOK'))
+
+    // Ghi bổ sung tọa độ tự phục hồi nền (không chặn response)
+    if (pendingGeoWrites.length > 0) {
+      Promise.all(pendingGeoWrites.slice(0, 30).map(item => {
+        const table = item.type === 'FACEBOOK' ? 'facebook_care_customers' : 'leads'
+        return query(
+          `UPDATE ${table} SET province = COALESCE(NULLIF(province, ''), $1), location_lat = $2, location_lng = $3 WHERE id = $4 AND location_lat IS NULL`,
+          [item.province, item.lat, item.lng, item.id]
+        ).catch(() => {})
+      })).catch(() => {})
+    }
+
+    const unlocatedCount = Number(fbUnlocRes.rows[0]?.cnt || 0) + Number(leadUnlocRes.rows[0]?.cnt || 0) + extraUnlocated
 
     // Điểm tự thêm (Custom points) ĐƯỢC GIỮ HOÀN TOÀN TÁCH BIỆT, không gộp theo phone vào Facebook
     const customPoints = (customPointsResult?.rows || []).map(row => {
@@ -6404,7 +6632,9 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
       const province = findProvince(row.shipping_address)
       return province ? [{ id: row.id, customerName: row.customer_name || 'Khách đặt hàng', phone: row.customer_phone || '', address: row.shipping_address || '', status: row.status, lat: province.lat, lng: province.lng, province: province.displayName, locationPrecision: 'PROVINCE' }] : []
     })
-    res.json({ success: true, data: [...schedulePoints, ...byPhone.values(), ...customPoints], deliveryOrders, unlocatedCount, origin: { address: '43 Hùng Vương, Phường Vĩnh Yên, Phú Thọ', lat: 21.31, lng: 105.60 } })
+    const payload = { success: true, data: [...schedulePoints, ...byPhone.values(), ...customPoints], deliveryOrders, unlocatedCount, origin: { address: '43 Hùng Vương, Phường Vĩnh Yên, Phú Thọ', lat: 21.31, lng: 105.60 } }
+    customerMapCache = { payload, expiresAt: Date.now() + CUSTOMER_MAP_CACHE_TTL_MS }
+    res.json(payload)
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
   }
@@ -6557,6 +6787,7 @@ app.post('/api/v1/admin/customer-map/custom-points', authenticateAdmin, authoriz
     )
 
     const row = result.rows[0]
+    invalidateCustomerMapCache()
     res.status(201).json({
       success: true,
       data: {
@@ -6627,6 +6858,7 @@ app.patch('/api/v1/admin/customer-map/custom-points/:id', authenticateAdmin, aut
     const result = await query('SELECT * FROM custom_map_points WHERE id = $1', [id])
 
     const row = result.rows[0]
+    invalidateCustomerMapCache()
     res.json({
       success: true,
       data: {
@@ -6661,6 +6893,7 @@ app.delete('/api/v1/admin/customer-map/custom-points/:id', authenticateAdmin, au
     if (!result.rows[0]) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy điểm để xóa.' })
     }
+    invalidateCustomerMapCache()
     res.json({ success: true, message: 'Đã xóa điểm thành công.' })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
@@ -6683,6 +6916,7 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
       } else {
         await query('UPDATE work_schedules SET visited_at=NULL, visited_by=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=$1', [req.params.id])
       }
+      invalidateCustomerMapCache()
       return res.json({ success: true, visited })
     }
 
@@ -6694,6 +6928,7 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
       } else {
         await query('UPDATE custom_map_points SET visited_at=NULL, visited_by=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=$1', [req.params.id])
       }
+      invalidateCustomerMapCache()
       return res.json({ success: true, visited })
     }
 
@@ -6715,6 +6950,7 @@ app.patch('/api/v1/admin/customer-map/:recordType/:id/visit', authenticateAdmin,
         await query('DELETE FROM customer_map_visits WHERE record_type=$1 AND record_id=$2', [record.recordType, record.id])
       }
     }
+    invalidateCustomerMapCache()
     res.json({ success: true, visited })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
@@ -6746,6 +6982,7 @@ app.post('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`, [id, String(customerName).trim(), facebookId || null, phone || null, interest || null, notes || null, followUpAt || null, req.admin.name, address || null, detectedProvince?.displayName || null, detectedProvince?.lat ?? null, detectedProvince?.lng ?? null, Boolean(detectedProvince)])
     const customer = result.rows[0]
     const syncedOrders = await syncOpenOrdersForCustomer({ customerName: customer.customer_name, phone: customer.phone, address: customer.address })
+    invalidateCustomerMapCache()
     res.status(201).json({ success: true, data: mapFbCare({ ...customer, messages: [] }), syncedOrders })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
@@ -6801,6 +7038,7 @@ app.patch('/api/v1/admin/facebook-care/:id', authenticateAdmin, authorizeRoles('
       previousPhone: phoneChanged ? existingCustomer.phone : null,
       address: addressChanged ? updatedCustomer.address : null
     }) : 0
+    invalidateCustomerMapCache()
     res.json({ success: true, data: mapFbCare({ ...updatedCustomer, messages: [] }), syncedOrders })
   } catch (err) { res.status(500).json({ success: false, message: err.message }) }
 })
