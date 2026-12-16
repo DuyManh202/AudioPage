@@ -6062,7 +6062,7 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
   }
 })
 
-const FB_COMMENT_SQL_PREDICATE = `(source_type = 'FACEBOOK_COMMENT' OR id LIKE 'FB-CMT-%' OR facebook_id LIKE 'FB-CMT-%' OR last_message LIKE '[Bình luận Facebook]%' OR notes LIKE '%[Bình luận Facebook]%')`
+const FB_COMMENT_SQL_PREDICATE = `(COALESCE(source_type, '') = 'FACEBOOK_COMMENT' OR COALESCE(id, '') LIKE 'FB-CMT-%' OR COALESCE(facebook_id, '') LIKE 'FB-CMT-%' OR COALESCE(last_message, '') LIKE '[Bình luận Facebook]%' OR COALESCE(notes, '') LIKE '%[Bình luận Facebook]%')`
 
 app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {

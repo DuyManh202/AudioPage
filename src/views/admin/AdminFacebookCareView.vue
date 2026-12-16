@@ -5442,7 +5442,7 @@ onBeforeUnmount(() => {
 
 /* Cụm ghim cố định đầu màn hình Mobile (position: fixed chống rung hoàn toàn trên iOS/Android) */
 .ms-inbox-view {
-  padding-top: calc(154px + env(safe-area-inset-top, 0px));
+  padding-top: calc(174px + env(safe-area-inset-top, 0px));
 }
 .ms-sticky-head {
   position: fixed;
