@@ -6405,17 +6405,12 @@ const getInterestMediaResolver = async () => {
 }
 
 let customerMapCache = { payload: null, expiresAt: 0 }
-const CUSTOMER_MAP_CACHE_TTL_MS = 30 * 1000
 const invalidateCustomerMapCache = () => {
   customerMapCache = { payload: null, expiresAt: 0 }
 }
 
 app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const force = req.query.force === '1'
-    if (!force && customerMapCache.payload && customerMapCache.expiresAt > Date.now()) {
-      return res.json(customerMapCache.payload)
-    }
     await ensureMapPerfColumns()
 
     const [
@@ -6548,7 +6543,7 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
       Promise.all(pendingGeoWrites.slice(0, 30).map(item => {
         const table = item.type === 'FACEBOOK' ? 'facebook_care_customers' : 'leads'
         return query(
-          `UPDATE ${table} SET province = COALESCE(NULLIF(province, ''), $1), location_lat = $2, location_lng = $3 WHERE id = $4 AND location_lat IS NULL`,
+          `UPDATE ${table} SET province = COALESCE(NULLIF(province, ''), $1), location_lat = $2, location_lng = $3, updated_at = updated_at WHERE id = $4 AND location_lat IS NULL`,
           [item.province, item.lat, item.lng, item.id]
         ).catch(() => {})
       })).catch(() => {})
@@ -6633,7 +6628,6 @@ app.get('/api/v1/admin/customer-map', authenticateAdmin, authorizeRoles('SUPER_A
       return province ? [{ id: row.id, customerName: row.customer_name || 'Khách đặt hàng', phone: row.customer_phone || '', address: row.shipping_address || '', status: row.status, lat: province.lat, lng: province.lng, province: province.displayName, locationPrecision: 'PROVINCE' }] : []
     })
     const payload = { success: true, data: [...schedulePoints, ...byPhone.values(), ...customPoints], deliveryOrders, unlocatedCount, origin: { address: '43 Hùng Vương, Phường Vĩnh Yên, Phú Thọ', lat: 21.31, lng: 105.60 } }
-    customerMapCache = { payload, expiresAt: Date.now() + CUSTOMER_MAP_CACHE_TTL_MS }
     res.json(payload)
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })

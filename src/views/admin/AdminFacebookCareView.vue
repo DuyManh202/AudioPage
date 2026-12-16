@@ -2304,16 +2304,20 @@ function buildCareQueryUrl({ force = false, offset = 0, limit = PAGE_SIZE } = {}
 async function loadCustomerMessages(customer, { force = false } = {}) {
   if (!customer?.id) return
   const customerId = customer.id
-  if (!force && messagesCache.has(customerId)) {
-    customer.messages = messagesCache.get(customerId)
+  const cached = messagesCache.get(customerId)
+  const expectedVer = `${customer.updatedAt || ''}|${customer.lastMessage || ''}`
+  if (cached) {
+    customer.messages = cached.messages
     applySelectedMessagesSideEffects(customer)
-    return
+    if (!force && cached.ver === expectedVer) {
+      return
+    }
   }
   loadingMessages.value = true
   try {
     const r = await apiRequest(`/admin/facebook-care/${encodeURIComponent(customerId)}/messages`, { silent: true })
     const msgs = Array.isArray(r?.data) ? r.data : []
-    messagesCache.set(customerId, msgs)
+    messagesCache.set(customerId, { ver: expectedVer, messages: msgs })
     customer.messages = msgs
     if (selected.value && selected.value.id === customerId) {
       selected.value.messages = msgs
@@ -2353,7 +2357,7 @@ async function load({ silent = false, force = false, append = false } = {}) {
     if (seq !== activeLoadSeq) return
     const incomingCustomers = (r.data || []).map(c => {
       const cached = messagesCache.get(c.id)
-      return cached ? { ...c, messages: cached } : c
+      return cached ? { ...c, messages: cached.messages } : c
     })
     if (r.stats) serverStats.value = r.stats
     if (r.pagination) serverPagination.value = r.pagination
