@@ -53,6 +53,25 @@
           </button>
           <button
             type="button"
+            :class="['adm-gps-toggle-btn', { active: followMeMode }]"
+            :disabled="locationBusy"
+            @click="toggleFollowMeMode"
+            :title="followMeMode ? 'Đang tự động lọc khách quanh vị trí di chuyển của bạn' : 'Đi đến đâu tự động hiện khách hàng quanh khu vực đó'"
+          >
+            <span class="gps-dot"></span>
+            <span>{{ followMeMode ? `Quanh tôi (${nearbyRadiusKm}km)` : 'Đi đến đâu hiện khách đó' }}</span>
+          </button>
+          <div v-if="followMeMode" class="desktop-radius-pills">
+            <button
+              v-for="r in [15, 30, 50, 100]"
+              :key="r"
+              type="button"
+              :class="['radius-pill-btn', { active: nearbyRadiusKm === r }]"
+              @click="nearbyRadiusKm = r"
+            >{{ r }}km</button>
+          </div>
+          <button
+            type="button"
             :class="['adm-gps-toggle-btn', { active: trackingLocation }]"
             :disabled="locationBusy"
             @click="toggleLocationTracking"
@@ -451,14 +470,21 @@
             </div>
           </div>
 
-          <!-- Bộ lọc 1 hàng duy nhất: Khu vực, Nguồn & Trạng thái cực kỳ trực quan -->
+          <!-- Bộ lọc 1 hàng duy nhất: Gần tôi, Khu vực, Nguồn & Trạng thái -->
           <div class="xanhsm-combined-chips">
             <button
               type="button"
-              :class="['xanhsm-chip', 'area', { active: selectedArea !== 'ALL' }]"
+              :class="['xanhsm-chip', 'radar-chip', { active: followMeMode }]"
+              @click="toggleFollowMeMode"
+            >
+              🧭 {{ followMeMode ? `Gần tôi (${nearbyRadiusKm}km)` : 'Gần tôi' }}
+            </button>
+            <button
+              type="button"
+              :class="['xanhsm-chip', 'area', { active: !followMeMode && selectedArea !== 'ALL' }]"
               @click="showAreaSheet = true"
             >
-              📍 {{ areaFilterLabel(selectedArea) }}<template v-if="selectedArea !== 'ALL'"> ({{ visibleCustomers.length }})</template>
+              📍 {{ areaFilterLabel(selectedArea) }}<template v-if="!followMeMode && selectedArea !== 'ALL'"> ({{ visibleCustomers.length }})</template>
             </button>
             <button
               type="button"
@@ -503,6 +529,27 @@
             >
               ✓ Đã đi ({{ currentFilteredVisited }})
             </button>
+          </div>
+
+          <!-- Thanh trạng thái Radar GPS sống: Đi đến đâu tự động hiện khách khu vực đó -->
+          <div v-if="followMeMode" class="live-radar-bar">
+            <div class="live-radar-info">
+              <span class="live-radar-dot"></span>
+              <span v-if="deliveryLocation">
+                Đang ở <strong>{{ currentGpsAreaName || 'vị trí của bạn' }}</strong> · <b>{{ visibleCustomers.length }}</b> khách trong {{ nearbyRadiusKm }}km
+              </span>
+              <span v-else>Đang dò tín hiệu GPS vị trí của bạn…</span>
+            </div>
+            <div class="live-radar-controls">
+              <button
+                v-for="r in [15, 30, 50, 100]"
+                :key="r"
+                type="button"
+                :class="['live-radius-btn', { active: nearbyRadiusKm === r }]"
+                @click="nearbyRadiusKm = r"
+              >{{ r }}km</button>
+              <button type="button" class="live-radar-close" @click="toggleFollowMeMode" title="Tắt chế độ gần tôi">✕</button>
+            </div>
           </div>
         </header>
 
@@ -556,7 +603,14 @@
           <!-- TRẠNG THÁI 1: THU GỌN (PEEK) - Chạm để xem danh sách -->
           <div v-if="sheetState === 'peek'" class="xanhsm-peek-content" @click="sheetState = 'expanded'">
             <div class="peek-left">
-              <strong class="peek-title">{{ visibleCustomers.length }} điểm khách hàng</strong>
+              <strong class="peek-title">
+                <template v-if="followMeMode && deliveryLocation">
+                  {{ visibleCustomers.length }} khách quanh {{ currentGpsAreaName || 'bạn' }} ({{ nearbyRadiusKm }}km)
+                </template>
+                <template v-else>
+                  {{ visibleCustomers.length }} điểm khách hàng
+                </template>
+              </strong>
               <small class="peek-sub">
                 Gần nhất: {{ visibleCustomers[0] ? `${visibleCustomers[0].customerName} (~${distanceFromStore(visibleCustomers[0])} km)` : 'Không có' }}
               </small>
@@ -1441,6 +1495,8 @@ const busy = ref(false)
 const visitBusy = ref(false)
 const locationBusy = ref(false)
 const trackingLocation = ref(false)
+const followMeMode = ref(false)
+const nearbyRadiusKm = ref(30)
 const error = ref('')
 const unlocatedCount = ref(0)
 const isMobile = ref(false)
@@ -1547,14 +1603,31 @@ const currentFilteredUnvisited = computed(() => currentFilteredTotal.value - cur
 const mapAreaOptions = computed(() => buildAreaOptions(sourceFilteredCustomers.value))
 const mapAreaTotalCount = computed(() => sourceFilteredCustomers.value.length)
 
+const currentGpsAreaName = computed(() => {
+  if (!deliveryLocation.value) return ''
+  let best = null
+  let bestDist = Infinity
+  for (const p of VIETNAM_PROVINCES_LIST) {
+    const d = distanceBetween(deliveryLocation.value, p)
+    if (d < bestDist) {
+      bestDist = d
+      best = p
+    }
+  }
+  return best?.displayName || ''
+})
+
 const visibleCustomers = computed(() => {
   const term = keyword.value.trim().toLocaleLowerCase('vi')
   const reference = deliveryLocation.value || origin
   return sourceFilteredCustomers.value.filter(c => {
     const matchesTerm = !term || `${c.customerName} ${c.phone} ${c.address} ${c.province} ${c.interest} ${c.notes} ${c.sourceAdName}`.toLocaleLowerCase('vi').includes(term)
     const matchesVisit = visitFilter.value === 'ALL' || (visitFilter.value === 'VISITED' ? Boolean(c.visitedAt) : !c.visitedAt)
-    const matchesArea = matchesAreaFilter(c, selectedArea.value)
-    return matchesTerm && matchesVisit && matchesArea
+    const matchesArea = followMeMode.value ? true : matchesAreaFilter(c, selectedArea.value)
+    const matchesRadar = !followMeMode.value || !deliveryLocation.value || nearbyRadiusKm.value <= 0
+      ? true
+      : distanceBetween(deliveryLocation.value, c) <= nearbyRadiusKm.value
+    return matchesTerm && matchesVisit && matchesArea && matchesRadar
   }).sort((a, b) => distanceBetween(reference, a) - distanceBetween(reference, b))
 })
 
@@ -1563,12 +1636,15 @@ const unvisitedCount = computed(() => customers.value.length - visitedCount.valu
 const nearestOrders = computed(() => deliveryLocation.value ? deliveryOrders.value.map(order => ({ ...order, distanceKm: distanceBetween(deliveryLocation.value, order) })).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 5) : [])
 
 watch(visibleCustomers, renderMarkers)
-watch(selectedArea, () => {
+watch(selectedArea, (val) => {
+  if (val && val !== 'ALL' && followMeMode.value) {
+    followMeMode.value = false
+  }
   nextTick(() => {
     fitAllMarkers()
   })
 })
-watch([deliveryOrders, deliveryLocation], renderMarkers)
+watch([deliveryOrders, deliveryLocation, followMeMode, nearbyRadiusKm], renderMarkers)
 watch(keyword, (val) => {
   if (isMobile.value) {
     mobileSearchDropdownOpen.value = Boolean(String(val || '').trim())
@@ -2168,13 +2244,23 @@ function renderMarkers() {
 
   if (deliveryLocation.value) {
     const current = deliveryLocation.value
+    if (followMeMode.value && nearbyRadiusKm.value > 0) {
+      L.circle([current.lat, current.lng], {
+        radius: nearbyRadiusKm.value * 1000,
+        color: '#00a88f',
+        weight: 2,
+        dashArray: '6 6',
+        fillColor: '#00a88f',
+        fillOpacity: 0.09
+      }).addTo(markerLayer)
+    }
     L.circleMarker([current.lat, current.lng], {
       radius: 11,
       color: '#008080',
       weight: 3,
       fillColor: '#00b1a9',
       fillOpacity: 1
-    }).bindPopup('<strong>Vị trí của bạn (Xanh SM Mode)</strong>').addTo(markerLayer)
+    }).bindPopup(`<strong>Vị trí của bạn${currentGpsAreaName.value ? ` (${currentGpsAreaName.value})` : ''}</strong>`).addTo(markerLayer)
     bounds.push([current.lat, current.lng])
   }
 
@@ -2198,7 +2284,12 @@ function renderMarkers() {
     bounds.push([order.lat, order.lng])
   }
 
-  if (deliveryLocation.value) map.setView([deliveryLocation.value.lat, deliveryLocation.value.lng], 8)
+  if (deliveryLocation.value) {
+    const targetZoom = followMeMode.value
+      ? (nearbyRadiusKm.value <= 15 ? 11 : nearbyRadiusKm.value <= 30 ? 10 : nearbyRadiusKm.value <= 50 ? 9 : 8)
+      : 8
+    map.setView([deliveryLocation.value.lat, deliveryLocation.value.lng], targetZoom, { animate: true })
+  }
   else if (bounds.length > 1) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 7 })
   else map.setView([origin.lat, origin.lng], 8)
 }
@@ -2381,8 +2472,25 @@ function startLocationTracking() {
 }
 
 function toggleLocationTracking() {
-  if (trackingLocation.value) stopLocationTracking()
-  else startLocationTracking()
+  if (trackingLocation.value) {
+    followMeMode.value = false
+    stopLocationTracking()
+  } else {
+    startLocationTracking()
+  }
+}
+
+function toggleFollowMeMode() {
+  if (followMeMode.value) {
+    followMeMode.value = false
+    nextTick(() => fitAllMarkers())
+    return
+  }
+  followMeMode.value = true
+  selectedArea.value = 'ALL'
+  if (!trackingLocation.value) {
+    startLocationTracking()
+  }
 }
 
 async function toggleVisited(customer) {
@@ -6336,5 +6444,94 @@ onBeforeUnmount(() => {
   .form-grid-2 {
     grid-template-columns: 1fr;
   }
+}
+
+/* Radar GPS: Đi đến đâu hiện khách đến đó */
+.desktop-radius-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f4;
+  padding: 3px;
+  border-radius: 999px;
+}
+.radius-pill-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.radius-pill-btn.active {
+  background: #00a88f;
+  color: #ffffff;
+}
+.xanhsm-chip.radar-chip.active {
+  background: #00a88f;
+  color: #ffffff;
+  border-color: #00a88f;
+  box-shadow: 0 3px 10px rgba(0, 168, 143, 0.28);
+}
+.live-radar-bar {
+  margin-top: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(0, 168, 143, 0.28);
+  border-radius: 14px;
+  padding: 8px 10px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.live-radar-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+.live-radar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00a88f;
+  box-shadow: 0 0 0 3px rgba(0, 168, 143, 0.25);
+  flex-shrink: 0;
+}
+.live-radar-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-radius-btn {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.live-radius-btn.active {
+  background: #00a88f;
+  border-color: #00a88f;
+  color: #ffffff;
+}
+.live-radar-close {
+  border: none;
+  background: #f1f5f4;
+  color: #64748b;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 </style>
