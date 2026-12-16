@@ -200,10 +200,10 @@
       <!-- 2. GIAO DIỆN KHUNG CHAT TOÀN MÀN HÌNH CHUẨN MESSENGER (Teleport vào root body để cố định chuẩn 100dvh) -->
       <Teleport to="body">
         <div v-if="isMobile && currentTab === 'CARE' && mobileChatActive && selected" class="ms-active-chat-view">
-          <!-- Messenger Header Top Bar -->
+          <!-- Messenger Header Top Bar (Native iOS/Android Messenger Style) -->
           <header class="ms-chat-header">
             <button type="button" class="ms-back-arrow-btn" @click="closeMobileChat" aria-label="Quay lại">
-              ‹
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <div class="ms-chat-header-profile" @click="showMobileCrmDrawer = true">
               <div class="ms-chat-header-avatar" :style="{ background: getAvatarGradient(selected.customerName) }">
@@ -213,26 +213,26 @@
               <div class="ms-chat-header-info">
                 <h2 class="ms-chat-header-name">{{ selected.customerName }}</h2>
                 <p class="ms-chat-header-sub">
-                  <span v-if="selected.phone">📞 {{ selected.phone }}</span>
-                  <span v-else-if="selected.interest">🎯 {{ selected.interest }}</span>
-                  <span v-else>Đang hoạt động trên {{ isCommentCustomer(selected) ? 'Bình luận' : 'Messenger' }}</span>
+                  <span v-if="selected.phone">{{ selected.phone }}</span>
+                  <span v-else-if="selected.interest">{{ selected.interest }}</span>
+                  <span v-else>Đang hoạt động</span>
                 </p>
               </div>
             </div>
             <div class="ms-chat-header-btns">
-              <a v-if="selected.phone" :href="'tel:' + selected.phone" class="ms-btn-call" title="Gọi điện ngay">
-                📞
+              <a v-if="selected.phone" :href="'tel:' + selected.phone" class="ms-btn-call" title="Gọi điện ngay" aria-label="Gọi điện ngay">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
               </a>
-              <button type="button" class="ms-btn-crm-info" @click="showMobileCrmDrawer = true" title="Xem hồ sơ CRM">
-                ℹ️
+              <button type="button" class="ms-btn-crm-info" @click="showMobileCrmDrawer = true" title="Xem hồ sơ CRM" aria-label="Xem hồ sơ CRM">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>
               </button>
             </div>
           </header>
 
-          <!-- Banner thông báo chính sách 24h & Kênh -->
+          <!-- Banner thông báo chính sách 24h gọn 1 dòng (bỏ lặp chấm xanh) -->
           <div v-if="messengerPolicyInfo" class="ms-chat-policy-banner" :class="{ 'is-expired': !messengerPolicyInfo.within24h }">
-            <span class="banner-icon">{{ messengerPolicyInfo.within24h ? '🟢' : '⚠️' }}</span>
-            <span class="banner-text">{{ messengerPolicyInfo.label }}</span>
+            <span class="policy-dot" :class="{ expired: !messengerPolicyInfo.within24h }"></span>
+            <span class="banner-text">{{ String(messengerPolicyInfo.label || '').replace(/^[\s🟢🟡🔴⚠️⏱️]+/, '') }}</span>
             <a
               v-if="!messengerPolicyInfo.within24h && selected.phone"
               :href="'https://zalo.me/' + selected.phone.replace(/\D/g, '')"
@@ -240,7 +240,7 @@
               rel="noopener"
               class="btn-open-zalo"
             >
-              💬 Mở Zalo
+              Mở Zalo
             </a>
           </div>
 
@@ -252,11 +252,10 @@
               :class="['ms-msg-item', m.direction === 'OUT' ? 'msg-out' : 'msg-in', m.body && m.body.startsWith('[Bình luận Facebook]') ? 'is-comment' : '']"
             >
               <div class="ms-bubble-meta">
-                <template v-if="m.direction === 'OUT'">Tú Audio</template>
-                <template v-else-if="m.body && m.body.startsWith('[Bình luận Facebook]')">📝 Khách bình luận</template>
-                <template v-else-if="m.platformMessageId">💬 Khách hàng</template>
-                <template v-else>📝 Ghi chú</template>
-                · {{ formatMessengerTime(m.createdAt) }}
+                <template v-if="m.direction === 'OUT'">Tú Audio · </template>
+                <template v-else-if="m.body && m.body.startsWith('[Bình luận Facebook]')">Bình luận · </template>
+                <template v-else-if="!m.platformMessageId">Ghi chú · </template>
+                {{ formatMessengerTime(m.createdAt) }}
               </div>
               <div v-if="m.body && !isPureImageLabel(m.body)" class="ms-bubble-text">
                 <p>{{ m.body.replace(/^\[Bình luận Facebook\]:\s*/i, '') }}</p>
@@ -277,39 +276,34 @@
             </div>
           </div>
 
-          <!-- Thanh nhập tin nhắn Messenger cố định vĩnh viễn dưới cùng -->
-          <form class="ms-input-bottom-bar" @submit.prevent="addMessage">
-            <div class="ms-mode-pills">
-              <button
-                type="button"
-                :class="['mode-pill', { active: messageDirection === 'OUT' }]"
-                :disabled="!messengerPolicyInfo.within24h"
-                @click="messageDirection = 'OUT'"
-              >
-                💬 FB
-              </button>
-              <button
-                type="button"
-                :class="['mode-pill', { active: messageDirection === 'IN' }]"
-                @click="messageDirection = 'IN'"
-              >
-                📝 Ghi chú
-              </button>
-            </div>
+          <!-- Thanh nhập tin nhắn chuẩn Messenger (nút Gửi luôn vừa khít mọi màn 320px–430px) -->
+          <form class="ms-input-bottom-bar" :class="{ 'is-note-mode': messageDirection === 'IN' }" @submit.prevent="addMessage">
+            <button
+              type="button"
+              class="ms-mode-toggle-btn"
+              :class="{ 'is-note': messageDirection === 'IN' }"
+              :title="messageDirection === 'OUT' ? 'Đang gửi tin Messenger (bấm để chuyển sang Ghi chú nội bộ)' : 'Đang ghi chú nội bộ (bấm để chuyển sang Messenger)'"
+              @click="messageDirection = (messageDirection === 'OUT' || !messengerPolicyInfo.within24h) ? 'IN' : 'OUT'"
+            >
+              <span v-if="messageDirection === 'OUT'">FB</span>
+              <span v-else>Ghi</span>
+            </button>
             <input
               v-model="messageBody"
               type="text"
               class="ms-input-text"
-              :placeholder="messageDirection === 'OUT' ? 'Nhập tin nhắn Messenger...' : 'Ghi chép nội bộ...'"
+              :placeholder="messageDirection === 'OUT' ? 'Nhắn tin...' : 'Ghi chú nội bộ...'"
               required
               @focus="scrollChatToBottom(true)"
             />
             <button
               type="submit"
               class="ms-send-button"
-              :disabled="busy || (messageDirection === 'OUT' && !messengerPolicyInfo.within24h)"
+              :disabled="busy || !messageBody.trim() || (messageDirection === 'OUT' && !messengerPolicyInfo.within24h)"
+              aria-label="Gửi tin nhắn"
             >
-              {{ busy ? '⏳' : '➤' }}
+              <svg v-if="!busy" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+              <span v-else class="ms-send-spin">…</span>
             </button>
           </form>
         </div>
@@ -5762,49 +5756,45 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-/* Giao diện khung Chat toàn màn hình (Active Chat View) */
+/* Giao diện khung Chat toàn màn hình chuẩn Facebook Messenger (tương thích mọi màn mobile 320px–430px+, iOS/Android) */
 .ms-active-chat-view {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100vw;
+  inset: 0;
   width: 100%;
-  height: 100dvh;
   height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   z-index: 999999;
   background: #ffffff;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 .ms-chat-header {
-  height: calc(56px + env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-left: 12px;
-  padding-right: 12px;
+  min-height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 10px 6px 6px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: #ffffff;
-  border-bottom: 1px solid #e4e6eb;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #eef0f3;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 .ms-back-arrow-btn {
   width: 36px;
   height: 36px;
   border: none;
   background: none;
-  font-size: 2.2rem;
   color: #0084ff;
-  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding-bottom: 4px;
+  flex-shrink: 0;
+  padding: 0;
 }
 .ms-chat-header-profile {
   flex: 1;
@@ -5866,32 +5856,54 @@ onBeforeUnmount(() => {
 }
 .ms-btn-call,
 .ms-btn-crm-info {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: #f0f2f5;
+  background: transparent;
   border: none;
   color: #0084ff;
-  font-size: 1.05rem;
   display: flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
   cursor: pointer;
+  flex-shrink: 0;
+}
+.ms-btn-call:active,
+.ms-btn-crm-info:active {
+  background: #f0f2f5;
 }
 
-/* Policy Banner */
+/* Policy Banner gọn 1 dòng */
 .ms-chat-policy-banner {
-  padding: 6px 14px;
+  padding: 6px 12px;
   background: #f0fdf4;
   color: #166534;
-  font-size: 0.76rem;
-  font-weight: 500;
+  font-size: 0.74rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   border-bottom: 1px solid #dcfce7;
   flex-shrink: 0;
+  min-width: 0;
+}
+.ms-chat-policy-banner .policy-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+.ms-chat-policy-banner .policy-dot.expired {
+  background: #ef4444;
+}
+.ms-chat-policy-banner .banner-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ms-chat-policy-banner.is-expired {
   background: #fef2f2;
@@ -5985,66 +5997,76 @@ onBeforeUnmount(() => {
   padding: 20px;
 }
 
-/* Bottom Chat Input Bar */
+/* Bottom Chat Input Bar chuẩn Messenger — tuyệt đối không cắt nút Gửi trên mọi màn hình */
 .ms-input-bottom-bar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px;
   background: #ffffff;
-  border-top: 1px solid #e4e6eb;
-  position: sticky;
-  bottom: 0;
+  border-top: 1px solid #eef0f3;
   z-index: 10;
 }
-.ms-mode-pills {
-  display: flex;
-  background: #f0f2f5;
-  border-radius: 16px;
-  padding: 2px;
-  flex-shrink: 0;
+.ms-input-bottom-bar.is-note-mode {
+  background: #fffbeb;
+  border-top-color: #fde68a;
 }
-.mode-pill {
+.ms-mode-toggle-btn {
+  height: 36px;
+  min-width: 40px;
+  padding: 0 10px;
+  border-radius: 18px;
   border: none;
-  background: none;
-  padding: 5px 8px;
-  border-radius: 14px;
+  background: #e7f3ff;
+  color: #0084ff;
   font-size: 0.74rem;
-  font-weight: 600;
-  color: #65676b;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
 }
-.mode-pill.active {
-  background: #ffffff;
-  color: #0084ff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+.ms-mode-toggle-btn.is-note {
+  background: #fef3c7;
+  color: #b45309;
 }
 .ms-input-text {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 0;
   height: 38px;
   border-radius: 20px;
   border: none;
   background: #f0f2f5;
   padding: 0 14px;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   color: #050505;
   outline: none;
+  box-sizing: border-box;
+}
+.ms-input-bottom-bar.is-note-mode .ms-input-text {
+  background: #ffffff;
+  border: 1px solid #fcd34d;
 }
 .ms-send-button {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #0084ff;
   color: #ffffff;
   border: none;
-  font-size: 1.1rem;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.1s;
+  padding-left: 2px;
+  transition: transform 0.1s, opacity 0.15s;
 }
 .ms-send-button:active {
   transform: scale(0.92);
