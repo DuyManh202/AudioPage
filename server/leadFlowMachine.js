@@ -65,14 +65,45 @@ function normVi(text) {
 /**
  * Kiểm tra SĐT di động Việt Nam chuẩn 10 số: đầu 03 / 05 / 07 / 08 / 09 (hoặc +84 / 84)
  */
+// Chuẩn hóa chữ số tiếng Việt gõ xen giữa các chữ số khi khách bị liệt phím hoặc nhập giọng nói
+// Ví dụ: "0389 5môt 0386" -> "0389 51 0386" (không đụng cụm bình thường như "mua một bộ karaoke")
+const SPOKEN_DIGIT_MAP = {
+  không: '0', khong: '0',
+  một: '1', môt: '1', mot: '1',
+  hai: '2',
+  ba: '3',
+  bốn: '4', bon: '4', tư: '4',
+  năm: '5', nam: '5', lăm: '5', lam: '5',
+  sáu: '6', sau: '6',
+  bảy: '7', bẩy: '7', bay: '7',
+  tám: '8', tam: '8',
+  chín: '9', chin: '9'
+}
+const SPOKEN_DIGIT_ALTS = Object.keys(SPOKEN_DIGIT_MAP).join('|')
+const SPOKEN_DIGIT_BETWEEN_RE = new RegExp(`(\\d[\\s.\\-_]*)(${SPOKEN_DIGIT_ALTS})(?=[\\s.\\-_]*\\d)`, 'giu')
+
+function normalizeSpokenDigitsInPhoneContext(text) {
+  let out = String(text || '')
+  for (let i = 0; i < 4; i++) {
+    const next = out.replace(SPOKEN_DIGIT_BETWEEN_RE, (_, left, word) => {
+      const d = SPOKEN_DIGIT_MAP[word.toLowerCase()]
+      return d !== undefined ? `${left}${d}` : `${left}${word}`
+    })
+    if (next === out) break
+    out = next
+  }
+  return out
+}
+
 export function validateStrictVnMobilePhone(text) {
   if (!text || typeof text !== 'string') return { hasPhoneInput: false, isValid: false, phone: null }
   if (text.includes('facebook.com') || text.includes('comment_id')) {
     return { hasPhoneInput: false, isValid: false, phone: null }
   }
 
+  const candidateText = normalizeSpokenDigitsInPhoneContext(text)
   const pattern = /(?:\+?84|0)(?:[\s.\-_]*\d){6,14}\b/g
-  const matches = text.match(pattern)
+  const matches = candidateText.match(pattern)
   if (!matches) return { hasPhoneInput: false, isValid: false, phone: null }
 
   for (const raw of matches) {

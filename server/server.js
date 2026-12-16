@@ -1761,12 +1761,11 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
       }
     }
 
-    // Chống spam gọi lại API mỗi 20s với khách bị lỗi Meta (#551) nếu chưa có tin nhắn mới từ khách
+    // Chống spam gọi lại AI & bắn popup lỗi lặp lại cho cùng 1 tin nhắn cũ khi đã handoff (chỉ chạy lại khi khách nhắn tin mới)
     if (customer.status === 'CHO_PHAN_HOI' && customer.handoff_sent_at && latestInbound?.created_at) {
       const handoffMs = new Date(customer.handoff_sent_at).getTime()
       const inboundMs = new Date(latestInbound.created_at).getTime()
-      const ageMin = (Date.now() - handoffMs) / 60000
-      if (Number.isFinite(handoffMs) && ageMin >= 0 && ageMin < 60 && inboundMs <= handoffMs) {
+      if (Number.isFinite(handoffMs) && Number.isFinite(inboundMs) && inboundMs <= handoffMs) {
         return
       }
     }
