@@ -1495,7 +1495,7 @@ const busy = ref(false)
 const visitBusy = ref(false)
 const locationBusy = ref(false)
 const trackingLocation = ref(false)
-const followMeMode = ref(false)
+const followMeMode = ref(true)
 const nearbyRadiusKm = ref(30)
 const error = ref('')
 const unlocatedCount = ref(0)
@@ -2453,6 +2453,7 @@ function startLocationTracking() {
         deliveryLocation.value = null
         localStorage.removeItem('deliveryCurrentLocation')
         trackingLocation.value = false
+        followMeMode.value = false
         locationBusy.value = false
         return
       }
@@ -2463,6 +2464,7 @@ function startLocationTracking() {
     },
     () => {
       stopLocationTracking()
+      followMeMode.value = false
       locationBusy.value = false
       error.value = 'Không lấy được GPS. Hãy cấp quyền định vị.'
     },
