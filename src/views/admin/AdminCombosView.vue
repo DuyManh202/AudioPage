@@ -15,7 +15,7 @@
         </router-link>
         <button type="button" class="adm-btn adm-btn-gold" @click="openCreateModal">
           <AdminIcon name="plus" :size="15" />
-          <span>+ Thêm Gói Dàn Mới</span>
+          <span>Thêm Gói Dàn Mới</span>
         </button>
       </div>
     </div>
@@ -246,7 +246,6 @@
             type="button"
             class="adm-btn adm-btn-danger btn-square"
             @click="confirmDeleteCombo(combo)"
-            :disabled="adminStore.combos.length <= 1"
             title="Xóa cấu hình gói dàn này"
           >
             <AdminIcon name="trash" :size="15" />
@@ -906,10 +905,6 @@ const duplicateComboAction = async (combo) => {
 
 // Xác nhận xóa gói dàn
 const confirmDeleteCombo = (combo) => {
-  if (adminStore.combos.length <= 1) {
-    adminStore.showNotice('Không thể xóa gói dàn duy nhất còn lại trên website.', 'error')
-    return
-  }
   deleteTargetCombo.value = combo
 }
 
@@ -1730,12 +1725,121 @@ const executeDeleteCombo = async () => {
 }
 
 @media (max-width: 768px) {
-  .combo-kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .adm-page {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .adm-page-head {
+    flex-direction: column;
+    align-items: stretch;
     gap: 10px;
+    margin-bottom: 14px;
+  }
+  .adm-page-title {
+    font-size: 1.18rem;
+    line-height: 1.3;
+  }
+  .adm-page-sub {
+    font-size: 0.8rem;
+    margin-top: 3px;
+  }
+  .adm-head-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .adm-head-actions .adm-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 8px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .combo-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .kpi-card {
+    padding: 11px 10px;
+    gap: 9px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .kpi-icon-wrap {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .kpi-num {
+    font-size: 0.96rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi-title-clamp {
+    font-size: 0.84rem;
+  }
+  .kpi-lbl {
+    font-size: 0.69rem;
+    line-height: 1.25;
+  }
+  .combo-toolbar {
+    padding: 12px;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .toolbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+  .toolbar-filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+  }
+  .filter-lbl {
+    font-size: 0.74rem;
+  }
+  .filter-select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+  .filter-pill-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    padding: 9px 12px;
   }
   .combos-catalog-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .combo-card-item {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .combo-item-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .price-main-row,
+  .price-sub-row {
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .row-inputs-grid {
     grid-template-columns: 1fr;
@@ -1745,8 +1849,10 @@ const executeDeleteCombo = async () => {
   }
 }
 
-@media (max-width: 380px) {
-  .combo-kpi-grid {
+@media (max-width: 360px) {
+  .adm-head-actions,
+  .combo-kpi-grid,
+  .toolbar-filters {
     grid-template-columns: 1fr;
   }
 }
