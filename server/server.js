@@ -2355,13 +2355,12 @@ const autoReplyToFacebookCustomer = async (customerId, psid, { quickReplyPayload
 
           await query('UPDATE facebook_care_customers SET interest = $1 WHERE id = $2', [leadInterest, customerId]).catch(() => {})
 
-          sendAdminPushNotification({
-            type: 'facebook_lead_phone',
-            title: `📞 Khách FB vừa cho SĐT: ${leadName}`,
-            body: `${newlyProvidedPhone}${leadAreaResolved ? ` (${leadAreaResolved})` : ''} · ${leadInterest}`,
-            url: '/admin/leads',
-            tag: `fb-phone-${newlyProvidedPhone}`
-          }).catch(() => {})
+          sendAdminPushNotification(formatStaffLeadAlert({
+            customerName: leadName,
+            sdt: newlyProvidedPhone,
+            khu_vuc: leadAreaResolved,
+            van_de_hoac_nhu_cau: leadInterest
+          })).catch(() => {})
         } catch (leadPushErr) {
           console.error('[Facebook AI] Lỗi đẩy SĐT vào Leads:', leadPushErr.message)
         }
@@ -3252,10 +3251,13 @@ app.post('/api/v1/leads', publicSubmissionRateLimit, async (req, res) => {
     ])
 
     sendAdminPushNotification({
+      ...formatStaffLeadAlert({
+        customerName: name.trim(),
+        sdt: phone.trim(),
+        khu_vuc: address || '',
+        van_de_hoac_nhu_cau: interest || 'Tư vấn âm thanh'
+      }),
       type: 'lead',
-      title: `📞 Khách mới: ${name.trim()}`,
-      body: `${phone.trim()}${address ? ` · ${address}` : ''} — ${interest || 'Tư vấn âm thanh'}`,
-      url: '/admin/leads',
       tag: `lead-${leadId}`
     }).catch(() => {})
 

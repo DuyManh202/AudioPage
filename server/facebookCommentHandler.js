@@ -244,11 +244,20 @@ export const handleFacebookComment = async ({
         source: 'FACEBOOK_COMMENT_PHONE'
       })
 
-      // Bắn Thông báo Popup ngay về điện thoại nhân sự để gọi trong 5 phút
+      // Bắn Thông báo Popup ngay về điện thoại nhân sự (4 dòng gọn đẹp)
+      const prettyCmtPhone = /^0\d{9}$/.test(detectedPhone)
+        ? `${detectedPhone.slice(0, 4)} ${detectedPhone.slice(4, 7)} ${detectedPhone.slice(7)}`
+        : detectedPhone
+      const cmtNeed = (leadInterest || cleanMsg || 'Tư vấn âm thanh').slice(0, 75)
       sendAdminPushNotification({
         type: 'facebook_comment_phone',
-        title: `📞 Khách bình luận để lại SĐT: ${userName}`,
-        body: `${detectedPhone}${inferredProvince?.displayName ? ` (${inferredProvince.displayName})` : ''} · ${leadInterest} — "${cleanMsg.slice(0, 90)}"`,
+        title: '📞 Khách mới cần tư vấn',
+        body: [
+          `Tên: ${userName || 'Khách Facebook'}`,
+          `SĐT: ${prettyCmtPhone}`,
+          `Khu vực: ${inferredProvince?.displayName || 'Chưa rõ'}`,
+          `Nhu cầu: ${cmtNeed}`
+        ].join('\n'),
         url: '/admin/leads',
         tag: `fb-cmt-phone-${detectedPhone}`
       }).catch(() => {})

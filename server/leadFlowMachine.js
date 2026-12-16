@@ -800,8 +800,52 @@ export function evaluateAiHandoffAction({
 }
 
 /**
- * Phần D: Định dạng thông báo nhân sự đầy đủ 5 trường bắt buộc:
- * tên khách, SĐT, nhóm, khu vực, vấn đề/nhu cầu.
+ * Chuẩn hóa số điện thoại 10 số dễ đọc trên thông báo (vd: 0984259898 -> 0984 259 898)
+ */
+function formatPhonePretty(raw = '') {
+  const digits = String(raw || '').replace(/\D/g, '').replace(/^84/, '0')
+  if (/^0\d{9}$/.test(digits)) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
+  }
+  return String(raw || '').trim() || 'Chưa có'
+}
+
+/**
+ * Làm gọn nhu cầu khách hàng (loại bỏ các vế trùng lặp cách nhau bởi dấu ';')
+ */
+function buildCleanNeedText(van_de_hoac_nhu_cau = '', nhom_khach = '') {
+  const raw = String(van_de_hoac_nhu_cau || '').trim()
+  if (raw) {
+    const parts = raw
+      .split(/[;\n]+/)
+      .map(s => s.trim())
+      .filter(Boolean)
+    const unique = []
+    for (const p of parts) {
+      const low = p.toLowerCase()
+      const isDup = unique.some(u => {
+        const uLow = u.toLowerCase()
+        return uLow === low || uLow.includes(low) || low.includes(uLow)
+      })
+      if (!isDup) unique.push(p)
+      else {
+        // Giữ vế dài/rõ nghĩa hơn nếu bị trùng lồng nhau
+        const idx = unique.findIndex(u => low.includes(u.toLowerCase()))
+        if (idx >= 0 && p.length > unique[idx].length) unique[idx] = p
+      }
+    }
+    const joined = unique.join(', ')
+    if (joined) {
+      const cap = joined.charAt(0).toUpperCase() + joined.slice(1)
+      return cap.length > 78 ? `${cap.slice(0, 75).trim()}…` : cap
+    }
+  }
+  return LEAD_GROUP_LABELS[nhom_khach] || (nhom_khach || 'Tư vấn âm thanh')
+}
+
+/**
+ * Phần D: Định dạng thông báo nhân sự gọn đẹp 4 dòng chuẩn iOS/Android:
+ * Tên / SĐT / Khu vực / Nhu cầu.
  */
 export function formatStaffLeadAlert({
   customerName = 'Khách Facebook',
@@ -811,22 +855,22 @@ export function formatStaffLeadAlert({
   thiet_bi = '',
   van_de_hoac_nhu_cau = ''
 } = {}) {
-  const nhomLabel = LEAD_GROUP_LABELS[nhom_khach] || (nhom_khach || 'Chưa phân nhóm')
-  const areaLabel = (khu_vuc || '').trim() || 'Chưa rõ'
-  const gearLabel = (thiet_bi || '').trim()
-  const needLabel = (van_de_hoac_nhu_cau || '').trim() || 'Chưa rõ'
-  const parts = [
-    `Nhóm: ${nhomLabel}`,
+  const cleanName = String(customerName || '').trim() || 'Khách hàng'
+  const prettyPhone = formatPhonePretty(sdt)
+  const areaLabel = String(khu_vuc || '').trim() || 'Chưa rõ'
+  const needLabel = buildCleanNeedText(van_de_hoac_nhu_cau, nhom_khach)
+  const lines = [
+    `Tên: ${cleanName}`,
+    `SĐT: ${prettyPhone}`,
     `Khu vực: ${areaLabel}`,
-    gearLabel ? `Thiết bị: ${gearLabel}` : '',
-    `Nhu cầu/Lỗi: ${needLabel}`
-  ].filter(Boolean)
+    `Nhu cầu: ${needLabel}`
+  ]
   return {
     type: 'facebook_lead_phone',
-    title: `📞 Lead mới: ${customerName} · ${sdt}`,
-    body: parts.join(' | '),
+    title: '📞 Khách mới cần tư vấn',
+    body: lines.join('\n'),
     url: '/admin/leads',
-    tag: `fb-phone-${sdt}`
+    tag: `fb-phone-${String(sdt || '').replace(/\D/g, '') || 'new'}`
   }
 }
 

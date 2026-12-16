@@ -152,9 +152,9 @@ await runCase('2', 'Luồng Nhóm 1 đầy đủ & Luồng Nhóm 2 đầy đủ 
       assert.equal(res.phoneCaptured, '0984259898')
       assert.equal(res.reply, `${TEMPLATES.M19_DA_NHAN_SDT('0984259898')}${ZALO_LINK_BLOCK}`)
       const staffAlert = formatStaffLeadAlert(res.notifyStaff)
-      assert.ok(staffAlert.title.includes('Nguyễn Văn Nam') && staffAlert.title.includes('0984259898'))
-      assert.ok(staffAlert.body.includes('Vĩnh Phúc') && staffAlert.body.includes('Hú rít'))
-      log(`   -> Báo nhân sự: ${staffAlert.title} | ${staffAlert.body}`)
+      assert.ok(staffAlert.body.includes('Tên: Nguyễn Văn Nam') && staffAlert.body.includes('SĐT: 0984 259 898'))
+      assert.ok(staffAlert.body.includes('Khu vực: Vĩnh Yên, Vĩnh Phúc') && staffAlert.body.includes('Nhu cầu: Hú rít'))
+      log(`   -> Báo nhân sự: ${staffAlert.title}\n${staffAlert.body}`)
     } else if (i === 5) {
       assert.equal(state1, LEAD_FLOW_STATES.DA_CO_SDT)
       assert.equal(res.reply, TEMPLATES.M20_DA_CO_SDT_NHAN_TIEP)
