@@ -1476,14 +1476,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   }
 
   .adm-toolbar {
-    position: sticky;
-    top: calc(52px + env(safe-area-inset-top, 0px));
-    z-index: 35;
-    transform: translate3d(0, 0, 0);
-    backface-visibility: hidden;
+    position: static;
     background: #ffffff;
     border-bottom: 1px solid #edf1f6;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
     padding: 14px;
     gap: 10px;
     border-radius: 20px 20px 0 0;
@@ -1773,9 +1768,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   }
 
   .xsm-list-bar {
-    position: sticky;
+    position: fixed;
     top: calc(52px + env(safe-area-inset-top, 0px));
-    z-index: 35;
+    left: 0;
+    right: 0;
+    z-index: 55;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
     display: flex;
@@ -1787,6 +1784,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     border-top: none;
     border-bottom: 1px solid #edf1f6;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  /* Chừa đúng khoảng trống phía trên danh sách cho thanh .xsm-list-bar đang fixed (chống đè & hết rung trên iOS/Android) */
+  .adm-card:has(> .xsm-list-bar) {
+    padding-top: 106px;
   }
 
   .xsm-list-search-row {

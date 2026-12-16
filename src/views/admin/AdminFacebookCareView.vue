@@ -5329,11 +5329,16 @@ onBeforeUnmount(() => {
   padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Cụm ghim cố định đầu màn hình Mobile (Tiêu đề + Tìm kiếm + Bộ lọc — tách layer GPU chống rung khi vuốt) */
+/* Cụm ghim cố định đầu màn hình Mobile (position: fixed chống rung hoàn toàn trên iOS/Android) */
+.ms-inbox-view {
+  padding-top: calc(154px + env(safe-area-inset-top, 0px));
+}
 .ms-sticky-head {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 35;
+  left: 0;
+  right: 0;
+  z-index: 55;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   background: #ffffff;
