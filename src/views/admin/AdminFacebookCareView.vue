@@ -8,12 +8,12 @@
       <div v-show="!mobileChatActive" class="ms-inbox-view">
         <!-- Cụm tiêu đề + tìm kiếm + bộ lọc ghim cố định khi vuốt xuống -->
         <div class="ms-sticky-head">
-          <!-- Messenger Top Bar (Sạch gọn, chuẩn safe-area iPhone/Android) -->
+          <!-- Top Bar đồng bộ Xanh SM Teal -->
           <header class="ms-top-bar">
           <div class="ms-top-left">
             <div class="ms-top-title-group">
-              <h1 class="ms-messenger-title">Tin nhắn FB</h1>
               <span class="ms-live-pulse" title="Messenger Live"></span>
+              <h1 class="ms-messenger-title">Tin nhắn FB</h1>
             </div>
             <span class="ms-chats-count">{{ totalCustomersCount }} hội thoại</span>
           </div>
@@ -42,65 +42,69 @@
             <button
               type="button"
               class="ms-circle-btn"
-              @click="showCreate = !showCreate"
-              title="Thêm khách mới"
-            >
-              <AdminIcon name="plus" :size="18" />
-            </button>
-            <button
-              type="button"
-              class="ms-circle-btn"
               @click="switchTab('ANALYTICS')"
               title="Phân tích ROI Ads"
             >
               <AdminIcon name="trend-up" :size="17" />
             </button>
+            <button
+              type="button"
+              class="ms-circle-btn ms-circle-btn-primary"
+              @click="showCreate = !showCreate"
+              title="Thêm khách mới"
+            >
+              <AdminIcon name="plus" :size="18" />
+            </button>
           </div>
         </header>
 
-        <!-- Thanh tìm kiếm Messenger -->
+        <!-- Thanh tìm kiếm đồng bộ Xanh SM -->
         <div class="ms-search-wrap">
           <div class="ms-search-field">
-            <span class="ms-search-icon">🔍</span>
+            <span class="ms-search-icon"><AdminIcon name="search" :size="16" /></span>
             <input
               v-model="keyword"
               type="text"
               class="ms-search-input"
-              placeholder="Tìm kiếm đoạn chat, SĐT, nhu cầu..."
+              placeholder="Tìm tên khách, SĐT, nhu cầu..."
             />
             <button v-if="keyword" type="button" class="ms-search-clear" @click="keyword = ''">✕</button>
           </div>
         </div>
 
-        <!-- Bộ lọc Khu vực, Kênh & Trạng thái cuộn ngang mượt mà -->
+        <!-- Bộ lọc Khu vực, Kênh & Trạng thái đồng bộ Xanh SM Teal -->
         <div class="ms-filter-strip">
           <button
             type="button"
             :class="['ms-pill-chip', { active: selectedArea !== 'ALL' }]"
             @click="showAreaSheet = true"
           >
-            📍 {{ areaFilterLabel(selectedArea) }}<b v-if="selectedArea !== 'ALL'"> {{ totalFilteredCount }}</b>
+            <AdminIcon name="map-pin" :size="13" />
+            <span>{{ areaFilterLabel(selectedArea) }}</span>
+            <b v-if="selectedArea !== 'ALL'">{{ totalFilteredCount }}</b>
           </button>
           <button
             type="button"
             :class="['ms-pill-chip', { active: channelFilter === 'ALL' }]"
             @click="channelFilter = 'ALL'"
           >
-            Tất cả <b>{{ totalCustomersCount }}</b>
+            <span>Tất cả</span> <b>{{ totalCustomersCount }}</b>
           </button>
           <button
             type="button"
             :class="['ms-pill-chip', 'chip-msg', { active: channelFilter === 'MESSENGER' }]"
             @click="channelFilter = 'MESSENGER'"
           >
-            💬 Tin nhắn <b>{{ messengerCustomersCount }}</b>
+            <AdminIcon name="message" :size="13" />
+            <span>Tin nhắn</span> <b>{{ messengerCustomersCount }}</b>
           </button>
           <button
             type="button"
             :class="['ms-pill-chip', 'chip-cmt', { active: channelFilter === 'COMMENT' }]"
             @click="channelFilter = 'COMMENT'"
           >
-            📝 Bình luận <b>{{ commentCustomersCount }}</b>
+            <AdminIcon name="edit" :size="13" />
+            <span>Bình luận</span> <b>{{ commentCustomersCount }}</b>
           </button>
           <button
             v-for="item in statusOptions.slice(1)"
@@ -109,7 +113,7 @@
             :class="['ms-pill-chip', `chip-${item.key.toLowerCase()}`, { active: filter === item.key }]"
             @click="filter = (filter === item.key ? 'ALL' : item.key)"
           >
-            {{ item.label }} <b>{{ countForStatus(item.key) }}</b>
+            <span>{{ item.label }}</span> <b>{{ countForStatus(item.key) }}</b>
           </button>
           <button
             type="button"
@@ -117,7 +121,8 @@
             :class="{ 'has-ad': adFilter !== 'ALL' }"
             @click="showMobileFilterModal = true"
           >
-            ⚙️ Nguồn QC {{ adFilter !== 'ALL' ? '●' : '' }}
+            <AdminIcon name="filter" :size="13" />
+            <span>Nguồn QC{{ adFilter !== 'ALL' ? ' ●' : '' }}</span>
           </button>
         </div>
         </div>
@@ -150,15 +155,12 @@
             :class="['ms-thread-item', { active: selected?.id === c.id }, isCommentCustomer(c) ? 'is-cmt' : 'is-msg']"
             @click="onCustomerClick(c)"
           >
-            <!-- Avatar tròn có chấm online và icon kênh -->
+            <!-- Avatar vuông bo góc đồng bộ Khách CRM -->
             <div class="ms-thread-avatar-wrap">
-              <div class="ms-thread-avatar" :style="{ background: getAvatarGradient(c.customerName) }">
+              <div class="ms-thread-avatar">
                 {{ getInitials(c.customerName) }}
               </div>
-              <span class="ms-thread-online-dot"></span>
-              <span :class="['ms-thread-channel-icon', isCommentCustomer(c) ? 'icon-cmt' : 'icon-msg']">
-                {{ isCommentCustomer(c) ? '📝' : '💬' }}
-              </span>
+              <span :class="['ms-thread-channel-dot', isCommentCustomer(c) ? 'is-cmt' : 'is-msg']" :title="isCommentCustomer(c) ? 'Bình luận' : 'Tin nhắn'"></span>
             </div>
 
             <!-- Nội dung tóm tắt đoạn chat -->
@@ -169,12 +171,12 @@
               </div>
               <div class="ms-thread-snippet-line">
                 <span class="ms-thread-snippet" :class="{ 'is-demand': Boolean(c.interest) }">
-                  {{ c.interest ? `🎯 ${c.interest}` : formatSnippet(c) }}
+                  {{ c.interest || formatSnippet(c) }}
                 </span>
               </div>
               <div class="ms-thread-tags">
-                <span v-if="c.phone" class="tag-phone">📞 {{ c.phone }}</span>
-                <span v-if="c.province" class="tag-province">📍 {{ c.province }}</span>
+                <span v-if="c.phone" class="tag-phone"><AdminIcon name="phone" :size="11" /> {{ c.phone }}</span>
+                <span v-if="c.province" class="tag-province"><AdminIcon name="map-pin" :size="11" /> {{ c.province }}</span>
                 <span :class="['tag-status', c.status.toLowerCase()]">{{ labelFor(c.status) }}</span>
               </div>
             </div>
@@ -5442,7 +5444,9 @@ onBeforeUnmount(() => {
 
 /* Cụm ghim cố định đầu màn hình Mobile (position: fixed chống rung hoàn toàn trên iOS/Android) */
 .ms-inbox-view {
-  padding-top: calc(174px + env(safe-area-inset-top, 0px));
+  padding-top: calc(170px + env(safe-area-inset-top, 0px));
+  background: #f4f7f6;
+  min-height: 100vh;
 }
 .ms-sticky-head {
   position: fixed;
@@ -5453,10 +5457,11 @@ onBeforeUnmount(() => {
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   background: #ffffff;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  border-bottom: 1px solid #edf2f1;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-/* Header Top Bar chuẩn Messenger + Safe Area iPhone/Android */
+/* Header Top Bar đồng bộ Xanh SM Teal */
 .ms-top-bar {
   display: flex;
   align-items: center;
@@ -5467,35 +5472,37 @@ onBeforeUnmount(() => {
 .ms-top-left {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .ms-top-title-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .ms-messenger-logo {
   font-size: 1.45rem;
 }
 .ms-messenger-title {
-  font-size: 1.45rem;
+  font-size: 1.24rem;
   font-weight: 800;
-  color: #050505;
-  letter-spacing: -0.4px;
+  color: #0f172a;
+  letter-spacing: -0.3px;
   margin: 0;
 }
 .ms-live-pulse {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #31a24c;
-  box-shadow: 0 0 0 2.5px rgba(49, 162, 76, 0.25);
+  background: #00a88f;
+  box-shadow: 0 0 0 3px rgba(0, 168, 143, 0.22);
   display: inline-block;
+  flex-shrink: 0;
 }
 .ms-chats-count {
-  font-size: 0.78rem;
-  color: #65676b;
-  font-weight: 500;
+  font-size: 0.74rem;
+  color: #64748b;
+  font-weight: 600;
+  padding-left: 17px;
 }
 .ms-top-actions {
   display: flex;
@@ -5507,8 +5514,8 @@ onBeforeUnmount(() => {
   height: 36px;
   border-radius: 50%;
   border: none;
-  background: #f0f2f5;
-  color: #050505;
+  background: #f1f5f4;
+  color: #0f172a;
   font-size: 1.05rem;
   display: flex;
   align-items: center;
@@ -5517,9 +5524,17 @@ onBeforeUnmount(() => {
   position: relative;
   transition: background 0.15s, transform 0.1s;
 }
+.ms-circle-btn.ms-circle-btn-primary {
+  background: #00a88f;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 168, 143, 0.28);
+}
 .ms-circle-btn:active {
   transform: scale(0.92);
-  background: #e4e6eb;
+  background: #e2ebe9;
+}
+.ms-circle-btn.ms-circle-btn-primary:active {
+  background: #008f7a;
 }
 .ms-circle-btn.spin {
   animation: ms-spin 0.8s linear infinite;
@@ -5568,38 +5583,39 @@ onBeforeUnmount(() => {
 
 /* Search bar */
 .ms-search-wrap {
-  padding: 4px 16px 8px 16px;
+  padding: 2px 16px 8px 16px;
   background: #ffffff;
 }
 .ms-search-field {
   position: relative;
   display: flex;
   align-items: center;
-  background: #f0f2f5;
-  border-radius: 20px;
-  padding: 0 14px 0 36px;
-  height: 38px;
+  background: #f1f5f4;
+  border-radius: 999px;
+  padding: 0 14px 0 38px;
+  height: 40px;
 }
 .ms-search-icon {
   position: absolute;
-  left: 12px;
-  font-size: 0.95rem;
-  opacity: 0.55;
+  left: 13px;
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
 }
 .ms-search-input {
   width: 100%;
   border: none;
   background: transparent;
-  font-size: 0.9rem;
-  color: #050505;
+  font-size: 0.88rem;
+  color: #0f172a;
   outline: none;
 }
 .ms-search-input::placeholder {
-  color: #8a8d91;
+  color: #94a3b8;
 }
 .ms-search-clear {
   border: none;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(15, 23, 42, 0.18);
   color: #ffffff;
   border-radius: 50%;
   width: 18px;
@@ -5611,25 +5627,27 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-/* Filter Strip */
+/* Filter Strip đồng bộ Xanh SM Teal */
 .ms-filter-strip {
   display: flex;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  padding: 4px 16px 10px 16px;
-  gap: 6px;
+  padding: 2px 16px 10px 16px;
+  gap: 7px;
   background: #ffffff;
-  border-bottom: 1px solid #f0f2f5;
 }
 .ms-filter-strip::-webkit-scrollbar { display: none; }
 .ms-pill-chip {
   flex-shrink: 0;
-  padding: 6px 12px;
-  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 999px;
   border: none;
-  background: #f0f2f5;
-  color: #65676b;
+  background: #f1f5f4;
+  color: #475569;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -5637,18 +5655,18 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ms-pill-chip.active {
-  background: #0084ff;
+  background: #00a88f;
   color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 168, 143, 0.25);
 }
 .ms-pill-chip.active b {
   color: #ffffff;
 }
 .ms-pill-chip b {
   font-weight: 800;
-  margin-left: 2px;
 }
-.ms-pill-chip.chip-msg.active { background: #0084ff; }
-.ms-pill-chip.chip-cmt.active { background: #9333ea; }
+.ms-pill-chip.chip-msg.active { background: #00a88f; }
+.ms-pill-chip.chip-cmt.active { background: #0f766e; }
 .ms-pill-chip.chip-ad-filter.has-ad { background: #fef3c7; color: #b45309; }
 
 /* Mobile Create Form */
@@ -5717,67 +5735,59 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-/* Chat Threads List */
+/* Chat Threads List đồng bộ thẻ bo góc Xanh SM */
 .ms-chat-threads {
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  gap: 10px;
+  padding: 10px 12px 92px 12px;
+  background: #f4f7f6;
 }
 .ms-thread-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 13px 14px;
   background: #ffffff;
-  border-bottom: 1px solid #f6f7f9;
+  border-radius: 16px;
+  border: 1px solid #ebf1ef;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   cursor: pointer;
-  transition: background 0.12s;
+  transition: transform 0.12s, background 0.12s;
 }
 .ms-thread-item:active {
-  background: #f0f2f5;
+  transform: scale(0.99);
+  background: #f8fbfa;
 }
 .ms-thread-avatar-wrap {
   position: relative;
   flex-shrink: 0;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
 }
 .ms-thread-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  color: #ffffff;
-  font-size: 1.15rem;
-  font-weight: 700;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #e6f7f4;
+  color: #00796b;
+  font-size: 0.96rem;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-.ms-thread-online-dot {
+.ms-thread-channel-dot {
   position: absolute;
-  bottom: 1px;
-  right: 1px;
-  width: 14px;
-  height: 14px;
+  bottom: -2px;
+  right: -2px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  background: #31a24c;
   border: 2.5px solid #ffffff;
 }
-.ms-thread-channel-icon {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  font-size: 0.75rem;
-  background: #ffffff;
-  border-radius: 50%;
-  width: 18px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-}
+.ms-thread-channel-dot.is-msg { background: #00a88f; }
+.ms-thread-channel-dot.is-cmt { background: #f59e0b; }
 .ms-thread-content {
   flex: 1;
   min-width: 0;
@@ -5811,11 +5821,11 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ms-thread-snippet {
-  font-size: 0.84rem;
-  color: #65676b;
+  font-size: 0.82rem;
+  color: #64748b;
 }
 .ms-thread-snippet.is-demand {
-  color: #0284c7;
+  color: #0f766e;
   font-weight: 600;
 }
 .ms-thread-tags {
@@ -5823,28 +5833,35 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .tag-phone {
-  font-size: 0.72rem;
-  color: #059669;
-  font-weight: 600;
-  background: #ecfdf5;
-  padding: 1px 6px;
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.73rem;
+  color: #00796b;
+  font-weight: 700;
+  background: #e6f7f4;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 .tag-province {
-  font-size: 0.72rem;
-  color: #4b5563;
-  background: #f3f4f6;
-  padding: 1px 6px;
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.73rem;
+  color: #475569;
+  font-weight: 600;
+  background: #f1f5f4;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 .tag-status {
   font-size: 0.68rem;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
   text-transform: uppercase;
 }
 .tag-status.moi { background: #fee2e2; color: #dc2626; }
