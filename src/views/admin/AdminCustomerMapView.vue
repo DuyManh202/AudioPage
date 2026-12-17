@@ -6478,6 +6478,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 3px 10px rgba(0, 168, 143, 0.28);
 }
 .live-radar-bar {
+  pointer-events: auto;
   margin-top: 6px;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(0, 168, 143, 0.28);
