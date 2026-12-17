@@ -117,8 +117,18 @@
 
         <div class="xsm-filter-pills">
           <button
+            v-if="userCurrentProvince && sameProvinceLeadsCount > 0"
             type="button"
-            :class="['xsm-fpill', { active: selectedArea !== 'ALL' }]"
+            :class="['xsm-fpill', 'xsm-fpill-nearby', { active: selectedArea === userCurrentProvince }]"
+            @click="selectedArea = selectedArea === userCurrentProvince ? 'ALL' : userCurrentProvince"
+          >
+            <AdminIcon name="pin" :size="13" />
+            <span>{{ userCurrentProvince }}</span>
+            <b>{{ sameProvinceLeadsCount }}</b>
+          </button>
+          <button
+            type="button"
+            :class="['xsm-fpill', { active: selectedArea !== 'ALL' && selectedArea !== userCurrentProvince }]"
             @click="showAreaSheet = true"
           >
             <AdminIcon name="pin" :size="13" />
@@ -250,7 +260,10 @@
             </div>
 
             <div class="crm-m-id">
-              <strong class="crm-m-name">{{ lead.name }}</strong>
+              <div class="crm-m-name-row">
+                <strong class="crm-m-name">{{ lead.name }}</strong>
+                <span v-if="isSameProvinceAsUser(lead, userCurrentProvince)" class="crm-m-same-prov">Cùng tỉnh</span>
+              </div>
               <span class="crm-m-meta">
                 <span class="crm-m-phone">{{ formatDisplayPhone(lead.phone) }}</span>
                 <template v-if="lead.address"> · {{ shortArea(lead.address) }}</template>
@@ -645,13 +658,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAdminStore, isValidViMobilePhone } from '../../stores/adminStore'
 import { useAuthStore } from '../../stores/authStore'
 import { formatCurrency } from '../../utils/formatters'
 import { exportRowsToCsv } from '../../utils/csvExport'
-import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter, detectUserProvince, isSameProvinceAsUser } from '../../utils/customerArea'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 import { useApiDateFilter } from '../../composables/useApiDateFilter'
@@ -663,6 +676,12 @@ const authStore = useAuthStore()
 const isSuperAdmin = computed(() => authStore.currentUser?.role === 'SUPER_ADMIN')
 const showMobileDateFilter = ref(false)
 const selectedArea = ref('ALL')
+const userCurrentProvince = ref('')
+onMounted(() => {
+  detectUserProvince((prov) => {
+    userCurrentProvince.value = prov
+  })
+})
 const showAreaSheet = ref(false)
 const dateFilter = useApiDateFilter('/admin/leads', computed(() => adminStore.validLeads))
 const { fromDate, toDate, rows: dateRows, isActive: isDateActive, isLoading: isDateLoading, error: dateError, clearDates } = dateFilter
@@ -695,13 +714,25 @@ const LEAD_STATUS_ORDER = {
   HUY: 4
 }
 
+const sameProvinceLeadsCount = computed(() => {
+  if (!userCurrentProvince.value) return 0
+  return baseLeadsBeforeArea.value.filter(l => isSameProvinceAsUser(l, userCurrentProvince.value)).length
+})
+
 // Chỉ hiển thị các khách hàng có số điện thoại Việt Nam hợp lệ và đúng khu vực đã chọn
+// Tự động ưu tiên khách cùng tỉnh với vị trí GPS hiện tại (ví dụ Vĩnh Phúc cũ -> Phú Thọ) lên đầu trong từng nhóm trạng thái
 const visibleLeads = computed(() => {
   const filtered = baseLeadsBeforeArea.value.filter(l => matchesAreaFilter(l, selectedArea.value))
+  const myProv = userCurrentProvince.value
   return filtered.slice().sort((a, b) => {
     const rankA = LEAD_STATUS_ORDER[a.status] ?? 2
     const rankB = LEAD_STATUS_ORDER[b.status] ?? 2
     if (rankA !== rankB) return rankA - rankB
+    if (myProv) {
+      const sameA = isSameProvinceAsUser(a, myProv) ? 0 : 1
+      const sameB = isSameProvinceAsUser(b, myProv) ? 0 : 1
+      if (sameA !== sameB) return sameA - sameB
+    }
     const timeA = Date.parse(a.createdAt || '') || 0
     const timeB = Date.parse(b.createdAt || '') || 0
     return timeB - timeA
@@ -1842,5 +1873,31 @@ const submitLeadForm = async () => {
     width: 100%;
     justify-content: center;
   }
+}
+.crm-m-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.crm-m-same-prov {
+  flex-shrink: 0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #00796b;
+  background: #e6f7f4;
+  border: 1px solid rgba(0, 168, 143, 0.25);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.xsm-fpill-nearby {
+  background: #e6f7f4 !important;
+  color: #00796b !important;
+  border: 1px solid rgba(0, 168, 143, 0.28) !important;
+}
+.xsm-fpill-nearby.active {
+  background: #00a88f !important;
+  color: #ffffff !important;
+  border-color: #00a88f !important;
 }
 </style>

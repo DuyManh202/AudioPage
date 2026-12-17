@@ -594,7 +594,7 @@ import { useAdminStore } from '../../stores/adminStore'
 import { useAuthStore } from '../../stores/authStore'
 import { canAccess } from '../../utils/permissions'
 import { formatCurrency } from '../../utils/formatters'
-import { areaFilterLabel, buildAreaOptions, matchesAreaFilter } from '../../utils/customerArea'
+import { areaFilterLabel, buildAreaOptions, matchesAreaFilter, detectUserProvince, isSameProvinceAsUser } from '../../utils/customerArea'
 import AdminIcon from '../../components/admin/AdminIcon.vue'
 import AreaFilterSheet from '../../components/admin/AreaFilterSheet.vue'
 
@@ -606,6 +606,10 @@ const mobileQuickSearch = ref('')
 const markingLeadId = ref(null)
 const homeSelectedArea = ref('ALL')
 const showHomeAreaSheet = ref(false)
+const userCurrentProvince = ref('')
+detectUserProvince((prov) => {
+  userCurrentProvince.value = prov
+})
 
 const baseWaitingLeads = computed(() => {
   const valid = adminStore.validLeads || adminStore.leads || []
@@ -617,7 +621,15 @@ const homeAreaOptions = computed(() => buildAreaOptions(baseWaitingLeads.value))
 const homeAreaTotalCount = computed(() => baseWaitingLeads.value.length)
 
 const homeFilteredWaitingLeads = computed(() => {
-  return baseWaitingLeads.value.filter(l => matchesAreaFilter(l, homeSelectedArea.value))
+  const list = baseWaitingLeads.value.filter(l => matchesAreaFilter(l, homeSelectedArea.value))
+  const myProv = userCurrentProvince.value
+  if (!myProv) return list
+  return list.slice().sort((a, b) => {
+    const sameA = isSameProvinceAsUser(a, myProv) ? 0 : 1
+    const sameB = isSameProvinceAsUser(b, myProv) ? 0 : 1
+    if (sameA !== sameB) return sameA - sameB
+    return (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+  })
 })
 
 const homeFilteredWaitingCount = computed(() => homeFilteredWaitingLeads.value.length)
