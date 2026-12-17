@@ -117,10 +117,17 @@
 
         <div class="xsm-filter-pills">
           <button
+            type="button"
+            :class="['xsm-fpill', { active: leadSortMode === 'NEWEST_ALL' && selectedArea === 'ALL' }]"
+            @click="leadSortMode = 'NEWEST_ALL'; selectedArea = 'ALL'"
+          >
+            <span>Mới nhất</span>
+          </button>
+          <button
             v-if="userCurrentProvince && sameProvinceLeadsCount > 0"
             type="button"
-            :class="['xsm-fpill', 'xsm-fpill-nearby', { active: selectedArea === userCurrentProvince }]"
-            @click="selectedArea = selectedArea === userCurrentProvince ? 'ALL' : userCurrentProvince"
+            :class="['xsm-fpill', 'xsm-fpill-nearby', { active: leadSortMode === 'NEARBY_FIRST' || selectedArea === userCurrentProvince }]"
+            @click="leadSortMode = 'NEARBY_FIRST'; selectedArea = selectedArea === userCurrentProvince ? 'ALL' : userCurrentProvince"
           >
             <AdminIcon name="pin" :size="13" />
             <span>{{ userCurrentProvince }}</span>
@@ -209,6 +216,11 @@
               ✕
             </button>
           </div>
+
+          <select v-model="leadSortMode" class="adm-select-filter" aria-label="Thứ tự ưu tiên khách hàng">
+            <option value="NEARBY_FIRST">{{ userCurrentProvince ? `Ưu tiên cùng tỉnh (${userCurrentProvince})` : 'Ưu tiên cùng tỉnh (GPS)' }}</option>
+            <option value="NEWEST_ALL">Mới nhất toàn quốc</option>
+          </select>
 
           <select v-model="selectedArea" class="adm-select-filter" aria-label="Lọc theo khu vực khách hàng">
             <option value="ALL">Mọi khu vực ({{ leadAreaTotalCount }})</option>
@@ -676,6 +688,7 @@ const authStore = useAuthStore()
 const isSuperAdmin = computed(() => authStore.currentUser?.role === 'SUPER_ADMIN')
 const showMobileDateFilter = ref(false)
 const selectedArea = ref('ALL')
+const leadSortMode = ref('NEARBY_FIRST') // 'NEARBY_FIRST' | 'NEWEST_ALL'
 const userCurrentProvince = ref('')
 onMounted(() => {
   detectUserProvince((prov) => {
@@ -723,7 +736,7 @@ const sameProvinceLeadsCount = computed(() => {
 // Tự động ưu tiên khách cùng tỉnh với vị trí GPS hiện tại (ví dụ Vĩnh Phúc cũ -> Phú Thọ) lên đầu trong từng nhóm trạng thái
 const visibleLeads = computed(() => {
   const filtered = baseLeadsBeforeArea.value.filter(l => matchesAreaFilter(l, selectedArea.value))
-  const myProv = userCurrentProvince.value
+  const myProv = leadSortMode.value === 'NEARBY_FIRST' ? userCurrentProvince.value : ''
   return filtered.slice().sort((a, b) => {
     const rankA = LEAD_STATUS_ORDER[a.status] ?? 2
     const rankB = LEAD_STATUS_ORDER[b.status] ?? 2
