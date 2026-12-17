@@ -49,7 +49,13 @@ const route = useRoute()
 const productStore = useProductStore()
 const festiveStore = useFestiveStore()
 const cartStore = useCartStore()
-const isAdminRoute = computed(() => route.path.startsWith('/admin'))
+const isAdminRoute = computed(() => {
+  if (route.path.startsWith('/admin')) return true
+  if (typeof window !== 'undefined' && route.matched.length === 0 && window.location.pathname.startsWith('/admin')) {
+    return true
+  }
+  return false
+})
 
 onMounted(() => {
   productStore.refreshProducts()

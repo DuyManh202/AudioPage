@@ -542,11 +542,29 @@
       ]
     }
     </script>
+    <!-- Chống chớp giao diện web khách khi mở App Admin (chạy trước khi paint body) -->
+    <script>
+      if (typeof location !== 'undefined' && location.pathname.indexOf('/admin') === 0) {
+        document.documentElement.classList.add('is-admin-boot');
+      }
+    </script>
+    <style>
+      #admin-boot-shell { display: none; }
+      .is-admin-boot #public-boot-shell { display: none !important; }
+      .is-admin-boot #admin-boot-shell { display: flex !important; }
+      @keyframes taAdminSpin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body style="margin:0;background:#F4F7FB;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
     <div id="app">
-      <!-- Khung hiển thị tức thì đồng bộ màu nền trang (tối ưu FCP & Speed Index) -->
-      <div style="min-height:100vh;background:linear-gradient(180deg,#EBF3FF 0%,#F7FAFF 55%,#F4F7FB 100%);display:flex;flex-direction:column;">
+      <!-- Màn chờ tức thì riêng cho App Admin (0ms, không chớp trang bán hàng) -->
+      <div id="admin-boot-shell" style="min-height:100vh;background:#F4F7F6;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:24px;">
+        <img src="/favicon-192x192.png" alt="Tú Audio Admin" style="width:64px;height:64px;border-radius:18px;box-shadow:0 8px 24px rgba(0,168,143,0.22);" />
+        <div style="font-weight:800;font-size:18px;color:#0F172A;letter-spacing:-0.02em;">Tú Audio Admin</div>
+        <div style="width:26px;height:26px;border:3px solid rgba(0,168,143,0.2);border-top-color:#00A88F;border-radius:50%;animation:taAdminSpin 0.75s linear infinite;"></div>
+      </div>
+      <!-- Khung hiển thị tức thì đồng bộ màu nền trang bán hàng (tối ưu FCP & SEO) -->
+      <div id="public-boot-shell" style="min-height:100vh;background:linear-gradient(180deg,#EBF3FF 0%,#F7FAFF 55%,#F4F7FB 100%);display:flex;flex-direction:column;">
         <div style="height:40px;background:#0F172A;"></div>
         <div style="height:68px;background:#FFFFFF;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;padding:0 24px;">
           <span style="font-weight:800;font-size:18px;letter-spacing:0.04em;color:#0F172A;">TÚ AUDIO</span>
