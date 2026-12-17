@@ -260,7 +260,7 @@
 
       <!-- Thẻ Khách Hàng Tối Giản Chuẩn Xanh SM / Zalo (<= 768px) -->
       <div class="crm-m-list mobile-only">
-        <article v-for="lead in pagedLeads" :key="`m-${lead.id}`" class="crm-m-card">
+        <article v-for="lead in mobileLeads" :key="`m-${lead.id}`" class="crm-m-card">
           <!-- Hàng 1: Avatar + Tên + Thông tin 1 dòng + Trạng thái gọn góc phải -->
           <div class="crm-m-head">
             <div class="crm-m-avatar-wrap">
@@ -340,6 +340,15 @@
             </button>
           </div>
         </article>
+
+        <button
+          v-if="hasMoreMobileLeads"
+          type="button"
+          class="crm-m-load-more-btn"
+          @click="loadMoreMobileLeads"
+        >
+          Xem thêm {{ Math.min(30, visibleLeads.length - mobileLeads.length) }} khách (đang hiện {{ mobileLeads.length }} / {{ visibleLeads.length }})
+        </button>
 
         <div v-if="!isDateLoading && !dateError && visibleLeads.length === 0" class="adm-m-empty">
           Không có hồ sơ khách hàng nào phù hợp với bộ lọc hiện tại.
@@ -502,8 +511,8 @@
         </table>
       </div>
 
-      <!-- Thanh Phân Trang (Pagination Bar) Hiện Đại -->
-      <div v-if="visibleLeads.length > 0" class="adm-pagination-bar">
+      <!-- Thanh Phân Trang (Pagination Bar) Hiện Đại (Desktop) -->
+      <div v-if="visibleLeads.length > 0" class="adm-pagination-bar desktop-only">
         <div class="pagination-info">
           Hiển thị <strong>{{ paginationFrom }} - {{ paginationTo }}</strong> trong tổng số <strong>{{ visibleLeads.length }}</strong> khách hàng
         </div>
@@ -759,10 +768,18 @@ const closedRevenue = computed(() => {
     .reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0)
 })
 
-// Phân trang (Pagination)
+// Phân trang (Desktop) + Nút Xem thêm giống Facebook Care (Mobile)
 const currentPage = ref(1)
 const pageSize = ref(20)
-watch(selectedArea, () => { currentPage.value = 1 })
+const mobileVisibleCount = ref(30)
+watch([selectedArea, leadSortMode, () => adminStore.leadFilterStatus, () => adminStore.leadSearchKeyword], () => {
+  currentPage.value = 1
+  mobileVisibleCount.value = 30
+})
+
+const mobileLeads = computed(() => visibleLeads.value.slice(0, mobileVisibleCount.value))
+const hasMoreMobileLeads = computed(() => visibleLeads.value.length > mobileVisibleCount.value)
+const loadMoreMobileLeads = () => { mobileVisibleCount.value += 30 }
 
 const totalPages = computed(() => Math.max(1, Math.ceil(visibleLeads.value.length / pageSize.value)))
 
@@ -1912,5 +1929,22 @@ const submitLeadForm = async () => {
   background: #00a88f !important;
   color: #ffffff !important;
   border-color: #00a88f !important;
+}
+.crm-m-load-more-btn {
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 168, 143, 0.25);
+  background: #e6f7f4;
+  color: #00796b;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.crm-m-load-more-btn:active {
+  transform: scale(0.98);
+  background: #d2f2ec;
 }
 </style>
