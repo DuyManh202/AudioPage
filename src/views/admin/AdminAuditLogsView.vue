@@ -154,8 +154,47 @@
         </div>
       </div>
 
-      <!-- Bảng danh sách log -->
-      <div class="adm-table-wrap">
+      <!-- Danh sách thẻ nhật ký cho Mobile (Chuẩn Xanh SM, không tràn bảng) -->
+      <div class="audit-m-list mobile-only">
+        <div v-if="loading && !logs.length" class="adm-m-empty">
+          Đang tải lịch sử thao tác...
+        </div>
+        <div v-else-if="!filteredLogs.length" class="adm-m-empty">
+          Không tìm thấy bản ghi lịch sử nào phù hợp.
+        </div>
+        <article
+          v-for="log in filteredLogs"
+          :key="`m-log-${log.id}`"
+          class="audit-m-card"
+          @click="openDetailModal(log)"
+        >
+          <div class="audit-m-head">
+            <div class="log-user-avatar" :class="getAvatarClass(log.admin_role)">
+              {{ getInitials(log.admin_name || log.admin_username) }}
+            </div>
+            <div class="audit-m-who">
+              <strong class="audit-m-name">{{ log.admin_name || log.admin_username || 'Hệ thống' }}</strong>
+              <span class="audit-m-time">{{ formatTime(log.created_at) }} · {{ formatDate(log.created_at) }}</span>
+            </div>
+            <span :class="['action-tag', getActionTagClass(log.action_type)]">
+              {{ formatActionType(log.action_type) }}
+            </span>
+          </div>
+
+          <p class="audit-m-summary">{{ log.summary }}</p>
+
+          <div class="audit-m-foot">
+            <div class="audit-m-meta">
+              <span class="target-chip">{{ formatTargetType(log.target_type) }}</span>
+              <code v-if="log.ip_address" class="ip-code">{{ log.ip_address }}</code>
+            </div>
+            <span class="audit-m-detail-link">Chi tiết ›</span>
+          </div>
+        </article>
+      </div>
+
+      <!-- Bảng danh sách log (Desktop) -->
+      <div class="adm-table-wrap desktop-only">
         <table class="adm-table deep-audit-table">
           <thead>
             <tr>
@@ -1725,5 +1764,199 @@ const exportLogsCsv = () => {
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid #fca5a5;
+}
+
+.audit-m-list {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .adm-page {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .adm-page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .adm-page-title {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+  .adm-page-sub {
+    font-size: 0.78rem;
+    line-height: 1.4;
+    margin-top: 3px;
+  }
+  .adm-head-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .adm-head-actions .adm-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 9px 10px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .adm-head-actions .adm-btn-gold {
+    grid-column: 1 / -1;
+  }
+  .adm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .adm-kpi-card {
+    padding: 12px;
+    min-width: 0;
+  }
+  .adm-kpi-value {
+    font-size: 1.05rem;
+  }
+  .adm-kpi-meta {
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+  .deep-toolbar {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+  .adm-toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .adm-toolbar-row .adm-search-box {
+    width: 100%;
+    min-width: 0;
+  }
+  .filter-selects {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .filter-selects .adm-select-sm {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+  .filter-selects .adm-select-sm:first-child {
+    grid-column: 1 / -1;
+  }
+  .adm-toolbar-subrow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .date-range-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .date-range-filter .filter-label {
+    grid-column: 1 / -1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #475569;
+  }
+  .date-input-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .adm-date-input {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.78rem;
+  }
+  .btn-clear-date,
+  .btn-reset-filters {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    justify-content: center;
+    width: 100%;
+    padding: 8px 12px;
+  }
+  .audit-m-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: #f4f7f6;
+  }
+  .audit-m-card {
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #ebf1ef;
+    padding: 13px 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .audit-m-card:active {
+    background: #f8fbfa;
+  }
+  .audit-m-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .audit-m-who {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .audit-m-name {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .audit-m-time {
+    font-size: 0.72rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .audit-m-summary {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.45;
+    color: #1e293b;
+    background: #f8fafc;
+    padding: 8px 10px;
+    border-radius: 10px;
+    word-break: break-word;
+  }
+  .audit-m-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .audit-m-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .audit-m-detail-link {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #00a88f;
+    flex-shrink: 0;
+  }
 }
 </style>
