@@ -1767,6 +1767,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     display: none !important;
   }
 
+  .adm-page {
+    animation: none !important;
+    transform: none !important;
+  }
+
   .xsm-list-bar {
     position: fixed;
     top: calc(52px + env(safe-area-inset-top, 0px));

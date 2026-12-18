@@ -12,7 +12,8 @@
     <AppHeader v-if="!isAdminRoute" />
     <main :class="['main-content', { 'admin-mode': isAdminRoute }]">
       <router-view v-slot="{ Component }">
-        <Transition name="fade-slide" mode="out-in">
+        <component v-if="isAdminRoute" :is="Component" />
+        <Transition v-else name="fade-slide" mode="out-in">
           <component :is="Component" />
         </Transition>
       </router-view>

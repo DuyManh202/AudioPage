@@ -435,13 +435,9 @@
         </Transition>
       </Teleport>
 
-      <!-- Nội Dung Từng Phân Hệ -->
+      <!-- Nội Dung Từng Phân Hệ (chuyển tab tức thì chuẩn App Native, không rung/lệch header fixed) -->
       <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage, 'is-hero-bleed': isDashboardPage || isFacebookCarePage || isAiChatPage }]">
-        <router-view v-slot="{ Component }">
-          <Transition name="admin-fade" mode="out-in">
-            <component :is="Component" />
-          </Transition>
-        </router-view>
+        <router-view />
       </main>
 
       <!-- Thanh Điều Hướng Dưới Mobile (Gọn phẳng chuẩn Xanh SM, không che nội dung) -->
