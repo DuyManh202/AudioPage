@@ -132,8 +132,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const smtpUser = process.env.SMTP_USER || 'ndm2262002@gmail.com'
-    const smtpPass = (process.env.SMTP_PASS || 'wdrhecwomjsusjuq').replace(/\s+/g, '')
+    const smtpUser = process.env.SMTP_USER || 'phungtupv@gmail.com'
+    const smtpPass = (process.env.SMTP_PASS || 'giagprdddtopwcuu').replace(/\s+/g, '')
 
     await sendSmtp(
       {
