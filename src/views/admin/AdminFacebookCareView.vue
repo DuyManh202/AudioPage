@@ -5449,7 +5449,7 @@ onBeforeUnmount(() => {
 
 /* Cụm ghim cố định đầu màn hình Mobile (position: fixed chống rung hoàn toàn trên iOS/Android) */
 .ms-inbox-view {
-  padding-top: calc(170px + env(safe-area-inset-top, 0px));
+  padding-top: calc(170px + var(--safe-top, env(safe-area-inset-top, 0px)));
   background: #f4f7f6;
   min-height: 100vh;
 }
@@ -5471,7 +5471,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 8px 16px;
+  padding: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px))) 16px 8px 16px;
   background: #ffffff;
 }
 .ms-top-left {

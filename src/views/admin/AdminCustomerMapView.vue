@@ -3844,7 +3844,7 @@ onBeforeUnmount(() => {
   /* Khối tìm kiếm nổi trên đỉnh bản đồ (Top Floating Bar + Safe Area iPhone/Android) */
   .xanhsm-top-bar {
     position: absolute;
-    top: calc(12px + env(safe-area-inset-top, 0px));
+    top: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px)));
     left: 14px;
     right: 14px;
     z-index: 400;
@@ -6426,7 +6426,7 @@ onBeforeUnmount(() => {
     top: 0 !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(62px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
     height: auto !important;
   }
   .crm-modal-backdrop {

@@ -2278,8 +2278,8 @@ const handleLogout = async () => {
     z-index: 60;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
-    padding: env(safe-area-inset-top, 0px) 14px 0;
-    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding: var(--safe-top, env(safe-area-inset-top, 0px)) 14px 0;
+    height: calc(52px + var(--safe-top, env(safe-area-inset-top, 0px)));
     background: #ffffff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -2288,7 +2288,7 @@ const handleLogout = async () => {
   }
 
   .admin-shell:not(.is-mobile-immersive) .admin-main {
-    padding-top: calc(52px + env(safe-area-inset-top, 0px));
+    padding-top: calc(52px + var(--safe-top, env(safe-area-inset-top, 0px)));
   }
 
   .topbar-left {
@@ -2382,7 +2382,7 @@ const handleLogout = async () => {
   }
 
   .admin-viewport {
-    padding: 12px 14px calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 12px 14px calc(86px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
     background: #f2f5f8;
   }
 
@@ -2400,7 +2400,7 @@ const handleLogout = async () => {
 
   /* Thanh điều hướng dưới phẳng hiện đại (Xanh SM pill active, không che nội dung) */
   .admin-mobile-tabbar {
-    height: calc(62px + env(safe-area-inset-bottom, 0px));
+    height: calc(62px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
     background: #ffffff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

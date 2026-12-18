@@ -1082,7 +1082,7 @@ const getOrderStatusLabel = (st) => ({
     backface-visibility: hidden;
     background: linear-gradient(135deg, #00c2b9 0%, #009992 100%);
     color: #ffffff;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px;
+    padding: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px))) 16px 10px;
     box-shadow: 0 2px 10px rgba(0, 114, 109, 0.16);
   }
 
@@ -1093,7 +1093,7 @@ const getOrderStatusLabel = (st) => ({
     gap: 14px;
     background: linear-gradient(160deg, #009992 0%, #00827c 58%, #00726d 100%);
     color: #ffffff;
-    padding: calc(68px + env(safe-area-inset-top, 0px)) 16px 52px;
+    padding: calc(68px + var(--safe-top, env(safe-area-inset-top, 0px))) 16px 52px;
     border-radius: 0 0 28px 28px;
   }
 

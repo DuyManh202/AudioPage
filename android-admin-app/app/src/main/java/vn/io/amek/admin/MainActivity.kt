@@ -57,6 +57,14 @@ class MainActivity : AppCompatActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var lastBackPressedMs: Long = 0L
+    private var safeTopDp: Int = 0
+    private var safeBottomDp: Int = 0
+
+    private fun injectSafeAreaCss() {
+        if (!::webView.isInitialized) return
+        val js = "document.documentElement.style.setProperty('--safe-top','${safeTopDp}px');document.documentElement.style.setProperty('--safe-bottom','${safeBottomDp}px');"
+        webView.post { webView.evaluateJavascript(js, null) }
+    }
 
     private val pollExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -128,12 +136,17 @@ class MainActivity : AppCompatActivity() {
         insetsController.isAppearanceLightNavigationBars = true
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
-            val bars = windowInsets.getInsets(
+            val sysBars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.ime()
+                    WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val imeBars = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            safeTopDp = (sysBars.top / density).toInt()
+            safeBottomDp = (sysBars.bottom / density).toInt()
+            // Tràn viền 100% lên sát mép status bar (giống Xanh SM / Google Maps), chỉ đẩy lên khi mở bàn phím
+            view.setPadding(0, 0, 0, imeBars.bottom)
+            injectSafeAreaCss()
             WindowInsetsCompat.CONSUMED
         }
 
@@ -219,6 +232,7 @@ class MainActivity : AppCompatActivity() {
                 progressBar.visibility = View.GONE
                 swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
+                injectSafeAreaCss()
             }
 
             override fun onReceivedError(

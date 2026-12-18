@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.TuAudioAdmin" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#051A1E</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="colorPrimary">#1D4ED8</item>
-        <item name="colorPrimaryDark">#FFFFFF</item>
-        <item name="colorAccent">#D97706</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="colorPrimary">#00A88F</item>
+        <item name="colorPrimaryDark">@android:color/transparent</item>
+        <item name="colorAccent">#00A88F</item>
     </style>
 </resources>
