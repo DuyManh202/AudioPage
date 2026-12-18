@@ -1,5 +1,32 @@
 <template>
   <div :class="['admin-shell', { 'sidebar-collapsed': sidebarCollapsed, 'is-full-bleed-shell': isFullBleedPage, 'is-mobile-immersive': isMobileImmersiveTop }]">
+    <!-- Màn khởi động Xanh SM x Sóng Nhạc (hiện mượt 1 lần khi mở app, tự tan ra) -->
+    <Transition name="ta-splash-fade">
+      <div v-if="showLaunchSplash" class="ta-launch-splash" aria-hidden="true">
+        <div class="ta-splash-stage">
+          <span class="ta-ripple r1"></span>
+          <span class="ta-ripple r2"></span>
+          <span class="ta-ripple r3"></span>
+          <div class="ta-splash-logo-box">
+            <img src="/favicon-192x192.png" alt="Tú Audio" />
+          </div>
+        </div>
+        <div class="ta-splash-text">
+          <strong>TÚ AUDIO ADMIN</strong>
+          <span>Âm Thanh Chuẩn Phòng Hát</span>
+        </div>
+        <div class="ta-splash-eq">
+          <span class="b1"></span>
+          <span class="b2"></span>
+          <span class="b3"></span>
+          <span class="b4"></span>
+          <span class="b5"></span>
+          <span class="b6"></span>
+          <span class="b7"></span>
+        </div>
+      </div>
+    </Transition>
+
     <!-- Backdrop trên Mobile khi mở Drawer -->
     <Transition name="modal-fade">
       <div
@@ -798,6 +825,14 @@ const authStore = useAuthStore()
 const festiveStore = useFestiveStore()
 const mobileNavOpen = ref(false)
 const installModalOpen = ref(false)
+const alreadyShownSplash = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ta_admin_splash_done') === '1'
+const showLaunchSplash = ref(!alreadyShownSplash)
+if (!alreadyShownSplash && typeof window !== 'undefined') {
+  setTimeout(() => {
+    showLaunchSplash.value = false
+    try { sessionStorage.setItem('ta_admin_splash_done', '1') } catch {}
+  }, 950)
+}
 
 const openInstallModal = () => {
   mobileNavOpen.value = false
@@ -3272,6 +3307,117 @@ const handleLogout = async () => {
   color: #64748b;
   line-height: 1.4;
 }
+/* Màn khởi động Xanh SM x Sóng Nhạc */
+.ta-launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  min-height: 100dvh;
+  background: linear-gradient(160deg, #00c4b4 0%, #00a88f 52%, #007e72 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 24px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ta-splash-stage {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ta-ripple {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  animation: taSplashRipple 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.ta-ripple.r2 { animation-delay: 0.7s; border-color: rgba(255, 255, 255, 0.35); }
+.ta-ripple.r3 { animation-delay: 1.4s; border-color: rgba(255, 255, 255, 0.25); }
+.ta-splash-logo-box {
+  position: relative;
+  z-index: 2;
+  width: 82px;
+  height: 82px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 14px 36px rgba(0, 68, 60, 0.32);
+  animation: taSplashBeat 1.2s ease-in-out infinite;
+}
+.ta-splash-logo-box img {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+}
+.ta-splash-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #ffffff;
+  text-align: center;
+}
+.ta-splash-text strong {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.ta-splash-text span {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.88;
+  margin-top: 4px;
+  letter-spacing: 0.03em;
+}
+.ta-splash-eq {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+}
+.ta-splash-eq span {
+  width: 5px;
+  border-radius: 999px;
+  background: #ffffff;
+  transform-origin: bottom;
+  animation: taSplashEq 0.78s ease-in-out infinite;
+}
+.ta-splash-eq .b1 { height: 16px; animation-delay: 0s; }
+.ta-splash-eq .b2 { height: 26px; animation-duration: 0.68s; animation-delay: 0.12s; }
+.ta-splash-eq .b3 { height: 30px; animation-duration: 0.82s; animation-delay: 0.24s; }
+.ta-splash-eq .b4 { height: 22px; animation-duration: 0.64s; animation-delay: 0.08s; }
+.ta-splash-eq .b5 { height: 28px; animation-duration: 0.76s; animation-delay: 0.18s; }
+.ta-splash-eq .b6 { height: 20px; animation-duration: 0.72s; animation-delay: 0.3s; }
+.ta-splash-eq .b7 { height: 14px; animation-duration: 0.84s; animation-delay: 0.15s; }
+@keyframes taSplashRipple {
+  0% { transform: scale(0.86); opacity: 0.65; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+@keyframes taSplashBeat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes taSplashEq {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.72; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+.ta-splash-fade-leave-active {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.ta-splash-fade-leave-to {
+  opacity: 0;
+  transform: scale(1.04);
+}
+
 /* Chuyển tab Admin chỉ fade opacity (không dùng transform để không làm lệch position: fixed trên mobile) */
 .admin-fade-enter-active,
 .admin-fade-leave-active {
