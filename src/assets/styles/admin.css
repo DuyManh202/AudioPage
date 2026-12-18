@@ -1788,7 +1788,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
   /* Chừa đúng khoảng trống phía trên danh sách cho thanh .xsm-list-bar đang fixed (chống đè & hết rung trên iOS/Android) */
   .adm-card:has(> .xsm-list-bar) {
-    padding-top: 106px;
+    padding-top: 116px;
   }
 
   .xsm-list-search-row {

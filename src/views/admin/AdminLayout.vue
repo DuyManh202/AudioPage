@@ -438,7 +438,7 @@
       <!-- Nội Dung Từng Phân Hệ -->
       <main :class="['admin-viewport', { 'is-full-bleed': isFullBleedPage, 'is-hero-bleed': isDashboardPage || isFacebookCarePage || isAiChatPage }]">
         <router-view v-slot="{ Component }">
-          <Transition name="fade-slide" mode="out-in">
+          <Transition name="admin-fade" mode="out-in">
             <component :is="Component" />
           </Transition>
         </router-view>
@@ -3275,5 +3275,14 @@ const handleLogout = async () => {
   font-size: 11.5px;
   color: #64748b;
   line-height: 1.4;
+}
+/* Chuyển tab Admin chỉ fade opacity (không dùng transform để không làm lệch position: fixed trên mobile) */
+.admin-fade-enter-active,
+.admin-fade-leave-active {
+  transition: opacity 0.14s ease;
+}
+.admin-fade-enter-from,
+.admin-fade-leave-to {
+  opacity: 0;
 }
 </style>
