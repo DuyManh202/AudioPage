@@ -1359,7 +1359,15 @@ const handleDelete = async (id) => {
 
 @media (max-width: 920px) {
   .modal-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .modal-split > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sub-block-title {
+    color: #008f7a;
   }
 }
 
