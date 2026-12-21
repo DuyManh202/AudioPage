@@ -6372,7 +6372,7 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
     }
 
     const accountUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}`)
-    accountUrl.searchParams.set('fields', 'id,name,currency,account_status,balance,amount_spent,spend_cap,funding_source_details,min_billing_threshold,next_bill_date')
+    accountUrl.searchParams.set('fields', 'id,name,currency,account_status,balance,amount_spent,spend_cap,funding_source_details')
 
     const txUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/transactions`)
     txUrl.searchParams.set('limit', '50')
@@ -6417,8 +6417,8 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
         amountSpent: Math.round(Number(accJson.amount_spent || 0) / divisor),
         spendCap: Math.round(Number(accJson.spend_cap || 0) / divisor),
         fundingSource: accJson.funding_source_details?.display_string || '',
-        minBillingThreshold: Math.round(Number(accJson.min_billing_threshold?.amount || 0)),
-        nextBillDate: accJson.next_bill_date || ''
+        minBillingThreshold: 0,
+        nextBillDate: ''
       }
     }
 
