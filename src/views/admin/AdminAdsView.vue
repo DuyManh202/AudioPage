@@ -1,45 +1,15 @@
 <template>
   <div class="ads-page">
-    <!-- HEADER -->
-    <div class="ads-hero-head">
+    <!-- HEADER (Chỉ hiện gọn trên Desktop; Mobile vào thẳng Tab + Số liệu) -->
+    <div class="ads-hero-head desktop-only">
       <div class="ads-head-left">
-        <div class="ads-title-row">
-          <h1 class="ads-title">Quảng Cáo Meta Ads</h1>
-          <span v-if="metaStatus.ok" class="ads-conn-badge online">
-            <i class="conn-dot"></i>
-            Meta Live
-          </span>
-          <span v-else-if="metaStatus.error" class="ads-conn-badge offline">
-            <i class="conn-dot"></i>
-            Lỗi kết nối Meta
-          </span>
-        </div>
+        <h1 class="ads-title">Quảng Cáo Meta Ads</h1>
         <p class="ads-subtitle">
           Theo dõi chi tiết từng bài quảng cáo, biểu đồ theo ngày, tỷ lệ ra SĐT và khách hàng thực tế từ CRM.
         </p>
       </div>
 
       <div class="ads-head-actions">
-        <button
-          v-if="isSuperAdmin"
-          type="button"
-          class="ads-btn ghost"
-          @click="openTokenModal"
-        >
-          <AdminIcon name="settings" :size="15" />
-          <span class="btn-lbl-full">Token Meta</span>
-          <span class="btn-lbl-short">Token</span>
-        </button>
-        <button
-          type="button"
-          class="ads-btn ghost"
-          :disabled="autoMatchingBusy || busy"
-          @click="autoMatchAds"
-        >
-          <AdminIcon name="sync" :size="15" :class="{ spinning: autoMatchingBusy }" />
-          <span class="btn-lbl-full">{{ autoMatchingBusy ? 'Đang khớp...' : 'Khớp nguồn QC' }}</span>
-          <span class="btn-lbl-short">{{ autoMatchingBusy ? 'Khớp...' : 'Khớp QC' }}</span>
-        </button>
         <button
           type="button"
           class="ads-btn primary"
