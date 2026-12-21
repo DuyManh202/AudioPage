@@ -6374,23 +6374,18 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
     const accountUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}`)
     accountUrl.searchParams.set('fields', 'id,name,currency,account_status,balance,amount_spent,spend_cap,funding_source_details')
 
-    const txUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/transactions`)
-    txUrl.searchParams.set('limit', '50')
-
     const dailyUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/insights`)
     dailyUrl.searchParams.set('fields', 'date_start,date_stop,spend,impressions,reach,clicks,actions')
     dailyUrl.searchParams.set('date_preset', 'last_30d')
     dailyUrl.searchParams.set('time_increment', '1')
     dailyUrl.searchParams.set('limit', '35')
 
-    const [accRes, txRes, dailyRes] = await Promise.all([
+    const [accRes, dailyRes] = await Promise.all([
       fetch(accountUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) }),
-      fetch(txUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) }),
       fetch(dailyUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) })
     ])
-    const [accJson, txJson, dailyJson] = await Promise.all([
+    const [accJson, dailyJson] = await Promise.all([
       accRes.json().catch(() => ({})),
-      txRes.json().catch(() => ({})),
       dailyRes.json().catch(() => ({}))
     ])
 
@@ -6410,6 +6405,7 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
     if (accRes.ok && accJson?.id) {
       account = {
         id: accJson.id,
+        rawId: rawAccountId,
         name: accJson.name || '',
         currency,
         status: accJson.account_status,
@@ -6417,58 +6413,12 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
         amountSpent: Math.round(Number(accJson.amount_spent || 0) / divisor),
         spendCap: Math.round(Number(accJson.spend_cap || 0) / divisor),
         fundingSource: accJson.funding_source_details?.display_string || '',
-        minBillingThreshold: 0,
-        nextBillDate: ''
+        metaBillingUrl: `https://business.facebook.com/billing_hub/payment_activity?asset_id=${encodeURIComponent(rawAccountId)}`
       }
     }
 
-    const toVnDate = (ts) => {
-      if (!ts) return ''
-      const ms = typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : Date.parse(ts)
-      if (!Number.isFinite(ms)) return ''
-      const d = new Date(ms + 7 * 3600 * 1000)
-      return d.toISOString().slice(0, 10)
-    }
-
-    let transactions = []
-    let transactionsError = ''
-    if (txRes.ok && Array.isArray(txJson?.data)) {
-      const rawList = txJson.data
-      transactions = rawList.map((tx, idx) => {
-        const prevTx = rawList[idx + 1]
-        const txTimeMs = typeof tx.time === 'number' ? tx.time * 1000 : Date.parse(tx.time || '')
-        const amountRaw = Number(tx.provider_amount?.amount ?? tx.amount ?? 0)
-        const periodEnd = toVnDate(tx.billing_end_time || tx.time)
-        const periodStart = toVnDate(tx.billing_start_time || prevTx?.time || tx.time) || periodEnd
-        const st = String(tx.status || '').toLowerCase()
-        let statusLabel = 'Đang xử lý'
-        let statusKey = 'pending'
-        if (st.includes('completed') || st === 'paid' || st === 'success') {
-          statusLabel = 'Đã thanh toán'
-          statusKey = 'paid'
-        } else if (st.includes('fail') || st.includes('error') || st.includes('declined')) {
-          statusLabel = 'Thất bại'
-          statusKey = 'failed'
-        }
-        return {
-          id: tx.id || tx.invoice_id || `tx-${idx}`,
-          invoiceId: tx.invoice_id || '',
-          time: Number.isFinite(txTimeMs) ? new Date(txTimeMs).toISOString() : '',
-          date: toVnDate(tx.time),
-          amount: Math.round(amountRaw),
-          currency: tx.provider_amount?.currency || currency,
-          paymentMethod: tx.payment_option || tx.credential_id || account?.fundingSource || 'Thẻ / Ví điện tử',
-          chargeType: tx.charge_type || tx.billing_reason || '',
-          status: tx.status || '',
-          statusKey,
-          statusLabel,
-          periodStart,
-          periodEnd
-        }
-      })
-    } else if (!txRes.ok) {
-      transactionsError = txJson?.error?.message || `Meta không trả về danh sách giao dịch thẻ (HTTP ${txRes.status}).`
-    }
+    const transactions = []
+    const transactionsError = ''
 
     let dailySpend = []
     if (dailyRes.ok && Array.isArray(dailyJson?.data)) {

@@ -370,19 +370,47 @@
         </div>
 
         <div class="ads-kpi-card">
+          <span class="kpi-lbl">Tổng chi tiêu 30 ngày gần nhất</span>
+          <strong class="kpi-val val-spend">{{ formatMoney(billing30dTotalSpend) }}</strong>
+          <span class="kpi-sub">{{ billingDailySpend.length }} ngày có phát sinh chi phí</span>
+        </div>
+
+        <div class="ads-kpi-card">
           <span class="kpi-lbl">Hạn mức chi tiêu (Spend Cap)</span>
           <strong class="kpi-val">
             {{ (billingAccount?.spendCap || 0) > 0 ? formatMoney(billingAccount.spendCap) : 'Không giới hạn' }}
           </strong>
-          <span class="kpi-sub">Ngưỡng trừ thẻ: {{ (billingAccount?.minBillingThreshold || 0) > 0 ? formatMoney(billingAccount.minBillingThreshold) : 'Theo lịch Meta' }}</span>
+          <a
+            v-if="billingAccount?.metaBillingUrl"
+            :href="billingAccount.metaBillingUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="kpi-link"
+          >
+            Mở hóa đơn PDF trên Meta ↗
+          </a>
+          <span v-else class="kpi-sub">Theo cấu hình tài khoản Meta</span>
         </div>
+      </div>
 
-        <div class="ads-kpi-card">
-          <span class="kpi-lbl">Lần trừ tiền tiếp theo</span>
-          <strong class="kpi-val">
-            {{ billingAccount?.nextBillDate ? formatShortDate(billingAccount.nextBillDate.slice(0, 10)) : 'Theo ngưỡng' }}
-          </strong>
-          <span class="kpi-sub">{{ billingTransactions.length }} giao dịch gần nhất</span>
+      <!-- CÔNG CỤ ĐỐI CHIẾU KHOẢNG NGÀY TRỪ THẺ -->
+      <div class="billing-range-card">
+        <div class="billing-range-copy">
+          <strong>Đối chiếu nhanh theo đợt trừ thẻ</strong>
+          <p>Chọn khoảng ngày giữa 2 lần Facebook trừ thẻ để xem chính xác từng bài quảng cáo đã tiêu bao nhiêu tiền và chiếm bao nhiêu %.</p>
+        </div>
+        <div class="billing-range-controls">
+          <input type="date" v-model="billingFrom" aria-label="Từ ngày" />
+          <span>→</span>
+          <input type="date" v-model="billingTo" aria-label="Đến ngày" />
+          <button
+            type="button"
+            class="ads-btn primary sm"
+            :disabled="!billingFrom || !billingTo"
+            @click="openBillingBreakdown(billingFrom, billingTo, `Đối chiếu chi tiêu từ ${formatShortDate(billingFrom)} đến ${formatShortDate(billingTo)}`)"
+          >
+            Đối chiếu bài QC
+          </button>
         </div>
       </div>
 
@@ -878,6 +906,12 @@ const billingAccount = ref(null)
 const billingTransactions = ref([])
 const billingTxError = ref('')
 const billingDailySpend = ref([])
+const billingFrom = ref('')
+const billingTo = ref('')
+
+const billing30dTotalSpend = computed(() =>
+  billingDailySpend.value.reduce((sum, d) => sum + Number(d.spend || 0), 0)
+)
 
 const breakdownModal = ref({ open: false, since: '', until: '', title: '', tx: null })
 const breakdownBusy = ref(false)
@@ -1322,6 +1356,31 @@ onMounted(() => {
 .kpi-lbl { font-size: 0.76rem; font-weight: 600; color: #64748b; }
 .kpi-val { font-size: 1.32rem; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
 .kpi-sub { font-size: 0.76rem; color: #64748b; }
+.kpi-link { font-size: 0.78rem; font-weight: 700; color: #00897b; text-decoration: none; }
+.kpi-link:hover { text-decoration: underline; }
+
+.billing-range-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+.billing-range-copy strong { display: block; font-size: 0.9rem; color: #0f172a; }
+.billing-range-copy p { margin: 2px 0 0; font-size: 0.8rem; color: #64748b; }
+.billing-range-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.billing-range-controls input {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 0.82rem;
+}
 .text-teal { color: #00897b !important; }
 .text-amber { color: #d97706 !important; }
 .val-spend { color: #dc2626; font-weight: 800; }
