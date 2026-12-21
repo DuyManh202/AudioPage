@@ -27,7 +27,8 @@
           @click="openTokenModal"
         >
           <AdminIcon name="settings" :size="15" />
-          <span>Token Meta</span>
+          <span class="btn-lbl-full">Token Meta</span>
+          <span class="btn-lbl-short">Token</span>
         </button>
         <button
           type="button"
@@ -36,7 +37,8 @@
           @click="autoMatchAds"
         >
           <AdminIcon name="sync" :size="15" :class="{ spinning: autoMatchingBusy }" />
-          <span>{{ autoMatchingBusy ? 'Đang khớp...' : 'Khớp nguồn QC' }}</span>
+          <span class="btn-lbl-full">{{ autoMatchingBusy ? 'Đang khớp...' : 'Khớp nguồn QC' }}</span>
+          <span class="btn-lbl-short">{{ autoMatchingBusy ? 'Khớp...' : 'Khớp QC' }}</span>
         </button>
         <button
           type="button"
@@ -57,14 +59,16 @@
         :class="['ads-main-tab', { active: activeTab === 'PERFORMANCE' }]"
         @click="switchMainTab('PERFORMANCE')"
       >
-        Hiệu Quả Bài Quảng Cáo
+        <span class="btn-lbl-full">Hiệu Quả Bài Quảng Cáo</span>
+        <span class="btn-lbl-short">Hiệu quả QC</span>
       </button>
       <button
         type="button"
         :class="['ads-main-tab', { active: activeTab === 'BILLING' }]"
         @click="switchMainTab('BILLING')"
       >
-        Lịch Sử Thanh Toán &amp; Đối Chiếu
+        <span class="btn-lbl-full">Lịch Sử Thanh Toán &amp; Đối Chiếu</span>
+        <span class="btn-lbl-short">Thanh toán &amp; Hóa đơn</span>
       </button>
     </div>
 
@@ -513,7 +517,7 @@
           <span class="billing-sec-hint">Bấm vào từng ngày để xem ngày hôm đó tiền trừ vào những bài quảng cáo nào</span>
         </div>
 
-        <div class="ads-table-card">
+        <div class="ads-table-card desktop-only">
           <table class="ads-table billing-daily-table">
             <thead>
               <tr>
@@ -555,6 +559,38 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Mobile cards cho chi tiêu từng ngày -->
+        <div class="ads-mobile-list mobile-only">
+          <article
+            v-for="d in billingDailySpend"
+            :key="`m-day-${d.date}`"
+            class="ads-m-card compact"
+            @click="openBillingBreakdown(d.date, d.date, `Chi tiêu ngày ${formatShortDate(d.date)} (${formatMoney(d.spend)})`)"
+          >
+            <div class="ads-m-foot">
+              <strong style="font-size: 0.92rem; color: #0f172a;">Ngày {{ formatShortDate(d.date) }}</strong>
+              <strong class="val-spend" style="font-size: 0.96rem;">{{ formatMoney(d.spend) }}</strong>
+            </div>
+            <div class="ads-m-day-meta">
+              <span>{{ formatNumber(d.impressions) }} hiển thị</span>
+              <span>·</span>
+              <span><b>{{ d.messages }}</b> tin nhắn</span>
+              <span>·</span>
+              <span>{{ d.cpl > 0 ? formatMoney(d.cpl) + '/tin' : '—' }}</span>
+            </div>
+            <div class="ads-m-foot">
+              <small style="color: #64748b;">Xem tiền đã phân bổ vào bài nào</small>
+              <span class="ads-m-more">
+                Xem bài QC
+                <AdminIcon name="chevron-right" :size="14" />
+              </span>
+            </div>
+          </article>
+          <div v-if="!billingDailySpend.length" class="ads-m-empty">
+            {{ billingBusy ? 'Đang tải lịch sử thanh toán...' : 'Chưa có dữ liệu chi tiêu 30 ngày gần nhất.' }}
+          </div>
         </div>
       </section>
     </template>
@@ -2112,6 +2148,10 @@ onMounted(() => {
 .spinning { animation: spin 0.9s linear infinite; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
+.btn-lbl-short { display: none; }
+.ads-m-card.compact { gap: 8px; padding: 12px 14px; }
+.ads-m-day-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; color: #475569; }
+
 @media (max-width: 1120px) {
   .ads-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -2119,16 +2159,186 @@ onMounted(() => {
 @media (max-width: 768px) {
   .desktop-only { display: none; }
   .mobile-only { display: flex; }
-  .ads-main-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  .ads-main-tab { padding: 0 8px; font-size: 0.8rem; }
-  .ads-kpi-grid, .billing-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ads-kpi-card.highlight { grid-column: 1 / -1; }
-  .ads-search-box { width: 100%; min-width: 0; }
+  .btn-lbl-full { display: none; }
+  .btn-lbl-short { display: inline; }
+
+  .ads-page {
+    gap: 12px;
+    padding-bottom: 84px;
+  }
+
+  /* Đồng bộ 100% màu Xanh SM Teal trên Mobile */
+  .ads-btn.primary {
+    background: #00a88f;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 168, 143, 0.22);
+  }
+  .ads-pill.active {
+    background: #00a88f;
+    border-color: #00a88f;
+    color: #ffffff;
+  }
+  .ads-stab.active {
+    background: #00a88f;
+    border-color: #00a88f;
+    color: #ffffff;
+  }
+
+  /* Header gọn sạch trên Mobile: ẩn tiêu đề trùng topbar + dồn nút thành 1 hàng đều */
+  .ads-hero-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ads-title,
+  .ads-subtitle {
+    display: none;
+  }
+  .ads-head-left {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ads-head-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ads-head-actions .ads-btn {
+    height: 36px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+
+  /* Tab chính 1 dòng gọn gàng */
+  .ads-main-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: 14px;
+    background: #e6eeec;
+  }
+  .ads-main-tab {
+    height: 36px;
+    padding: 0 8px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    border-radius: 10px;
+  }
+  .ads-main-tab.active {
+    color: #00796b;
+  }
+
+  /* Thanh chọn thời gian vuốt ngang 1 hàng mượt như app */
+  .ads-period-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .ads-period-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 7px;
+  }
+  .ads-period-pills::-webkit-scrollbar { display: none; }
+  .ads-pill {
+    flex-shrink: 0;
+    height: 33px;
+    padding: 0 13px;
+    font-size: 0.8rem;
+  }
+
+  .ads-custom-date {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+    background: #ffffff;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+  }
+  .ads-custom-date input {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.78rem;
+  }
+
+  /* KPI Cards gọn đẹp 2 cột */
+  .ads-kpi-grid, .billing-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ads-kpi-card {
+    padding: 12px 13px;
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  }
+  .ads-kpi-card.highlight {
+    grid-column: 1 / -1;
+    padding: 15px 16px;
+  }
+  .kpi-val { font-size: 1.18rem; }
+  .ads-kpi-card.highlight .kpi-val { font-size: 1.48rem; }
+
+  /* Thanh lọc trạng thái + tìm kiếm */
+  .ads-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .ads-status-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ads-stab {
+    padding: 0 6px;
+    font-size: 0.76rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .ads-search-box {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+  }
+
+  /* Khung đối chiếu khoảng ngày trên mobile */
+  .billing-range-card {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .billing-range-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+  }
+  .billing-range-controls input {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.78rem;
+  }
+  .billing-range-controls .ads-btn {
+    grid-column: 1 / -1;
+    height: 36px;
+  }
+
   .detail-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .invoice-summary-grid { grid-template-columns: 1fr; }
   .creative-box { flex-direction: column; }
   .creative-media { width: 100%; height: 160px; }
   .ads-modal-backdrop { padding: 0; align-items: flex-end; }
   .ads-detail-modal { max-height: 92vh; border-radius: 22px 22px 0 0; }
+  .ads-modal-head { padding: 14px 16px; }
+  .ads-modal-body { padding: 14px 16px 24px; }
 }
 </style>
