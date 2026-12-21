@@ -2748,6 +2748,9 @@ const onVisible = () => { if (document.visibilityState === 'visible' && !busy.va
 onMounted(() => {
   checkIsMobile()
   window.addEventListener('resize', checkIsMobile)
+  if (route.query.adId) {
+    adFilter.value = String(route.query.adId)
+  }
   load(); loadAds(); loadAiQuota()
   // Chỉ tải lại toàn bộ danh sách khách khi fbVer đổi (qua /admin/sync-version mỗi 12s ở AdminLayout); dự phòng 60s nếu chưa có fbVer
   careTimer = setInterval(() => {

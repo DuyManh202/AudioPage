@@ -5589,16 +5589,25 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
     `).catch(() => {})
 
     const adsToken = await getMetaAdsAccessToken()
-    if (isFacebookAdsConfigured() && adsToken) {
+    const rawAccountId = String((await getSystemSetting('meta_ad_account_id', '')) || process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '').trim()
+    const version = process.env.META_GRAPH_VERSION || 'v19.0'
+    const metaStatus = {
+      configured: Boolean(rawAccountId && adsToken),
+      ok: false,
+      error: '',
+      errorCode: null,
+      accountId: rawAccountId ? `act_${rawAccountId}` : ''
+    }
+
+    if (rawAccountId && adsToken) {
       try {
-        const version = process.env.META_GRAPH_VERSION || 'v19.0'
-        const accountId = process.env.META_AD_ACCOUNT_ID.replace(/^act_/, '')
-        const url = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(accountId)}/ads`)
-        url.searchParams.set('fields', `id,name,status,effective_status,campaign{id,name},adset{id,name},${insightsField}{impressions,reach,clicks,spend,actions,action_values,cost_per_action_type}`)
+        const url = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/ads`)
+        url.searchParams.set('fields', `id,name,status,effective_status,created_time,updated_time,creative{id,thumbnail_url,image_url,title,body},campaign{id,name,objective,daily_budget,status},adset{id,name,daily_budget,lifetime_budget,optimization_goal,status},${insightsField}{impressions,reach,clicks,spend,actions,action_values,cost_per_action_type}`)
         url.searchParams.set('limit', '100')
         const response = await fetch(url, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(15000) })
         const payload = await response.json().catch(() => ({}))
         if (response.ok && Array.isArray(payload.data)) {
+          metaStatus.ok = true
           ads = payload.data.map(ad => {
             const insight = ad.insights?.data?.[0] || {}
             const rawStatus = String(ad.effective_status || ad.status || 'PAUSED').toUpperCase()
@@ -5659,9 +5668,20 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
               status: rawStatus,
               isMetaActive,
               statusLabel,
+              createdTime: ad.created_time || '',
+              updatedTime: ad.updated_time || '',
+              thumbnailUrl: ad.creative?.image_url || ad.creative?.thumbnail_url || '',
+              creativeTitle: ad.creative?.title || '',
+              creativeBody: ad.creative?.body || '',
               campaignId: ad.campaign?.id || '',
               campaignName: ad.campaign?.name || '',
+              campaignObjective: ad.campaign?.objective || '',
+              campaignBudget: Number(ad.campaign?.daily_budget || 0),
+              adsetId: ad.adset?.id || '',
               adsetName: ad.adset?.name || '',
+              adsetBudget: Number(ad.adset?.daily_budget || 0),
+              adsetLifetimeBudget: Number(ad.adset?.lifetime_budget || 0),
+              optimizationGoal: ad.adset?.optimization_goal || '',
               impressions: Number(insight.impressions || 0),
               reach: Number(insight.reach || 0),
               clicks: Number(insight.clicks || 0),
@@ -5672,10 +5692,17 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
               metaCpl
             }
           })
+        } else {
+          metaStatus.error = payload?.error?.message || `Meta Marketing API lỗi (${response.status})`
+          metaStatus.errorCode = payload?.error?.code || response.status
+          console.warn('[Meta Ads Analytics API Error]:', metaStatus.errorCode, metaStatus.error)
         }
       } catch (err) {
+        metaStatus.error = err.message || 'Không kết nối được Meta Marketing API.'
         console.warn('[Meta Ads Analytics Error]:', err.message)
       }
+    } else {
+      metaStatus.error = !rawAccountId ? 'Chưa cấu hình META_AD_ACCOUNT_ID.' : 'Chưa cấu hình META_ADS_ACCESS_TOKEN.'
     }
 
     const dbStats = await query(`
@@ -5901,8 +5928,20 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
       combinedAds.push({
         id: ad.id,
         name: ad.name,
+        createdTime: ad.createdTime || '',
+        updatedTime: ad.updatedTime || '',
+        thumbnailUrl: ad.thumbnailUrl || '',
+        creativeTitle: ad.creativeTitle || '',
+        creativeBody: ad.creativeBody || '',
         campaignId: ad.campaignId,
         campaignName: ad.campaignName,
+        campaignObjective: ad.campaignObjective || '',
+        campaignBudget: ad.campaignBudget || 0,
+        adsetId: ad.adsetId || '',
+        adsetName: ad.adsetName || '',
+        adsetBudget: ad.adsetBudget || 0,
+        adsetLifetimeBudget: ad.adsetLifetimeBudget || 0,
+        optimizationGoal: ad.optimizationGoal || '',
         objective,
         strategy,
         profit: Math.round(effectiveRevenue - spend),
@@ -6031,6 +6070,7 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
 
     const responsePayload = {
       success: true,
+      metaStatus,
       summary: {
         totalSpend,
         totalRevenue,
@@ -6059,6 +6099,250 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
     }
     adsAnalyticsCache.set(cacheKey, { ts: Date.now(), data: responsePayload })
     res.json(responsePayload)
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Chi tiết 1 quảng cáo Meta Ads (Creative, Adset, Biểu đồ theo ngày, Danh sách khách CRM)
+app.get('/api/v1/admin/facebook-ads/:adId/detail', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
+  try {
+    const adId = String(req.params.adId || '').trim()
+    if (!adId) return res.status(400).json({ success: false, message: 'Thiếu mã quảng cáo (adId).' })
+
+    const periodParam = String(req.query.period || '7d').toLowerCase()
+    const fromParam = String(req.query.from || '').trim()
+    const toParam = String(req.query.to || '').trim()
+    const isCustomDate = /^\d{4}-\d{2}-\d{2}$/.test(fromParam) && /^\d{4}-\d{2}-\d{2}$/.test(toParam)
+
+    let datePreset = 'last_7d'
+    let dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 6 DAY)"
+    if (periodParam === 'custom' && isCustomDate) {
+      datePreset = ''
+      dateSqlFilter = `AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= '${fromParam}' AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) <= '${toParam}'`
+    } else if (periodParam === 'today') {
+      datePreset = 'today'
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR))"
+    } else if (periodParam === 'yesterday') {
+      datePreset = 'yesterday'
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) = DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 1 DAY)"
+    } else if (periodParam === 'this_month') {
+      datePreset = 'this_month'
+      dateSqlFilter = "AND DATE_FORMAT(DATE_ADD(c.created_at, INTERVAL 7 HOUR), '%Y-%m') = DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR), '%Y-%m')"
+    } else if (periodParam === '30d' || periodParam === 'last_30d') {
+      datePreset = 'last_30d'
+      dateSqlFilter = "AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), INTERVAL 29 DAY)"
+    } else if (periodParam === 'maximum' || periodParam === 'all') {
+      datePreset = 'maximum'
+      dateSqlFilter = ''
+    }
+
+    const adsToken = await getMetaAdsAccessToken()
+    const version = process.env.META_GRAPH_VERSION || 'v19.0'
+    let metaAd = null
+    let dailyBreakdown = []
+    let metaError = ''
+
+    if (adsToken && /^\d+$/.test(adId)) {
+      try {
+        const adUrl = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(adId)}`)
+        adUrl.searchParams.set('fields', 'id,name,status,effective_status,created_time,updated_time,creative{id,name,title,body,thumbnail_url,image_url,effective_object_story_id},campaign{id,name,objective,daily_budget,lifetime_budget,status},adset{id,name,daily_budget,lifetime_budget,optimization_goal,billing_event,start_time,end_time,status,targeting}')
+
+        const dailyUrl = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(adId)}/insights`)
+        dailyUrl.searchParams.set('fields', 'date_start,date_stop,impressions,reach,clicks,spend,actions,action_values,cost_per_action_type')
+        dailyUrl.searchParams.set('time_increment', '1')
+        dailyUrl.searchParams.set('limit', '90')
+        if (datePreset) {
+          dailyUrl.searchParams.set('date_preset', datePreset)
+        } else if (isCustomDate) {
+          dailyUrl.searchParams.set('time_range', JSON.stringify({ since: fromParam, until: toParam }))
+        }
+
+        const [adRes, dailyRes] = await Promise.all([
+          fetch(adUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) }),
+          fetch(dailyUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) })
+        ])
+        const [adJson, dailyJson] = await Promise.all([
+          adRes.json().catch(() => ({})),
+          dailyRes.json().catch(() => ({}))
+        ])
+
+        if (adRes.ok && adJson?.id) {
+          metaAd = {
+            id: adJson.id,
+            name: adJson.name || '',
+            status: adJson.effective_status || adJson.status || 'PAUSED',
+            createdTime: adJson.created_time || '',
+            updatedTime: adJson.updated_time || '',
+            creative: {
+              id: adJson.creative?.id || '',
+              title: adJson.creative?.title || '',
+              body: adJson.creative?.body || '',
+              thumbnailUrl: adJson.creative?.image_url || adJson.creative?.thumbnail_url || '',
+              storyId: adJson.creative?.effective_object_story_id || ''
+            },
+            campaign: {
+              id: adJson.campaign?.id || '',
+              name: adJson.campaign?.name || '',
+              objective: adJson.campaign?.objective || '',
+              dailyBudget: Number(adJson.campaign?.daily_budget || 0),
+              lifetimeBudget: Number(adJson.campaign?.lifetime_budget || 0),
+              status: adJson.campaign?.status || ''
+            },
+            adset: {
+              id: adJson.adset?.id || '',
+              name: adJson.adset?.name || '',
+              dailyBudget: Number(adJson.adset?.daily_budget || 0),
+              lifetimeBudget: Number(adJson.adset?.lifetime_budget || 0),
+              optimizationGoal: adJson.adset?.optimization_goal || '',
+              billingEvent: adJson.adset?.billing_event || '',
+              startTime: adJson.adset?.start_time || '',
+              endTime: adJson.adset?.end_time || '',
+              status: adJson.adset?.status || '',
+              ageMin: adJson.adset?.targeting?.age_min || null,
+              ageMax: adJson.adset?.targeting?.age_max || null,
+              genders: adJson.adset?.targeting?.genders || []
+            }
+          }
+        } else if (adJson?.error?.message) {
+          metaError = adJson.error.message
+        }
+
+        if (dailyRes.ok && Array.isArray(dailyJson?.data)) {
+          dailyBreakdown = dailyJson.data.map(row => {
+            const spend = Number(row.spend || 0)
+            const impressions = Number(row.impressions || 0)
+            const reach = Number(row.reach || 0)
+            const clicks = Number(row.clicks || 0)
+            let messages = 0
+            let purchases = 0
+            let revenue = 0
+            if (Array.isArray(row.actions)) {
+              const m = row.actions.find(a =>
+                a.action_type === 'onsite_conversion.messaging_conversation_started_7d' ||
+                a.action_type === 'onsite_conversion.total_messaging_connection' ||
+                a.action_type === 'messaging_conversation_started_7d' ||
+                a.action_type?.includes('messaging') ||
+                a.action_type === 'lead'
+              )
+              if (m) messages = Number(m.value || 0)
+              const p = row.actions.find(a => a.action_type === 'omni_purchase' || a.action_type === 'purchase' || a.action_type === 'onsite_conversion.purchase')
+              if (p) purchases = Number(p.value || 0)
+            }
+            if (Array.isArray(row.action_values)) {
+              const v = row.action_values.find(a => a.action_type === 'omni_purchase' || a.action_type === 'purchase' || a.action_type === 'onsite_conversion.purchase')
+              if (v) revenue = Math.round(Number(v.value || 0))
+            }
+            return {
+              date: row.date_start,
+              spend,
+              impressions,
+              reach,
+              clicks,
+              ctr: impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : 0,
+              cpm: impressions > 0 ? Math.round((spend / impressions) * 1000) : 0,
+              cpc: clicks > 0 ? Math.round(spend / clicks) : 0,
+              messages,
+              cpl: messages > 0 && spend > 0 ? Math.round(spend / messages) : 0,
+              purchases,
+              revenue
+            }
+          })
+        }
+      } catch (err) {
+        metaError = err.message || 'Lỗi tải chi tiết từ Meta Graph API.'
+      }
+    }
+
+    const custResult = await query(
+      `SELECT c.id, c.customer_name, c.phone, c.province, c.address, c.interest, c.status,
+              c.assigned_to, c.last_message, c.created_at, c.updated_at
+       FROM facebook_care_customers c
+       WHERE c.source_ad_id = $1 ${dateSqlFilter}
+       ORDER BY c.created_at DESC
+       LIMIT 100`,
+      [adId]
+    )
+
+    const customers = (custResult.rows || []).map(r => ({
+      id: r.id,
+      customerName: r.customer_name || 'Khách Facebook',
+      phone: r.phone || '',
+      province: r.province || '',
+      address: r.address || '',
+      interest: r.interest || '',
+      status: r.status || 'MOI',
+      assignedTo: r.assigned_to || '',
+      lastMessage: r.last_message || '',
+      createdAt: r.created_at ? formatUtcIso(r.created_at) : '',
+      updatedAt: r.updated_at ? formatUtcIso(r.updated_at) : ''
+    }))
+
+    res.json({
+      success: true,
+      adId,
+      metaError,
+      metaAd,
+      dailyBreakdown,
+      customers
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Cập nhật & kiểm tra Meta Ads Access Token trực tiếp từ trang Admin
+app.post('/api/v1/admin/facebook-ads/token', authenticateAdmin, authorizeRoles('SUPER_ADMIN'), async (req, res) => {
+  try {
+    const token = String(req.body?.accessToken || '').trim()
+    const inputAccountId = String(req.body?.adAccountId || '').replace(/^act_/, '').trim()
+    if (!token || !token.startsWith('EAA')) {
+      return res.status(400).json({ success: false, message: 'Token Meta không hợp lệ (phải bắt đầu bằng EAA...).' })
+    }
+    const accountId = inputAccountId || String((await getSystemSetting('meta_ad_account_id', '')) || process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '').trim()
+    if (!accountId) {
+      return res.status(400).json({ success: false, message: 'Thiếu ID Tài khoản quảng cáo (Ad Account ID).' })
+    }
+    const version = process.env.META_GRAPH_VERSION || 'v19.0'
+    const verifyUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(accountId)}`)
+    verifyUrl.searchParams.set('fields', 'id,name,account_status,currency')
+    const verifyRes = await fetch(verifyUrl, { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(12000) })
+    const verifyJson = await verifyRes.json().catch(() => ({}))
+    if (!verifyRes.ok || !verifyJson?.id) {
+      return res.status(400).json({
+        success: false,
+        message: verifyJson?.error?.message || `Token không truy cập được tài khoản act_${accountId} (HTTP ${verifyRes.status}).`
+      })
+    }
+
+    await setSystemSetting('meta_ads_access_token', token)
+    if (inputAccountId) {
+      await setSystemSetting('meta_ad_account_id', inputAccountId)
+    }
+    cachedMetaAdsAccessToken = token
+    adsAnalyticsCache.clear()
+
+    await recordAuditLog({
+      admin: req.admin,
+      action: 'META_ADS_TOKEN_UPDATE',
+      actionType: 'UPDATE',
+      targetType: 'system_setting',
+      targetId: 'meta_ads_access_token',
+      summary: `Đã cập nhật Meta Ads Access Token cho tài khoản ${verifyJson.name || verifyJson.id}.`,
+      details: { accountId: verifyJson.id, accountName: verifyJson.name, currency: verifyJson.currency },
+      req
+    })
+
+    res.json({
+      success: true,
+      message: `Kết nối thành công tài khoản ${verifyJson.name || verifyJson.id}!`,
+      account: {
+        id: verifyJson.id,
+        name: verifyJson.name || '',
+        currency: verifyJson.currency || 'VND',
+        status: verifyJson.account_status
+      }
+    })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
   }

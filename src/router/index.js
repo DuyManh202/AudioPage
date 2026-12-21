@@ -103,6 +103,12 @@ const routes = [
         meta: { requiresAuth: true, menuKey: 'facebook-care' }
       },
       {
+        path: 'ads',
+        name: 'AdminAds',
+        component: () => import('../views/admin/AdminAdsView.vue'),
+        meta: { requiresAuth: true, menuKey: 'facebook-care' }
+      },
+      {
         path: 'customer-map',
         name: 'AdminCustomerMap',
         component: () => import('../views/admin/AdminCustomerMapView.vue'),

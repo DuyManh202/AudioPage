@@ -90,6 +90,16 @@
         </router-link>
 
         <router-link
+          v-if="can('facebook-care')"
+          to="/admin/ads"
+          class="nav-item"
+          @click="mobileNavOpen = false"
+        >
+          <AdminIcon name="dashboard" :size="18" />
+          <span class="nav-text">Quảng Cáo Meta Ads</span>
+        </router-link>
+
+        <router-link
           v-if="can('ai-chat')"
           to="/admin/ai-chat"
           class="nav-item"
@@ -542,6 +552,11 @@
               <!-- Lưới Dịch Vụ 3 Cột Icon Sạch Kiểu Xanh SM -->
               <div class="msheet-section-title">Tất cả phân hệ</div>
               <div class="msheet-tile-grid">
+                <router-link v-if="can('facebook-care')" to="/admin/ads" class="msheet-tile ms-blue" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico"><AdminIcon name="dashboard" :size="21" /></span>
+                  <span class="msheet-tile-name">Quảng cáo Ads</span>
+                </router-link>
+
                 <router-link v-if="can('work-schedule')" to="/admin/work-schedule" class="msheet-tile ms-teal" @click="closeMobileSheet">
                   <span class="msheet-tile-ico"><AdminIcon name="calendar" :size="21" /></span>
                   <span class="msheet-tile-name">Lịch hỗ trợ</span>
@@ -1244,6 +1259,7 @@ const currentRouteTitle = computed(() => {
   if (route.path.includes('festive-effects')) return 'Hiệu Ứng Lễ Hội'
   if (route.path.includes('work-schedule')) return 'Lịch Hỗ Trợ & Duyệt Hẹn'
   if (route.path.includes('facebook-care')) return 'Chăm Sóc Facebook Page'
+  if (route.path.includes('/admin/ads')) return 'Quảng Cáo Meta Ads'
   if (route.path.includes('customer-map')) return 'Bản Đồ Khách Hàng'
   if (route.path.includes('leads')) return 'Khách Tư Vấn & Lịch Thử Dàn'
   if (route.path.includes('orders')) return 'Quản Lý Đơn Đặt Mua Lẻ'
@@ -1261,6 +1277,7 @@ const mobileRouteTitle = computed(() => {
   if (route.path.includes('festive-effects')) return 'Hiệu ứng lễ hội'
   if (route.path.includes('work-schedule')) return 'Lịch hỗ trợ'
   if (route.path.includes('facebook-care')) return 'Facebook'
+  if (route.path.includes('/admin/ads')) return 'Quảng cáo Ads'
   if (route.path.includes('customer-map')) return 'Bản đồ khách'
   if (route.path.includes('leads')) return 'Khách CRM'
   if (route.path.includes('orders')) return 'Đơn mua lẻ'
