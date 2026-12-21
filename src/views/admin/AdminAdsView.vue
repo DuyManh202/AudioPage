@@ -41,13 +41,31 @@
         <button
           type="button"
           class="ads-btn primary"
-          :disabled="busy"
-          @click="loadAnalytics(true)"
+          :disabled="busy || billingBusy"
+          @click="refreshCurrentTab"
         >
-          <AdminIcon name="sync" :size="15" :class="{ spinning: busy }" />
-          <span>{{ busy ? 'Đang tải...' : 'Làm mới' }}</span>
+          <AdminIcon name="sync" :size="15" :class="{ spinning: busy || billingBusy }" />
+          <span>{{ (busy || billingBusy) ? 'Đang tải...' : 'Làm mới' }}</span>
         </button>
       </div>
+    </div>
+
+    <!-- THANH CHUYỂN TAB CHÍNH: HIỆU QUẢ QC vs LỊCH SỬ THANH TOÁN -->
+    <div class="ads-main-tabs">
+      <button
+        type="button"
+        :class="['ads-main-tab', { active: activeTab === 'PERFORMANCE' }]"
+        @click="switchMainTab('PERFORMANCE')"
+      >
+        Hiệu Quả Bài Quảng Cáo
+      </button>
+      <button
+        type="button"
+        :class="['ads-main-tab', { active: activeTab === 'BILLING' }]"
+        @click="switchMainTab('BILLING')"
+      >
+        Lịch Sử Thanh Toán &amp; Đối Chiếu
+      </button>
     </div>
 
     <!-- CẢNH BÁO KHI TOKEN META HẾT HẠN / LỖI -->
@@ -65,6 +83,8 @@
       </button>
     </div>
 
+    <!-- TAB 1: HIỆU QUẢ BÀI QUẢNG CÁO -->
+    <template v-if="activeTab === 'PERFORMANCE'">
     <!-- THANH CHỌN THỜI GIAN -->
     <div class="ads-period-bar">
       <div class="ads-period-pills">
@@ -331,6 +351,185 @@
         {{ busy ? 'Đang tải dữ liệu quảng cáo...' : 'Không có bài quảng cáo nào khớp bộ lọc.' }}
       </div>
     </div>
+    </template>
+
+    <!-- TAB 2: LỊCH SỬ THANH TOÁN & ĐỐI CHIẾU BÀI QC -->
+    <template v-else>
+      <!-- KPI TÀI KHOẢN THANH TOÁN -->
+      <div class="ads-kpi-grid billing-kpi-grid">
+        <div class="ads-kpi-card highlight">
+          <span class="kpi-lbl">Số dư đang nợ (Chưa trừ thẻ)</span>
+          <strong class="kpi-val">{{ formatMoney(billingAccount?.balance || 0) }}</strong>
+          <span class="kpi-sub">{{ billingAccount?.fundingSource || 'Phương thức thanh toán mặc định' }}</span>
+        </div>
+
+        <div class="ads-kpi-card">
+          <span class="kpi-lbl">Tổng đã chi toàn tài khoản</span>
+          <strong class="kpi-val">{{ formatMoney(billingAccount?.amountSpent || 0) }}</strong>
+          <span class="kpi-sub">{{ billingAccount?.name || metaStatus.accountId || 'Tài khoản QC Meta' }}</span>
+        </div>
+
+        <div class="ads-kpi-card">
+          <span class="kpi-lbl">Hạn mức chi tiêu (Spend Cap)</span>
+          <strong class="kpi-val">
+            {{ (billingAccount?.spendCap || 0) > 0 ? formatMoney(billingAccount.spendCap) : 'Không giới hạn' }}
+          </strong>
+          <span class="kpi-sub">Ngưỡng trừ thẻ: {{ (billingAccount?.minBillingThreshold || 0) > 0 ? formatMoney(billingAccount.minBillingThreshold) : 'Theo lịch Meta' }}</span>
+        </div>
+
+        <div class="ads-kpi-card">
+          <span class="kpi-lbl">Lần trừ tiền tiếp theo</span>
+          <strong class="kpi-val">
+            {{ billingAccount?.nextBillDate ? formatShortDate(billingAccount.nextBillDate.slice(0, 10)) : 'Theo ngưỡng' }}
+          </strong>
+          <span class="kpi-sub">{{ billingTransactions.length }} giao dịch gần nhất</span>
+        </div>
+      </div>
+
+      <!-- CẢNH BÁO NẾU META HẠN CHẾ QUYỀN ĐỌC GIAO DỊCH THẺ -->
+      <div v-if="billingTxError" class="billing-info-note">
+        <AdminIcon name="alert" :size="17" />
+        <div>
+          <strong>Meta hạn chế đọc danh sách hóa đơn thẻ trên Token hiện tại:</strong>
+          <span> {{ billingTxError }}</span>
+          <p>Anh vẫn có thể xem chính xác tiền đã chi cho từng bài QC theo từng ngày ở bảng bên dưới.</p>
+        </div>
+      </div>
+
+      <!-- DANH SÁCH GIAO DỊCH TRỪ TIỀN TỪ FACEBOOK -->
+      <section v-if="billingTransactions.length" class="billing-section">
+        <div class="billing-sec-head">
+          <h3>Lịch Sử Các Lần Facebook Trừ Tiền ({{ billingTransactions.length }})</h3>
+          <span class="billing-sec-hint">Bấm "Xem QC đã tiêu" để đối chiếu xem đợt trừ thẻ đó là tiền của bài quảng cáo nào</span>
+        </div>
+
+        <!-- Desktop table -->
+        <div class="ads-table-card desktop-only">
+          <table class="ads-table billing-table">
+            <thead>
+              <tr>
+                <th>Ngày Trừ Tiền</th>
+                <th>Kỳ Thanh Toán</th>
+                <th>Số Tiền Trừ</th>
+                <th>Phương Thức</th>
+                <th>Trạng Thái</th>
+                <th class="text-right">Đối Chiếu QC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="tx in billingTransactions"
+                :key="tx.id"
+                class="ads-row-clickable"
+                @click="openBillingBreakdown(tx.periodStart, tx.periodEnd, `Giao dịch ${formatMoney(tx.amount)} ngày ${formatShortDate(tx.date)}`, tx)"
+              >
+                <td>
+                  <div class="cell-stack">
+                    <strong>{{ formatDateTime(tx.time) || formatShortDate(tx.date) }}</strong>
+                    <small>Mã: {{ tx.invoiceId || tx.id }}</small>
+                  </div>
+                </td>
+                <td>{{ formatShortDate(tx.periodStart) }} → {{ formatShortDate(tx.periodEnd) }}</td>
+                <td><strong class="val-spend">{{ formatMoney(tx.amount) }}</strong></td>
+                <td>{{ tx.paymentMethod }}</td>
+                <td>
+                  <span :class="['tx-status-pill', `st-${tx.statusKey}`]">{{ tx.statusLabel }}</span>
+                </td>
+                <td class="text-right" @click.stop>
+                  <button
+                    type="button"
+                    class="ads-detail-btn"
+                    @click="openBillingBreakdown(tx.periodStart, tx.periodEnd, `Giao dịch ${formatMoney(tx.amount)} ngày ${formatShortDate(tx.date)}`, tx)"
+                  >
+                    <span>Xem QC đã tiêu</span>
+                    <AdminIcon name="chevron-right" :size="14" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile cards -->
+        <div class="ads-mobile-list mobile-only">
+          <article
+            v-for="tx in billingTransactions"
+            :key="`m-tx-${tx.id}`"
+            class="ads-m-card"
+            @click="openBillingBreakdown(tx.periodStart, tx.periodEnd, `Giao dịch ${formatMoney(tx.amount)} ngày ${formatShortDate(tx.date)}`, tx)"
+          >
+            <div class="ads-m-foot">
+              <strong class="val-spend" style="font-size: 1.05rem;">{{ formatMoney(tx.amount) }}</strong>
+              <span :class="['tx-status-pill', `st-${tx.statusKey}`]">{{ tx.statusLabel }}</span>
+            </div>
+            <div class="billing-m-meta">
+              <span>Trừ lúc: {{ formatDateTime(tx.time) || formatShortDate(tx.date) }}</span>
+              <span>Kỳ: {{ formatShortDate(tx.periodStart) }} → {{ formatShortDate(tx.periodEnd) }}</span>
+              <span>{{ tx.paymentMethod }}</span>
+            </div>
+            <div class="ads-m-foot">
+              <small style="color: #64748b;">Mã: {{ tx.invoiceId || tx.id }}</small>
+              <span class="ads-m-more">
+                Xem QC đã tiêu
+                <AdminIcon name="chevron-right" :size="14" />
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- CHI TIÊU THEO TỪNG NGÀY (30 NGÀY GẦN NHẤT) -->
+      <section class="billing-section">
+        <div class="billing-sec-head">
+          <h3>Chi Tiêu Thực Tế Theo Từng Ngày (30 Ngày Gần Nhất)</h3>
+          <span class="billing-sec-hint">Bấm vào từng ngày để xem ngày hôm đó tiền trừ vào những bài quảng cáo nào</span>
+        </div>
+
+        <div class="ads-table-card">
+          <table class="ads-table billing-daily-table">
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Tổng Tiền Đã Tiêu</th>
+                <th>Hiển Thị</th>
+                <th>Tin Nhắn</th>
+                <th>Giá / Tin</th>
+                <th class="text-right">Chi Tiết Bài QC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="d in billingDailySpend"
+                :key="d.date"
+                class="ads-row-clickable"
+                @click="openBillingBreakdown(d.date, d.date, `Chi tiêu ngày ${formatShortDate(d.date)} (${formatMoney(d.spend)})`)"
+              >
+                <td><strong>{{ formatShortDate(d.date) }}</strong></td>
+                <td><strong class="val-spend">{{ formatMoney(d.spend) }}</strong></td>
+                <td>{{ formatNumber(d.impressions) }}</td>
+                <td><strong>{{ d.messages }}</strong></td>
+                <td>{{ d.cpl > 0 ? formatMoney(d.cpl) : '—' }}</td>
+                <td class="text-right" @click.stop>
+                  <button
+                    type="button"
+                    class="ads-detail-btn"
+                    @click="openBillingBreakdown(d.date, d.date, `Chi tiêu ngày ${formatShortDate(d.date)} (${formatMoney(d.spend)})`)"
+                  >
+                    <span>Xem bài QC</span>
+                    <AdminIcon name="chevron-right" :size="14" />
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!billingDailySpend.length">
+                <td colspan="6" class="ads-empty-cell">
+                  {{ billingBusy ? 'Đang tải lịch sử thanh toán...' : 'Chưa có dữ liệu chi tiêu 30 ngày gần nhất.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </template>
 
     <!-- MODAL CHI TIẾT 1 BÀI QUẢNG CÁO -->
     <Teleport to="body">
@@ -528,6 +727,70 @@
       </div>
     </Teleport>
 
+    <!-- MODAL ĐỐI CHIẾU TIỀN TRỪ ĐÃ CHI CHO NHỮNG BÀI QC NÀO -->
+    <Teleport to="body">
+      <div v-if="breakdownModal.open" class="ads-modal-backdrop" @click.self="closeBillingBreakdown">
+        <div class="ads-detail-modal" role="dialog" aria-modal="true">
+          <div class="ads-modal-head">
+            <div class="ads-modal-title-wrap">
+              <h2>{{ breakdownModal.title }}</h2>
+              <p>
+                Khoảng đối chiếu: <strong>{{ formatShortDate(breakdownModal.since) }} → {{ formatShortDate(breakdownModal.until) }}</strong>
+                <template v-if="breakdownModal.tx"> · {{ breakdownModal.tx.paymentMethod }}</template>
+              </p>
+            </div>
+            <button type="button" class="ads-modal-close" @click="closeBillingBreakdown" aria-label="Đóng">
+              <AdminIcon name="x" :size="18" />
+            </button>
+          </div>
+
+          <div class="ads-modal-body">
+            <div v-if="breakdownBusy" class="detail-empty-box">
+              Đang đối chiếu chi tiêu từng bài quảng cáo từ Meta...
+            </div>
+            <div v-else-if="breakdownError" class="detail-empty-box" style="color: #b91c1c;">
+              {{ breakdownError }}
+            </div>
+            <template v-else>
+              <div class="breakdown-total-bar">
+                <span>Tổng chi tiêu tất cả bài QC trong kỳ này:</span>
+                <strong class="val-spend">{{ formatMoney(breakdownTotalSpend) }}</strong>
+              </div>
+
+              <div v-if="breakdownItems.length" class="breakdown-list">
+                <div v-for="item in breakdownItems" :key="item.adId" class="breakdown-row">
+                  <div class="breakdown-top">
+                    <div class="breakdown-name-col">
+                      <strong>{{ item.adName }}</strong>
+                      <small>{{ item.campaignName || item.adsetName || ('ID: ' + item.adId) }}</small>
+                    </div>
+                    <div class="breakdown-money-col">
+                      <strong class="val-spend">{{ formatMoney(item.spend) }}</strong>
+                      <span class="share-pill">{{ item.sharePercent }}%</span>
+                    </div>
+                  </div>
+
+                  <div class="breakdown-bar-track">
+                    <div class="breakdown-bar-fill" :style="{ width: `${Math.max(3, item.sharePercent)}%` }"></div>
+                  </div>
+
+                  <div class="breakdown-stats-row">
+                    <span>Hiển thị: <b>{{ formatNumber(item.impressions) }}</b></span>
+                    <span>Tin nhắn: <b>{{ item.messages }}</b></span>
+                    <span>Giá/tin: <b>{{ item.cpl > 0 ? formatMoney(item.cpl) : '—' }}</b></span>
+                    <span class="text-teal">SĐT CRM: <b>{{ item.phoneCustomers }}</b></span>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="detail-empty-box">
+                Không ghi nhận bài quảng cáo nào phát sinh chi tiêu trong khoảng ngày này.
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <!-- MODAL CẬP NHẬT META ADS TOKEN (SUPER ADMIN) -->
     <Teleport to="body">
       <div v-if="showTokenModal" class="ads-modal-backdrop" @click.self="showTokenModal = false">
@@ -599,6 +862,7 @@ const PERIOD_OPTIONS = [
   { key: 'maximum', label: 'Trọn đời' }
 ]
 
+const activeTab = ref('PERFORMANCE') // 'PERFORMANCE' | 'BILLING'
 const period = ref('7d')
 const showCustomDate = ref(false)
 const customFrom = ref('')
@@ -607,6 +871,19 @@ const busy = ref(false)
 const autoMatchingBusy = ref(false)
 const statusFilter = ref('ALL')
 const searchQuery = ref('')
+
+const billingBusy = ref(false)
+const billingLoaded = ref(false)
+const billingAccount = ref(null)
+const billingTransactions = ref([])
+const billingTxError = ref('')
+const billingDailySpend = ref([])
+
+const breakdownModal = ref({ open: false, since: '', until: '', title: '', tx: null })
+const breakdownBusy = ref(false)
+const breakdownError = ref('')
+const breakdownTotalSpend = ref(0)
+const breakdownItems = ref([])
 
 const ads = ref([])
 const summary = ref({
@@ -802,6 +1079,62 @@ async function saveMetaToken() {
   } finally {
     tokenSaving.value = false
   }
+}
+
+function switchMainTab(tab) {
+  activeTab.value = tab
+  if (tab === 'BILLING' && !billingLoaded.value) {
+    loadBilling()
+  }
+}
+
+function refreshCurrentTab() {
+  if (activeTab.value === 'BILLING') {
+    loadBilling()
+  } else {
+    loadAnalytics(true)
+  }
+}
+
+async function loadBilling() {
+  billingBusy.value = true
+  try {
+    const res = await apiRequest('/admin/facebook-ads/billing')
+    billingLoaded.value = true
+    billingAccount.value = res.account || null
+    billingTransactions.value = res.transactions || []
+    billingTxError.value = res.transactionsError || ''
+    billingDailySpend.value = res.dailySpend || []
+    if (res.metaStatus) {
+      metaStatus.value = res.metaStatus
+    }
+  } catch (err) {
+    adminStore.showNotice({ type: 'error', message: err.message || 'Không tải được lịch sử thanh toán Meta.' })
+  } finally {
+    billingBusy.value = false
+  }
+}
+
+async function openBillingBreakdown(since, until, title, tx = null) {
+  if (!since || !until) return
+  breakdownModal.value = { open: true, since, until, title, tx }
+  breakdownBusy.value = true
+  breakdownError.value = ''
+  breakdownItems.value = []
+  breakdownTotalSpend.value = 0
+  try {
+    const res = await apiRequest(`/admin/facebook-ads/billing/breakdown?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`)
+    breakdownTotalSpend.value = res.totalSpend || 0
+    breakdownItems.value = res.items || []
+  } catch (err) {
+    breakdownError.value = err.message || 'Không đối chiếu được chi tiêu bài quảng cáo.'
+  } finally {
+    breakdownBusy.value = false
+  }
+}
+
+function closeBillingBreakdown() {
+  breakdownModal.value.open = false
 }
 
 onMounted(() => {
@@ -1411,6 +1744,122 @@ onMounted(() => {
   gap: 8px;
 }
 
+.ads-main-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e2e8f0;
+  align-self: flex-start;
+}
+.ads-main-tab {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.ads-main-tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.billing-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.billing-info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 0.83rem;
+}
+.billing-info-note p { margin: 4px 0 0; color: #3b82f6; font-size: 0.8rem; }
+
+.billing-section { display: flex; flex-direction: column; gap: 10px; }
+.billing-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.billing-sec-head h3 { margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a; }
+.billing-sec-hint { font-size: 0.8rem; color: #64748b; }
+.billing-table, .billing-daily-table { min-width: 680px; }
+.billing-m-meta { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: #475569; }
+
+.tx-status-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.tx-status-pill.st-paid { background: #ecfdf5; color: #047857; }
+.tx-status-pill.st-failed { background: #fef2f2; color: #b91c1c; }
+.tx-status-pill.st-pending { background: #fffbeb; color: #b45309; }
+
+.breakdown-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.88rem;
+  color: #334155;
+}
+.breakdown-list { display: flex; flex-direction: column; gap: 10px; }
+.breakdown-row {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.breakdown-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.breakdown-name-col { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.breakdown-name-col strong { font-size: 0.88rem; color: #0f172a; }
+.breakdown-name-col small { font-size: 0.75rem; color: #64748b; }
+.breakdown-money-col { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.share-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6f7f4;
+  color: #006b5c;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.breakdown-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+.breakdown-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00a88f 0%, #006b5c 100%);
+}
+.breakdown-stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
 .spinning { animation: spin 0.9s linear infinite; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
@@ -1421,7 +1870,9 @@ onMounted(() => {
 @media (max-width: 768px) {
   .desktop-only { display: none; }
   .mobile-only { display: flex; }
-  .ads-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ads-main-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .ads-main-tab { padding: 0 8px; font-size: 0.8rem; }
+  .ads-kpi-grid, .billing-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ads-kpi-card.highlight { grid-column: 1 / -1; }
   .ads-search-box { width: 100%; min-width: 0; }
   .detail-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

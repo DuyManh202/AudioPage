@@ -6348,6 +6348,269 @@ app.post('/api/v1/admin/facebook-ads/token', authenticateAdmin, authorizeRoles('
   }
 })
 
+// Lịch sử thanh toán tiền quảng cáo Meta Ads (Số dư nợ, giao dịch trừ thẻ & chi tiêu theo ngày)
+app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
+  try {
+    const adsToken = await getMetaAdsAccessToken()
+    const rawAccountId = String((await getSystemSetting('meta_ad_account_id', '')) || process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '').trim()
+    const version = process.env.META_GRAPH_VERSION || 'v19.0'
+
+    if (!rawAccountId || !adsToken) {
+      return res.json({
+        success: true,
+        metaStatus: {
+          configured: false,
+          ok: false,
+          error: !rawAccountId ? 'Chưa cấu hình META_AD_ACCOUNT_ID.' : 'Chưa cấu hình META_ADS_ACCESS_TOKEN.',
+          accountId: rawAccountId ? `act_${rawAccountId}` : ''
+        },
+        account: null,
+        transactions: [],
+        transactionsError: '',
+        dailySpend: []
+      })
+    }
+
+    const accountUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}`)
+    accountUrl.searchParams.set('fields', 'id,name,currency,account_status,balance,amount_spent,spend_cap,funding_source_details,min_billing_threshold,next_bill_date')
+
+    const txUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/transactions`)
+    txUrl.searchParams.set('limit', '50')
+
+    const dailyUrl = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/insights`)
+    dailyUrl.searchParams.set('fields', 'date_start,date_stop,spend,impressions,reach,clicks,actions')
+    dailyUrl.searchParams.set('date_preset', 'last_30d')
+    dailyUrl.searchParams.set('time_increment', '1')
+    dailyUrl.searchParams.set('limit', '35')
+
+    const [accRes, txRes, dailyRes] = await Promise.all([
+      fetch(accountUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) }),
+      fetch(txUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) }),
+      fetch(dailyUrl, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(12000) })
+    ])
+    const [accJson, txJson, dailyJson] = await Promise.all([
+      accRes.json().catch(() => ({})),
+      txRes.json().catch(() => ({})),
+      dailyRes.json().catch(() => ({}))
+    ])
+
+    const metaStatus = {
+      configured: true,
+      ok: Boolean(accRes.ok && accJson?.id),
+      error: !accRes.ok ? (accJson?.error?.message || `Meta API lỗi (${accRes.status})`) : '',
+      errorCode: !accRes.ok ? (accJson?.error?.code || accRes.status) : null,
+      accountId: `act_${rawAccountId}`
+    }
+
+    const currency = String(accJson?.currency || 'VND').toUpperCase()
+    const ZERO_DECIMAL = new Set(['VND', 'JPY', 'KRW', 'CLP', 'ISK', 'PYG', 'UGX'])
+    const divisor = ZERO_DECIMAL.has(currency) ? 1 : 100
+
+    let account = null
+    if (accRes.ok && accJson?.id) {
+      account = {
+        id: accJson.id,
+        name: accJson.name || '',
+        currency,
+        status: accJson.account_status,
+        balance: Math.round(Number(accJson.balance || 0) / divisor),
+        amountSpent: Math.round(Number(accJson.amount_spent || 0) / divisor),
+        spendCap: Math.round(Number(accJson.spend_cap || 0) / divisor),
+        fundingSource: accJson.funding_source_details?.display_string || '',
+        minBillingThreshold: Math.round(Number(accJson.min_billing_threshold?.amount || 0)),
+        nextBillDate: accJson.next_bill_date || ''
+      }
+    }
+
+    const toVnDate = (ts) => {
+      if (!ts) return ''
+      const ms = typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : Date.parse(ts)
+      if (!Number.isFinite(ms)) return ''
+      const d = new Date(ms + 7 * 3600 * 1000)
+      return d.toISOString().slice(0, 10)
+    }
+
+    let transactions = []
+    let transactionsError = ''
+    if (txRes.ok && Array.isArray(txJson?.data)) {
+      const rawList = txJson.data
+      transactions = rawList.map((tx, idx) => {
+        const prevTx = rawList[idx + 1]
+        const txTimeMs = typeof tx.time === 'number' ? tx.time * 1000 : Date.parse(tx.time || '')
+        const amountRaw = Number(tx.provider_amount?.amount ?? tx.amount ?? 0)
+        const periodEnd = toVnDate(tx.billing_end_time || tx.time)
+        const periodStart = toVnDate(tx.billing_start_time || prevTx?.time || tx.time) || periodEnd
+        const st = String(tx.status || '').toLowerCase()
+        let statusLabel = 'Đang xử lý'
+        let statusKey = 'pending'
+        if (st.includes('completed') || st === 'paid' || st === 'success') {
+          statusLabel = 'Đã thanh toán'
+          statusKey = 'paid'
+        } else if (st.includes('fail') || st.includes('error') || st.includes('declined')) {
+          statusLabel = 'Thất bại'
+          statusKey = 'failed'
+        }
+        return {
+          id: tx.id || tx.invoice_id || `tx-${idx}`,
+          invoiceId: tx.invoice_id || '',
+          time: Number.isFinite(txTimeMs) ? new Date(txTimeMs).toISOString() : '',
+          date: toVnDate(tx.time),
+          amount: Math.round(amountRaw),
+          currency: tx.provider_amount?.currency || currency,
+          paymentMethod: tx.payment_option || tx.credential_id || account?.fundingSource || 'Thẻ / Ví điện tử',
+          chargeType: tx.charge_type || tx.billing_reason || '',
+          status: tx.status || '',
+          statusKey,
+          statusLabel,
+          periodStart,
+          periodEnd
+        }
+      })
+    } else if (!txRes.ok) {
+      transactionsError = txJson?.error?.message || `Meta không trả về danh sách giao dịch thẻ (HTTP ${txRes.status}).`
+    }
+
+    let dailySpend = []
+    if (dailyRes.ok && Array.isArray(dailyJson?.data)) {
+      dailySpend = dailyJson.data.map(row => {
+        let messages = 0
+        if (Array.isArray(row.actions)) {
+          const m = row.actions.find(a =>
+            a.action_type === 'onsite_conversion.messaging_conversation_started_7d' ||
+            a.action_type === 'onsite_conversion.total_messaging_connection' ||
+            a.action_type === 'messaging_conversation_started_7d' ||
+            a.action_type?.includes('messaging') ||
+            a.action_type === 'lead'
+          )
+          if (m) messages = Number(m.value || 0)
+        }
+        const spend = Math.round(Number(row.spend || 0))
+        return {
+          date: row.date_start,
+          spend,
+          impressions: Number(row.impressions || 0),
+          reach: Number(row.reach || 0),
+          clicks: Number(row.clicks || 0),
+          messages,
+          cpl: messages > 0 && spend > 0 ? Math.round(spend / messages) : 0
+        }
+      }).reverse()
+    }
+
+    res.json({
+      success: true,
+      metaStatus,
+      account,
+      transactions,
+      transactionsError,
+      dailySpend
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Đối chiếu chi tiết từng bài quảng cáo đã tiêu bao nhiêu tiền trong một khoảng ngày / đợt thanh toán
+app.get('/api/v1/admin/facebook-ads/billing/breakdown', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
+  try {
+    const since = String(req.query.since || '').trim()
+    const until = String(req.query.until || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+      return res.status(400).json({ success: false, message: 'Khoảng ngày đối chiếu không hợp lệ (YYYY-MM-DD).' })
+    }
+
+    const adsToken = await getMetaAdsAccessToken()
+    const rawAccountId = String((await getSystemSetting('meta_ad_account_id', '')) || process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '').trim()
+    const version = process.env.META_GRAPH_VERSION || 'v19.0'
+    if (!rawAccountId || !adsToken) {
+      return res.status(503).json({ success: false, message: 'Chưa cấu hình Meta Ads Token hoặc Ad Account ID.' })
+    }
+
+    const url = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/insights`)
+    url.searchParams.set('level', 'ad')
+    url.searchParams.set('fields', 'ad_id,ad_name,campaign_id,campaign_name,adset_name,spend,impressions,reach,clicks,actions')
+    url.searchParams.set('time_range', JSON.stringify({ since, until }))
+    url.searchParams.set('limit', '100')
+
+    const [metaRes, dbRes] = await Promise.all([
+      fetch(url, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(15000) }),
+      query(
+        `SELECT c.source_ad_id,
+                COUNT(DISTINCT c.id) AS total_customers,
+                COUNT(DISTINCT CASE WHEN c.phone IS NOT NULL AND c.phone <> '' THEN c.id END) AS phone_customers
+         FROM facebook_care_customers c
+         WHERE c.source_ad_id IS NOT NULL AND c.source_ad_id <> ''
+           AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) >= $1
+           AND DATE(DATE_ADD(c.created_at, INTERVAL 7 HOUR)) <= $2
+         GROUP BY c.source_ad_id`,
+        [since, until]
+      )
+    ])
+
+    const metaJson = await metaRes.json().catch(() => ({}))
+    if (!metaRes.ok) {
+      return res.status(502).json({
+        success: false,
+        message: metaJson?.error?.message || `Meta API lỗi (${metaRes.status})`
+      })
+    }
+
+    const dbMap = new Map()
+    ;(dbRes.rows || []).forEach(r => {
+      dbMap.set(String(r.source_ad_id), {
+        crmCustomers: Number(r.total_customers || 0),
+        phoneCustomers: Number(r.phone_customers || 0)
+      })
+    })
+
+    const rawAds = (metaJson?.data || []).map(row => {
+      const spend = Math.round(Number(row.spend || 0))
+      let messages = 0
+      if (Array.isArray(row.actions)) {
+        const m = row.actions.find(a =>
+          a.action_type === 'onsite_conversion.messaging_conversation_started_7d' ||
+          a.action_type === 'onsite_conversion.total_messaging_connection' ||
+          a.action_type === 'messaging_conversation_started_7d' ||
+          a.action_type?.includes('messaging') ||
+          a.action_type === 'lead'
+        )
+        if (m) messages = Number(m.value || 0)
+      }
+      const stat = dbMap.get(String(row.ad_id)) || { crmCustomers: 0, phoneCustomers: 0 }
+      return {
+        adId: row.ad_id,
+        adName: row.ad_name || `QC ${row.ad_id}`,
+        campaignName: row.campaign_name || '',
+        adsetName: row.adset_name || '',
+        spend,
+        impressions: Number(row.impressions || 0),
+        clicks: Number(row.clicks || 0),
+        messages,
+        cpl: messages > 0 && spend > 0 ? Math.round(spend / messages) : 0,
+        crmCustomers: stat.crmCustomers,
+        phoneCustomers: stat.phoneCustomers
+      }
+    }).filter(a => a.spend > 0 || a.messages > 0 || a.phoneCustomers > 0)
+
+    rawAds.sort((a, b) => b.spend - a.spend)
+    const totalSpend = rawAds.reduce((sum, a) => sum + a.spend, 0)
+    const items = rawAds.map(a => ({
+      ...a,
+      sharePercent: totalSpend > 0 ? Number(((a.spend / totalSpend) * 100).toFixed(1)) : 0
+    }))
+
+    res.json({
+      success: true,
+      since,
+      until,
+      totalSpend,
+      items
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
 const FB_COMMENT_SQL_PREDICATE = `(COALESCE(source_type, '') = 'FACEBOOK_COMMENT' OR COALESCE(id, '') LIKE 'FB-CMT-%' OR COALESCE(facebook_id, '') LIKE 'FB-CMT-%' OR COALESCE(last_message, '') LIKE '[Bình luận Facebook]%' OR COALESCE(notes, '') LIKE '%[Bình luận Facebook]%')`
 
 app.get('/api/v1/admin/facebook-care', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
