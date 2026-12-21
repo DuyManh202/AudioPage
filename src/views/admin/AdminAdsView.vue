@@ -1042,6 +1042,11 @@ function changePeriod(p) {
 
 function applyCustomDate() {
   if (!customFrom.value || !customTo.value) return
+  if (customFrom.value > customTo.value) {
+    const tmp = customFrom.value
+    customFrom.value = customTo.value
+    customTo.value = tmp
+  }
   period.value = 'custom'
   loadAnalytics(true)
 }
@@ -1151,13 +1156,25 @@ async function loadBilling() {
 
 async function openBillingBreakdown(since, until, title, tx = null) {
   if (!since || !until) return
-  breakdownModal.value = { open: true, since, until, title, tx }
+  let s = since
+  let u = until
+  if (s > u) {
+    ;[s, u] = [u, s]
+    if (billingFrom.value === since && billingTo.value === until) {
+      billingFrom.value = s
+      billingTo.value = u
+    }
+  }
+  const normalizedTitle = s === u
+    ? `Chi tiêu ngày ${formatShortDate(s)}`
+    : `Đối chiếu chi tiêu từ ${formatShortDate(s)} đến ${formatShortDate(u)}`
+  breakdownModal.value = { open: true, since: s, until: u, title: tx ? title : normalizedTitle, tx }
   breakdownBusy.value = true
   breakdownError.value = ''
   breakdownItems.value = []
   breakdownTotalSpend.value = 0
   try {
-    const res = await apiRequest(`/admin/facebook-ads/billing/breakdown?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`)
+    const res = await apiRequest(`/admin/facebook-ads/billing/breakdown?since=${encodeURIComponent(s)}&until=${encodeURIComponent(u)}`)
     breakdownTotalSpend.value = res.totalSpend || 0
     breakdownItems.value = res.items || []
   } catch (err) {

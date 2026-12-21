@@ -5522,8 +5522,11 @@ app.get('/api/v1/admin/facebook-ads/analytics', authenticateAdmin, authorizeRole
   try {
     let ads = []
     const periodParam = String(req.query.period || 'today').toLowerCase()
-    const fromParam = String(req.query.from || '').trim()
-    const toParam = String(req.query.to || '').trim()
+    let fromParam = String(req.query.from || '').trim()
+    let toParam = String(req.query.to || '').trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fromParam) && /^\d{4}-\d{2}-\d{2}$/.test(toParam) && fromParam > toParam) {
+      ;[fromParam, toParam] = [toParam, fromParam]
+    }
 
     const cacheKey = `${periodParam}_${fromParam}_${toParam}`
     if (req.query.force !== 'true') {
@@ -6111,8 +6114,11 @@ app.get('/api/v1/admin/facebook-ads/:adId/detail', authenticateAdmin, authorizeR
     if (!adId) return res.status(400).json({ success: false, message: 'Thiếu mã quảng cáo (adId).' })
 
     const periodParam = String(req.query.period || '7d').toLowerCase()
-    const fromParam = String(req.query.from || '').trim()
-    const toParam = String(req.query.to || '').trim()
+    let fromParam = String(req.query.from || '').trim()
+    let toParam = String(req.query.to || '').trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fromParam) && /^\d{4}-\d{2}-\d{2}$/.test(toParam) && fromParam > toParam) {
+      ;[fromParam, toParam] = [toParam, fromParam]
+    }
     const isCustomDate = /^\d{4}-\d{2}-\d{2}$/.test(fromParam) && /^\d{4}-\d{2}-\d{2}$/.test(toParam)
 
     let datePreset = 'last_7d'
@@ -6463,10 +6469,13 @@ app.get('/api/v1/admin/facebook-ads/billing', authenticateAdmin, authorizeRoles(
 // Đối chiếu chi tiết từng bài quảng cáo đã tiêu bao nhiêu tiền trong một khoảng ngày / đợt thanh toán
 app.get('/api/v1/admin/facebook-ads/billing/breakdown', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
-    const since = String(req.query.since || '').trim()
-    const until = String(req.query.until || '').trim()
+    let since = String(req.query.since || '').trim()
+    let until = String(req.query.until || '').trim()
     if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
       return res.status(400).json({ success: false, message: 'Khoảng ngày đối chiếu không hợp lệ (YYYY-MM-DD).' })
+    }
+    if (since > until) {
+      ;[since, until] = [until, since]
     }
 
     const adsToken = await getMetaAdsAccessToken()
