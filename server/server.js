@@ -3210,15 +3210,6 @@ app.get('/api/v1/combos', async (req, res) => {
       })
     }
 
-    if (combos.length === 0) {
-      try {
-        const fallbackPath = path.join(__dirname, '../src/data/combos.json')
-        if (fs.existsSync(fallbackPath)) {
-          combos.push(...JSON.parse(fs.readFileSync(fallbackPath, 'utf8')))
-        }
-      } catch (e) {}
-    }
-
     res.json({ success: true, data: combos })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
@@ -5186,6 +5177,7 @@ app.delete('/api/v1/admin/combos/:id', authenticateAdmin, authorizePermission('c
     await query('DELETE FROM combo_components WHERE combo_id = $1', [id])
     await query('DELETE FROM combo_gifts WHERE combo_id = $1', [id])
     await query('DELETE FROM combos WHERE id = $1', [id])
+    await setSystemSetting('combos_initial_seeded', true).catch(() => {})
 
     await recordAuditLog({
       admin: req.admin,
@@ -8584,8 +8576,9 @@ const ensureDatabaseSchema = async () => {
         }
       ]
 
+      const combosAlreadySeeded = await getSystemSetting('combos_initial_seeded', false)
       const existingComboCountRes = await query('SELECT COUNT(*) as count FROM combos')
-      if (Number(existingComboCountRes.rows[0]?.count || 0) === 0) {
+      if (!combosAlreadySeeded && Number(existingComboCountRes.rows[0]?.count || 0) === 0) {
         for (const cb of defaultCombos) {
           await query(`
             INSERT INTO combos (
@@ -8611,6 +8604,9 @@ const ensureDatabaseSchema = async () => {
             `, [cb.id, cb.gifts[i], i + 1])
           }
         }
+        await setSystemSetting('combos_initial_seeded', true).catch(() => {})
+      } else if (!combosAlreadySeeded && Number(existingComboCountRes.rows[0]?.count || 0) > 0) {
+        await setSystemSetting('combos_initial_seeded', true).catch(() => {})
       }
 
       // Tự động nạp sản phẩm mẫu vào Database PostgreSQL nếu bảng đang trống

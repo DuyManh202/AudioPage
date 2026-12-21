@@ -43,8 +43,11 @@ const getStoredProducts = () => {
 
 const getStoredCombos = () => {
   try {
-    const local = JSON.parse(localStorage.getItem('audioshop_combos'))
-    if (!local || !Array.isArray(local) || local.length === 0) return combosData
+    const raw = localStorage.getItem('audioshop_combos')
+    if (raw === null) return combosData
+    const local = JSON.parse(raw)
+    if (!Array.isArray(local)) return combosData
+    if (local.length === 0) return []
     const localById = new Map(local.map(c => [c.id, c]))
     const defaultsById = new Map(combosData.map(c => [c.id, c]))
 
@@ -151,7 +154,7 @@ export const useProductStore = defineStore('product', {
       combosInFlight = (async () => {
         try {
           const res = await apiRequest('/combos')
-          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          if (res.success && Array.isArray(res.data)) {
             this.combos = res.data
             localStorage.setItem('audioshop_combos', JSON.stringify(res.data))
             this.isLiveConnected = true

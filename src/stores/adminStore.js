@@ -49,8 +49,11 @@ const loadProducts = () => {
 
 const loadCombos = () => {
   try {
-    const local = JSON.parse(localStorage.getItem('audioshop_combos'))
-    if (!local || !Array.isArray(local) || local.length === 0) return initialCombos
+    const raw = localStorage.getItem('audioshop_combos')
+    if (raw === null) return initialCombos
+    const local = JSON.parse(raw)
+    if (!Array.isArray(local)) return initialCombos
+    if (local.length === 0) return []
     const localById = new Map(local.map(c => [c.id, c]))
     const defaultsById = new Map(initialCombos.map(c => [c.id, c]))
 
@@ -271,11 +274,11 @@ export const useAdminStore = defineStore('admin', {
           this._persistProducts()
           useProductStore().products = this.products
         }
-        if (comboRes?.success && Array.isArray(comboRes.data) && comboRes.data.length > 0) {
+        if (comboRes?.success && Array.isArray(comboRes.data)) {
           this.combos = comboRes.data
           this._persistCombos()
           useProductStore().combos = comboRes.data
-        } else if (!this.combos || this.combos.length === 0) {
+        } else if (!this.combos) {
           this.combos = loadCombos()
           this._persistCombos()
           useProductStore().combos = this.combos
