@@ -780,39 +780,131 @@
               {{ breakdownError }}
             </div>
             <template v-else>
-              <div class="breakdown-total-bar">
-                <span>Tổng chi tiêu tất cả bài QC trong kỳ này:</span>
-                <strong class="val-spend">{{ formatMoney(breakdownTotalSpend) }}</strong>
-              </div>
-
-              <div v-if="breakdownItems.length" class="breakdown-list">
-                <div v-for="item in breakdownItems" :key="item.adId" class="breakdown-row">
-                  <div class="breakdown-top">
-                    <div class="breakdown-name-col">
-                      <strong>{{ item.adName }}</strong>
-                      <small>{{ item.campaignName || item.adsetName || ('ID: ' + item.adId) }}</small>
-                    </div>
-                    <div class="breakdown-money-col">
-                      <strong class="val-spend">{{ formatMoney(item.spend) }}</strong>
-                      <span class="share-pill">{{ item.sharePercent }}%</span>
-                    </div>
-                  </div>
-
-                  <div class="breakdown-bar-track">
-                    <div class="breakdown-bar-fill" :style="{ width: `${Math.max(3, item.sharePercent)}%` }"></div>
-                  </div>
-
-                  <div class="breakdown-stats-row">
-                    <span>Hiển thị: <b>{{ formatNumber(item.impressions) }}</b></span>
-                    <span>Tin nhắn: <b>{{ item.messages }}</b></span>
-                    <span>Giá/tin: <b>{{ item.cpl > 0 ? formatMoney(item.cpl) : '—' }}</b></span>
-                    <span class="text-teal">SĐT CRM: <b>{{ item.phoneCustomers }}</b></span>
+              <!-- KHỐI TỔNG QUAN HÓA ĐƠN GIỐNG META BILLING -->
+              <div class="invoice-summary-grid">
+                <div class="invoice-sum-card main">
+                  <span class="inv-lbl">Tổng tiền thanh toán (tạm tính gồm VAT 10%)</span>
+                  <strong class="inv-total">{{ formatMoney(breakdownTotalWithVat) }}</strong>
+                  <div class="inv-sub-line">
+                    <span>Tổng phụ: <b>{{ formatMoney(breakdownTotalSpend) }}</b></span>
+                    <span>·</span>
+                    <span>Thuế VAT (10%): <b>{{ formatMoney(breakdownVatAmount) }}</b></span>
                   </div>
                 </div>
+                <div class="invoice-sum-card">
+                  <span class="inv-lbl">Tài khoản &amp; Thanh toán</span>
+                  <strong>{{ billingAccount?.rawId || metaStatus.accountId || '—' }}</strong>
+                  <small>{{ billingAccount?.fundingSource || 'Phương thức mặc định' }}</small>
+                </div>
+                <div class="invoice-sum-card">
+                  <span class="inv-lbl">Khoảng ngày đối chiếu</span>
+                  <strong>{{ formatShortDate(breakdownModal.since) }} → {{ formatShortDate(breakdownModal.until) }}</strong>
+                  <small>{{ breakdownCampaigns.length }} chiến dịch · {{ breakdownItems.length }} bài QC</small>
+                </div>
               </div>
-              <div v-else class="detail-empty-box">
-                Không ghi nhận bài quảng cáo nào phát sinh chi tiêu trong khoảng ngày này.
+
+              <!-- CHUYỂN CHẾ ĐỘ XEM: THEO CHIẾN DỊCH & NHÓM QC (GIỐNG META) vs THEO BÀI QC -->
+              <div class="inv-mode-bar">
+                <button
+                  type="button"
+                  :class="['inv-mode-btn', { active: breakdownViewMode === 'CAMPAIGN' }]"
+                  @click="breakdownViewMode = 'CAMPAIGN'"
+                >
+                  Theo Chiến dịch &amp; Nhóm QC (Giống hóa đơn Meta)
+                </button>
+                <button
+                  type="button"
+                  :class="['inv-mode-btn', { active: breakdownViewMode === 'AD' }]"
+                  @click="breakdownViewMode = 'AD'"
+                >
+                  Theo từng Bài QC (% tỷ trọng)
+                </button>
               </div>
+
+              <!-- CHẾ ĐỘ 1: NHÓM THEO CHIẾN DỊCH → NHÓM QUẢNG CÁO (Y HỆT ẢNH META) -->
+              <template v-if="breakdownViewMode === 'CAMPAIGN'">
+                <div v-if="breakdownCampaigns.length" class="inv-camp-list">
+                  <div v-for="camp in breakdownCampaigns" :key="camp.campaignId || camp.campaignName" class="inv-camp-card">
+                    <div class="inv-camp-head">
+                      <strong>{{ camp.campaignName }}</strong>
+                      <span>Từ {{ formatShortDate(breakdownModal.since) }} đến {{ formatShortDate(breakdownModal.until) }}</span>
+                    </div>
+                    <div class="inv-camp-table-wrap">
+                      <table class="inv-camp-table">
+                        <thead>
+                          <tr>
+                            <th>Tên nhóm quảng cáo</th>
+                            <th>Kết quả</th>
+                            <th>Số tiền</th>
+                            <th>ID nhóm quảng cáo</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="adset in camp.adsets" :key="adset.adsetId || adset.adsetName">
+                            <td><strong>{{ adset.adsetName }}</strong></td>
+                            <td>
+                              <div class="inv-res-cell">
+                                <span>{{ formatNumber(adset.impressions) }} hiển thị</span>
+                                <small v-if="adset.messages > 0 || adset.phoneCustomers > 0">
+                                  {{ adset.messages }} tin nhắn · <b class="text-teal">{{ adset.phoneCustomers }} SĐT</b>
+                                </small>
+                              </div>
+                            </td>
+                            <td class="val-spend">{{ formatMoney(adset.spend) }}</td>
+                            <td class="inv-id-cell">{{ adset.adsetId || '—' }}</td>
+                          </tr>
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td><strong>Tổng số</strong></td>
+                            <td>
+                              <strong>{{ formatNumber(camp.totalImpressions) }}</strong>
+                              <small> hiển thị · {{ camp.totalMessages }} tin</small>
+                            </td>
+                            <td><strong class="val-spend">{{ formatMoney(camp.totalSpend) }}</strong></td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <div v-else class="detail-empty-box">
+                  Không ghi nhận chiến dịch nào phát sinh chi tiêu trong khoảng ngày này.
+                </div>
+              </template>
+
+              <!-- CHẾ ĐỘ 2: CHI TIẾT TỪNG BÀI QC KÈM THANH % -->
+              <template v-else>
+                <div v-if="breakdownItems.length" class="breakdown-list">
+                  <div v-for="item in breakdownItems" :key="item.adId" class="breakdown-row">
+                    <div class="breakdown-top">
+                      <div class="breakdown-name-col">
+                        <strong>{{ item.adName }}</strong>
+                        <small>{{ item.campaignName || item.adsetName || ('ID: ' + item.adId) }}</small>
+                      </div>
+                      <div class="breakdown-money-col">
+                        <strong class="val-spend">{{ formatMoney(item.spend) }}</strong>
+                        <span class="share-pill">{{ item.sharePercent }}%</span>
+                      </div>
+                    </div>
+
+                    <div class="breakdown-bar-track">
+                      <div class="breakdown-bar-fill" :style="{ width: `${Math.max(3, item.sharePercent)}%` }"></div>
+                    </div>
+
+                    <div class="breakdown-stats-row">
+                      <span>Hiển thị: <b>{{ formatNumber(item.impressions) }}</b></span>
+                      <span>Tin nhắn: <b>{{ item.messages }}</b></span>
+                      <span>Giá/tin: <b>{{ item.cpl > 0 ? formatMoney(item.cpl) : '—' }}</b></span>
+                      <span class="text-teal">SĐT CRM: <b>{{ item.phoneCustomers }}</b></span>
+                    </div>
+                  </div>
+                </div>
+                <div v-else class="detail-empty-box">
+                  Không ghi nhận bài quảng cáo nào phát sinh chi tiêu trong khoảng ngày này.
+                </div>
+              </template>
             </template>
           </div>
         </div>
@@ -917,7 +1009,11 @@ const breakdownModal = ref({ open: false, since: '', until: '', title: '', tx: n
 const breakdownBusy = ref(false)
 const breakdownError = ref('')
 const breakdownTotalSpend = ref(0)
+const breakdownVatAmount = ref(0)
+const breakdownTotalWithVat = ref(0)
+const breakdownCampaigns = ref([])
 const breakdownItems = ref([])
+const breakdownViewMode = ref('CAMPAIGN')
 
 const ads = ref([])
 const summary = ref({
@@ -1172,10 +1268,16 @@ async function openBillingBreakdown(since, until, title, tx = null) {
   breakdownBusy.value = true
   breakdownError.value = ''
   breakdownItems.value = []
+  breakdownCampaigns.value = []
   breakdownTotalSpend.value = 0
+  breakdownVatAmount.value = 0
+  breakdownTotalWithVat.value = 0
   try {
     const res = await apiRequest(`/admin/facebook-ads/billing/breakdown?since=${encodeURIComponent(s)}&until=${encodeURIComponent(u)}`)
     breakdownTotalSpend.value = res.totalSpend || 0
+    breakdownVatAmount.value = res.vatAmount || 0
+    breakdownTotalWithVat.value = res.totalWithVat || res.totalSpend || 0
+    breakdownCampaigns.value = res.campaigns || []
     breakdownItems.value = res.items || []
   } catch (err) {
     breakdownError.value = err.message || 'Không đối chiếu được chi tiêu bài quảng cáo.'
@@ -1892,6 +1994,77 @@ onMounted(() => {
   font-size: 0.88rem;
   color: #334155;
 }
+.invoice-summary-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 10px;
+}
+.invoice-sum-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.invoice-sum-card.main {
+  background: #f0fdf9;
+  border-color: #99f6e4;
+}
+.inv-lbl { font-size: 0.74rem; color: #64748b; font-weight: 600; }
+.inv-total { font-size: 1.35rem; font-weight: 900; color: #0f172a; }
+.inv-sub-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.76rem; color: #334155; }
+.invoice-sum-card small { font-size: 0.74rem; color: #64748b; }
+
+.inv-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.inv-mode-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.inv-mode-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.inv-camp-list { display: flex; flex-direction: column; gap: 12px; }
+.inv-camp-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.inv-camp-head {
+  padding: 11px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.inv-camp-head strong { font-size: 0.92rem; color: #0f172a; }
+.inv-camp-head span { font-size: 0.75rem; color: #64748b; }
+.inv-camp-table-wrap { overflow-x: auto; }
+.inv-camp-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 560px; }
+.inv-camp-table th, .inv-camp-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+.inv-camp-table th { font-size: 0.74rem; font-weight: 700; color: #64748b; background: #ffffff; }
+.inv-camp-table tfoot td { background: #f8fafc; border-bottom: none; border-top: 1px solid #e2e8f0; }
+.inv-res-cell { display: flex; flex-direction: column; gap: 2px; }
+.inv-res-cell small { font-size: 0.73rem; color: #64748b; }
+.inv-id-cell { font-family: monospace; font-size: 0.76rem; color: #64748b; }
 .breakdown-list { display: flex; flex-direction: column; gap: 10px; }
 .breakdown-row {
   padding: 12px 14px;
@@ -1952,6 +2125,7 @@ onMounted(() => {
   .ads-kpi-card.highlight { grid-column: 1 / -1; }
   .ads-search-box { width: 100%; min-width: 0; }
   .detail-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-summary-grid { grid-template-columns: 1fr; }
   .creative-box { flex-direction: column; }
   .creative-media { width: 100%; height: 160px; }
   .ads-modal-backdrop { padding: 0; align-items: flex-end; }

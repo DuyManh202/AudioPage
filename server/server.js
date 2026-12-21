@@ -6487,9 +6487,9 @@ app.get('/api/v1/admin/facebook-ads/billing/breakdown', authenticateAdmin, autho
 
     const url = new URL(`https://graph.facebook.com/${version}/act_${encodeURIComponent(rawAccountId)}/insights`)
     url.searchParams.set('level', 'ad')
-    url.searchParams.set('fields', 'ad_id,ad_name,campaign_id,campaign_name,adset_name,spend,impressions,reach,clicks,actions')
+    url.searchParams.set('fields', 'ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,reach,clicks,actions')
     url.searchParams.set('time_range', JSON.stringify({ since, until }))
-    url.searchParams.set('limit', '100')
+    url.searchParams.set('limit', '200')
 
     const [metaRes, dbRes] = await Promise.all([
       fetch(url, { headers: { Authorization: 'Bearer ' + adsToken }, signal: AbortSignal.timeout(15000) }),
@@ -6539,8 +6539,10 @@ app.get('/api/v1/admin/facebook-ads/billing/breakdown', authenticateAdmin, autho
       return {
         adId: row.ad_id,
         adName: row.ad_name || `QC ${row.ad_id}`,
-        campaignName: row.campaign_name || '',
-        adsetName: row.adset_name || '',
+        campaignId: row.campaign_id || '',
+        campaignName: row.campaign_name || 'Chiến dịch Meta Ads',
+        adsetId: row.adset_id || '',
+        adsetName: row.adset_name || row.ad_name || 'Nhóm quảng cáo',
         spend,
         impressions: Number(row.impressions || 0),
         clicks: Number(row.clicks || 0),
@@ -6553,16 +6555,78 @@ app.get('/api/v1/admin/facebook-ads/billing/breakdown', authenticateAdmin, autho
 
     rawAds.sort((a, b) => b.spend - a.spend)
     const totalSpend = rawAds.reduce((sum, a) => sum + a.spend, 0)
+    const vatAmount = Math.round(totalSpend * 0.1)
+    const totalWithVat = totalSpend + vatAmount
+
     const items = rawAds.map(a => ({
       ...a,
       sharePercent: totalSpend > 0 ? Number(((a.spend / totalSpend) * 100).toFixed(1)) : 0
     }))
+
+    // Nhóm theo Chiến dịch → Nhóm quảng cáo (y hệt giao diện Chi tiết giao dịch / Hóa đơn của Meta)
+    const campMap = new Map()
+    for (const ad of rawAds) {
+      const cKey = ad.campaignId || ad.campaignName
+      if (!campMap.has(cKey)) {
+        campMap.set(cKey, {
+          campaignId: ad.campaignId,
+          campaignName: ad.campaignName,
+          totalSpend: 0,
+          totalImpressions: 0,
+          totalClicks: 0,
+          totalMessages: 0,
+          totalPhones: 0,
+          adsetMap: new Map()
+        })
+      }
+      const camp = campMap.get(cKey)
+      camp.totalSpend += ad.spend
+      camp.totalImpressions += ad.impressions
+      camp.totalClicks += ad.clicks
+      camp.totalMessages += ad.messages
+      camp.totalPhones += ad.phoneCustomers
+
+      const aKey = ad.adsetId || ad.adsetName
+      if (!camp.adsetMap.has(aKey)) {
+        camp.adsetMap.set(aKey, {
+          adsetId: ad.adsetId,
+          adsetName: ad.adsetName,
+          spend: 0,
+          impressions: 0,
+          clicks: 0,
+          messages: 0,
+          phoneCustomers: 0
+        })
+      }
+      const adset = camp.adsetMap.get(aKey)
+      adset.spend += ad.spend
+      adset.impressions += ad.impressions
+      adset.clicks += ad.clicks
+      adset.messages += ad.messages
+      adset.phoneCustomers += ad.phoneCustomers
+    }
+
+    const campaigns = Array.from(campMap.values())
+      .map(c => ({
+        campaignId: c.campaignId,
+        campaignName: c.campaignName,
+        totalSpend: c.totalSpend,
+        totalImpressions: c.totalImpressions,
+        totalClicks: c.totalClicks,
+        totalMessages: c.totalMessages,
+        totalPhones: c.totalPhones,
+        adsets: Array.from(c.adsetMap.values()).sort((a, b) => b.spend - a.spend)
+      }))
+      .sort((a, b) => b.totalSpend - a.totalSpend)
 
     res.json({
       success: true,
       since,
       until,
       totalSpend,
+      vatAmount,
+      totalWithVat,
+      campaigns,
       items
     })
   } catch (err) {
