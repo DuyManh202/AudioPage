@@ -1175,14 +1175,14 @@ const submitLeadForm = async () => {
 .live-count-pill {
   display: inline-flex;
   align-items: center;
-  background: #f0fdf4;
-  color: #166534;
-  border: 1px solid #bbf7d0;
-  font-size: 0.75rem;
+  background: #eef2ff;
+  color: #1e3a8a;
+  border: none;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
 }
 
 .clear-search-btn {

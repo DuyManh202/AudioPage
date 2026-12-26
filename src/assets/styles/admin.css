@@ -1191,26 +1191,39 @@ textarea:focus-visible {
 }
 .adm-kpi-card, .adm-card {
   background: #ffffff;
-  border: 1px solid var(--adm-line);
-  border-radius: 18px;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.035);
+  border: 1px solid #e6ebf2;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 14px -6px rgba(15, 23, 42, 0.05);
 }
 .adm-kpi-card {
-  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 20px;
   align-items: center;
+  gap: 14px;
+}
+.adm-kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: transparent;
+  transition: background 0.18s ease;
 }
 .adm-kpi-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #64748b;
 }
 .adm-kpi-value {
-  color: var(--adm-ink);
-  font-size: 1.42rem;
+  color: #0f172a;
+  font-size: 1.48rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -1218,14 +1231,38 @@ textarea:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.adm-kpi-meta {
+  font-size: 0.77rem;
+  color: #64748b;
+}
+.adm-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: none !important;
+}
 .adm-kpi-card.active-kpi {
-  border-color: var(--adm-brand);
-  background: linear-gradient(180deg, #f5f7ff 0%, #ffffff 100%);
-  box-shadow: 0 6px 20px rgba(20, 40, 160, 0.1);
+  border-color: #d5def0;
+  background: #ffffff;
+  box-shadow: 0 8px 22px -10px rgba(20, 40, 160, 0.16), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.adm-kpi-card.active-kpi::before {
+  background: linear-gradient(90deg, #1428a0 0%, #3b82f6 100%);
 }
 .adm-kpi-card.clickable:hover, .adm-kpi-card:hover {
-  border-color: #93a8f4;
-  box-shadow: 0 10px 26px rgba(20, 40, 160, 0.08);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 22px -10px rgba(15, 23, 42, 0.12);
+}
+.adm-btn-export {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #dbe2ec !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.adm-btn-export:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
 }
 .adm-card-head {
   border-color: #eef1f6;

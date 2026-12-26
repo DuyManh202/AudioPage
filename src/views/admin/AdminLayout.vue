@@ -1668,13 +1668,13 @@ const handleLogout = async () => {
 
 .topbar-alert-pill {
   background: #fef2f2;
-  border: 1px solid #fecaca;
+  border: 1px solid transparent;
   color: #dc2626;
 }
 
 .topbar-order-pill {
   background: #fffbeb;
-  border: 1px solid #fde68a;
+  border: 1px solid transparent;
   color: #b45309;
 }
 
@@ -1751,9 +1751,9 @@ const handleLogout = async () => {
   flex-shrink: 0;
 }
 .topbar-quota-pill.is-ok {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #334155;
 }
 .topbar-quota-pill.is-ok .quota-dot {
   background: #2563eb;
@@ -1835,24 +1835,24 @@ const handleLogout = async () => {
 }
 
 .topbar-sync-btn {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
 }
 
 .topbar-sync-btn.auto-live {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #15803d;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
 
 .topbar-sync-btn.auto-live:hover:not(:disabled) {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #166534;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
 }
 
 .live-pulse-dot {
@@ -1888,25 +1888,26 @@ const handleLogout = async () => {
 
 .topbar-store-btn {
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
   color: #334155;
 }
 
 .topbar-store-btn:hover {
-  background: #f1f5f9;
+  background: #f8fafc;
+  border-color: #cbd5e1;
   color: #0f172a;
 }
 
 .topbar-logout {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
 }
 
 .topbar-logout:hover {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #fff;
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
 .spinning {
