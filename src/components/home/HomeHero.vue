@@ -1,19 +1,20 @@
 <template>
   <section class="hero-section">
+    <!-- Nền sân khấu tối Dark Acoustic Studio -->
     <div class="hero-backdrop" aria-hidden="true">
-      <div class="hero-orb hero-orb-blue"></div>
-      <div class="hero-orb hero-orb-gold"></div>
-      <div class="acoustic-grid"></div>
+      <div class="hero-glow hero-glow-gold"></div>
+      <div class="hero-glow hero-glow-teal"></div>
+      <div class="hero-wave-line"></div>
     </div>
 
     <div class="container hero-grid">
-      <!-- Cột trái: Thông điệp định vị chuyên gia + CTA + Cam kết -->
+      <!-- Cột trái: Thông điệp chuyên gia + CTA + Cam kết thực tế -->
       <div class="hero-content">
-        <div class="hero-badge">
+        <div class="hero-kicker">
           <span class="eq-bars" aria-hidden="true">
             <span></span><span></span><span></span><span></span>
           </span>
-          <span>Chuyên Gia Âm Thanh Karaoke Chuẩn Phòng Hát</span>
+          <span>Showroom Vĩnh Phúc · Hỗ trợ tận nơi Miền Bắc &amp; Miền Trung</span>
         </div>
 
         <h1 class="hero-title">
@@ -22,104 +23,138 @@
         </h1>
 
         <p class="hero-sub">
-          Tú Audio trực tiếp đo đạc âm học phòng khách, phối ghép đồng bộ và mang dàn tới nhà hát thử miễn phí trong bán kính <strong>50km</strong>. Không hay hoàn 100% tiền.
+          Tú Audio trực tiếp đo đạc âm học, căn chỉnh vang số chống hú và phối ghép dàn karaoke chuẩn phòng hát ngay tại nhà. Phân phối chính hãng <strong>AMEK</strong>, <strong>Acoustic MMG</strong>, <strong>DBacoustic</strong>, có cả hàng qua sử dụng tuyển chọn &amp; thu cũ đổi mới.
         </p>
 
         <div class="hero-ctas">
-          <router-link to="/dan-karaoke" class="btn-primary hero-cta-main">
-            Xem 5 Gói Dàn Trọn Bộ
+          <router-link to="/lich-trinh" class="hero-btn-gold">
+            <span>Đặt Lịch Căn Chỉnh Tận Nhà</span>
             <span aria-hidden="true">→</span>
           </router-link>
-          <router-link to="/lich-trinh" class="btn-outline hero-cta-sub">
-            🏠 Đặt Lịch Căn Chỉnh Tại Nhà
+          <router-link to="/san-pham" class="hero-btn-glass">
+            <span>Xem Kho Loa &amp; Thiết Bị</span>
           </router-link>
         </div>
 
         <div class="hero-stats">
           <div class="stat-item">
-            <span class="stat-num">50km</span>
-            <span class="stat-label">Lắp &amp; thử dàn tận nhà</span>
+            <span class="stat-num">24/7</span>
+            <span class="stat-label">Kỹ thuật hỗ trợ tận nơi</span>
           </div>
           <div class="stat-divider" aria-hidden="true"></div>
           <div class="stat-item">
             <span class="stat-num">100%</span>
-            <span class="stat-label">Trị dứt điểm hú rít</span>
+            <span class="stat-label">Xử lý dứt điểm hú rít</span>
           </div>
           <div class="stat-divider" aria-hidden="true"></div>
           <div class="stat-item">
-            <span class="stat-num">24 Tháng</span>
-            <span class="stat-label">Bảo hành chính hãng</span>
+            <span class="stat-num">12 Tháng</span>
+            <span class="stat-label">Bảo hành · Kỹ thuật trọn đời</span>
           </div>
         </div>
       </div>
 
-      <!-- Cột phải: Showroom Trưng Bày Ảnh Bộ Dàn Thực Tế + Chuyển Nhanh 3 Gói Chủ Lực -->
+      <!-- Cột phải: Khung trưng bày Phòng Hát Thực Tế (không dùng ảnh hoạt hình 3D) -->
       <div class="hero-showcase-side">
-        <div class="featured-offer-box">
-          <!-- Thanh chọn nhanh 3 gói dàn nổi bật -->
-          <div class="combo-switcher" role="tablist" aria-label="Chọn nhanh gói dàn karaoke">
+        <!-- Trường hợp 1: Có gói dàn trong DB → hiển thị gói dàn thật -->
+        <div v-if="hasLiveCombos && activeCombo" class="studio-card">
+          <div v-if="liveCombos.length > 1" class="studio-switcher" role="tablist" aria-label="Chọn nhanh gói dàn">
             <button
-              v-for="tab in showcaseCombos"
-              :key="tab.id"
+              v-for="cb in liveCombos"
+              :key="cb.id"
               type="button"
               role="tab"
-              :aria-selected="activeComboId === tab.id"
-              :class="['switcher-pill', { active: activeComboId === tab.id }]"
-              @click="activeComboId = tab.id"
+              :aria-selected="activeCombo.id === cb.id"
+              :class="['studio-pill', { active: activeCombo.id === cb.id }]"
+              @click="activeComboId = cb.id"
             >
-              <strong>{{ tab.shortPrice }}</strong>
-              <span>{{ tab.roomBadge }}</span>
+              <strong>{{ formatShortMillion(cb.price) }}</strong>
+              <span>{{ cb.roomSize || 'Gia đình' }}</span>
             </button>
           </div>
 
-          <!-- Khung ảnh thật WebP sắc nét (giữ nguyên tỷ lệ 16:10 chống CLS) -->
-          <div class="showcase-media">
+          <div class="studio-media">
             <img
-              :src="activeComboImage"
+              :src="HERO_REAL_PHOTO"
               :alt="shortComboTitle"
               width="640"
               height="400"
               fetchpriority="high"
               decoding="async"
-              class="showcase-img"
+              class="studio-img"
             />
-            <div class="media-overlay-top">
-              <span class="box-badge">{{ activeComboBadge }}</span>
-              <span class="meta-wave">
-                <span class="eq-bars" aria-hidden="true">
-                  <span></span><span></span><span></span><span></span>
-                </span>
-                DSP Đã Cân Chỉnh
-              </span>
-            </div>
-            <div class="media-overlay-bottom">
-              <span class="room-tag">Phòng {{ activeCombo.roomSize }}</span>
-              <span class="free-tag">✓ Lắp &amp; thử tận nhà miễn phí</span>
+            <div class="studio-media-bar">
+              <span class="studio-tag-gold">{{ activeCombo.badge || 'Cấu hình đề xuất' }}</span>
+              <span class="studio-tag-room">Phòng {{ activeCombo.roomSize || '20–40m²' }}</span>
             </div>
           </div>
 
-          <!-- Thông tin giá & nút đăng ký gọn gàng -->
-          <div class="showcase-body">
-            <h2 class="featured-combo-heading">{{ shortComboTitle }}</h2>
-            <p class="box-tagline">{{ comboSummaryLine }}</p>
+          <div class="studio-body">
+            <h2 class="studio-heading">{{ shortComboTitle }}</h2>
+            <p class="studio-desc">{{ comboSummaryLine }}</p>
 
-            <div class="price-row">
-              <div class="price-left">
-                <div class="price-val">{{ formatCurrency(activeCombo.price) }}</div>
-                <div v-if="savedAmount > 0" class="savings-val">
-                  ✓ Tiết kiệm {{ formatCurrency(savedAmount) }}
+            <div class="studio-price-row">
+              <div>
+                <div class="studio-price">{{ formatCurrency(activeCombo.price) }}</div>
+                <div v-if="savedAmount > 0" class="studio-save">
+                  Tiết kiệm {{ formatCurrency(savedAmount) }}
                 </div>
               </div>
-              <div v-if="activeCombo.fastActionPrice" class="fast-bonus-chip">
+              <div v-if="activeCombo.fastActionPrice" class="studio-bonus">
                 <span>CK trong ngày</span>
                 <strong>{{ formatCurrency(activeCombo.fastActionPrice) }}</strong>
               </div>
             </div>
 
-            <div class="showcase-actions">
-              <button class="btn-primary full-width" type="button" @click="handleOrderActive">
-                Mang Dàn Này Tới Nhà Hát Thử →
-              </button>
+            <button class="hero-btn-gold full-width" type="button" @click="handleOrderActive">
+              <span>Mang Dàn Này Tới Nhà Hát Thử</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Trường hợp 2: Admin không đặt gói dàn cố định → hiển thị thẻ Showroom & Dịch vụ mũi nhọn -->
+        <div v-else class="studio-card">
+          <div class="studio-media">
+            <img
+              :src="HERO_REAL_PHOTO"
+              alt="Phòng hát karaoke gia đình chuẩn âm học Tú Audio"
+              width="640"
+              height="400"
+              fetchpriority="high"
+              decoding="async"
+              class="studio-img"
+            />
+            <div class="studio-media-bar">
+              <span class="studio-tag-gold">TÚ AUDIO SHOWROOM</span>
+              <span class="studio-tag-room">Hotline / Zalo: 0984.259.898</span>
+            </div>
+          </div>
+
+          <div class="studio-body">
+            <h2 class="studio-heading">Phối Ghép &amp; Căn Chỉnh Chuẩn Phòng Hát</h2>
+            <ul class="studio-highlights">
+              <li>
+                <span class="hl-dot"></span>
+                <span>Căn chỉnh vang số bằng máy đo RTA — hát nhẹ, sạch tiếng, hết hú rít</span>
+              </li>
+              <li>
+                <span class="hl-dot"></span>
+                <span>Cung cấp thiết bị mới chính hãng &amp; hàng qua sử dụng tuyển chọn kỹ</span>
+              </li>
+              <li>
+                <span class="hl-dot"></span>
+                <span>Thu cũ đổi mới tận nhà — định giá minh bạch trong 15 phút</span>
+              </li>
+            </ul>
+
+            <div class="studio-dual-actions">
+              <router-link to="/thu-cu-doi-moi" class="hero-btn-gold">
+                <span>Thu Cũ Đổi Mới →</span>
+              </router-link>
+              <a href="tel:0984259898" class="hero-btn-glass">
+                <span>Gọi 0984.259.898</span>
+              </a>
             </div>
           </div>
         </div>
@@ -133,55 +168,29 @@ import { ref, computed } from 'vue'
 import { useCartStore } from '../../stores/cartStore'
 import { useProductStore } from '../../stores/productStore'
 import { formatCurrency } from '../../utils/formatters'
-import combosData from '../../data/combos.json'
 
 const cartStore = useCartStore()
 const productStore = useProductStore()
 
-const WEBP_MAP = {
-  'CB-19TR': '/images/combos/combo-19tr.webp',
-  'CB-24TR': '/images/combos/combo-24tr.webp',
-  'CB-29TR': '/images/combos/combo-29tr.webp',
-  'CB-39TR': '/images/combos/combo-vip.webp',
-  'CB-14TR': '/images/combos/combo-14tr.webp'
-}
+// Ảnh phòng hát thực tế độ phân giải cao (tuyệt đối không dùng ảnh hoạt hình 3D)
+const HERO_REAL_PHOTO = '/images/combos/combo-vip.webp'
 
-const showcaseMeta = [
-  { id: 'CB-19TR', shortPrice: '19.8tr', roomBadge: '15–30m²', badge: '⭐ TIẾT KIỆM' },
-  { id: 'CB-24TR', shortPrice: '24.8tr', roomBadge: '20–35m²', badge: '🔥 QUỐC DÂN' },
-  { id: 'CB-29TR', shortPrice: '29.9tr', roomBadge: '25–45m²', badge: '🏆 BÁN CHẠY #1' }
-]
-
-const allCombos = computed(() => (productStore.combos?.length ? productStore.combos : combosData))
-
-const showcaseCombos = computed(() => {
-  return showcaseMeta
-    .map(meta => {
-      const found = allCombos.value.find(c => c.id === meta.id) || combosData.find(c => c.id === meta.id)
-      if (!found) return null
-      return { ...meta, combo: found }
-    })
-    .filter(Boolean)
+const liveCombos = computed(() => {
+  const list = Array.isArray(productStore.combos) ? productStore.combos : []
+  return list.slice(0, 3)
 })
 
-const activeComboId = ref('CB-29TR')
+const hasLiveCombos = computed(() => liveCombos.value.length > 0)
 
-const activeEntry = computed(() => {
-  return showcaseCombos.value.find(item => item.id === activeComboId.value) || showcaseCombos.value[0]
-})
+const activeComboId = ref('')
 
-const activeCombo = computed(() => activeEntry.value?.combo || combosData[0])
-
-const activeComboBadge = computed(() => activeEntry.value?.badge || '🔥 KHUYẾN NGHỊ SỐ 1')
-
-const activeComboImage = computed(() => {
-  const id = activeCombo.value?.id
-  if (id && WEBP_MAP[id]) return WEBP_MAP[id]
-  return activeCombo.value?.image || '/images/combos/combo-29tr.webp'
+const activeCombo = computed(() => {
+  if (!liveCombos.value.length) return null
+  return liveCombos.value.find(c => c.id === activeComboId.value) || liveCombos.value[0]
 })
 
 const shortComboTitle = computed(() => {
-  const raw = activeCombo.value?.name || 'Dàn Karaoke 29 Triệu'
+  const raw = activeCombo.value?.name || 'Dàn Karaoke Gia Đình Chuẩn Âm Học'
   return raw.split('—')[0].trim()
 })
 
@@ -190,7 +199,7 @@ const comboSummaryLine = computed(() => {
   if (Array.isArray(comps) && comps.length > 0) {
     return comps.slice(0, 4).map(c => c.item).join(' · ')
   }
-  return 'Loa Full 30 · Đẩy 4 Kênh x800W · Vang số PF K9 · Sub Hơi 40 · Mic Không Dây'
+  return 'Phối ghép đồng bộ loa Full, cục đẩy công suất, vang số chống hú và micro không dây.'
 })
 
 const savedAmount = computed(() => {
@@ -199,8 +208,17 @@ const savedAmount = computed(() => {
   return c.savedAmount || Math.max(0, Number(c.totalRealValue || 0) - Number(c.price || 0))
 })
 
+const formatShortMillion = (price) => {
+  const n = Number(price || 0)
+  if (!n) return 'Liên hệ'
+  const tr = n / 1000000
+  return `${Number(tr.toFixed(1))}tr`
+}
+
 const handleOrderActive = () => {
-  cartStore.openQuickOrder(activeCombo.value)
+  if (activeCombo.value) {
+    cartStore.openQuickOrder(activeCombo.value)
+  }
 }
 </script>
 
@@ -208,9 +226,10 @@ const handleOrderActive = () => {
 .hero-section {
   position: relative;
   overflow: hidden;
-  padding: 44px 0 54px;
-  background: linear-gradient(180deg, #EEF4FF 0%, #F8FBFF 55%, #FFFFFF 100%);
-  border-bottom: 1px solid #E2E8F0;
+  padding: clamp(42px, 5.5vw, 76px) 0 clamp(48px, 6vw, 76px);
+  background: linear-gradient(135deg, #070b14 0%, #0d1526 52%, #131c2e 100%);
+  color: #f8fafc;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .hero-backdrop {
@@ -220,63 +239,63 @@ const handleOrderActive = () => {
   overflow: hidden;
 }
 
-.hero-orb {
+.hero-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(85px);
-  opacity: 0.5;
+  filter: blur(110px);
 }
 
-.hero-orb-blue {
-  top: -120px;
-  right: 4%;
-  width: 460px;
-  height: 460px;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.2), transparent 70%);
+.hero-glow-gold {
+  top: -140px;
+  right: 8%;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.16), transparent 70%);
 }
 
-.hero-orb-gold {
-  bottom: -140px;
-  left: -4%;
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.22), transparent 70%);
+.hero-glow-teal {
+  bottom: -180px;
+  left: -6%;
+  width: 440px;
+  height: 440px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.12), transparent 70%);
 }
 
-.acoustic-grid {
+.hero-wave-line {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(30, 58, 138, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(30, 58, 138, 0.04) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+  background: radial-gradient(circle at 75% 45%, rgba(255, 255, 255, 0.03) 0%, transparent 55%);
 }
 
 .hero-grid {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 44px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(28px, 4vw, 56px);
   align-items: center;
 }
 
-/* Left Content */
-.hero-badge {
+/* Cột trái */
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.hero-kicker {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: #FFFDF5;
-  border: 1px solid rgba(212, 175, 55, 0.45);
-  color: #92400E;
-  font-size: 0.8rem;
-  font-weight: 800;
-  margin-bottom: 18px;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.12);
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  color: #f3d27a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .eq-bars {
@@ -288,76 +307,122 @@ const handleOrderActive = () => {
 
 .eq-bars span {
   width: 2.5px;
-  border-radius: 999px;
-  background: #D97706;
-  animation: eqBounce 1.1s ease-in-out infinite;
+  border-radius: 2px;
+  background: #eab308;
+  animation: eqPulse 1.1s ease-in-out infinite;
 }
+.eq-bars span:nth-child(1) { height: 5px; animation-delay: 0s; }
+.eq-bars span:nth-child(2) { height: 11px; animation-delay: 0.15s; }
+.eq-bars span:nth-child(3) { height: 7px; animation-delay: 0.3s; }
+.eq-bars span:nth-child(4) { height: 10px; animation-delay: 0.45s; }
 
-.eq-bars span:nth-child(1) { height: 6px; animation-delay: 0s; }
-.eq-bars span:nth-child(2) { height: 12px; animation-delay: 0.2s; }
-.eq-bars span:nth-child(3) { height: 8px; animation-delay: 0.4s; }
-.eq-bars span:nth-child(4) { height: 10px; animation-delay: 0.15s; }
-
-@keyframes eqBounce {
-  0%, 100% { transform: scaleY(0.45); }
-  50% { transform: scaleY(1); }
+@keyframes eqPulse {
+  0%, 100% { transform: scaleY(0.5); opacity: 0.7; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
 .hero-title {
-  font-size: clamp(2rem, 3.8vw, 3.15rem);
+  margin: 0;
+  font-size: clamp(2rem, 3.8vw, 3.25rem);
   font-weight: 900;
   line-height: 1.14;
-  letter-spacing: -0.03em;
-  color: #0F172A;
-  margin: 0 0 16px;
+  letter-spacing: -0.025em;
+  color: #ffffff;
 }
 
 .hero-title .highlight {
   display: block;
   margin-top: 4px;
-  background: linear-gradient(95deg, #1E3A8A 0%, #2563EB 45%, #B45309 100%);
+  background: linear-gradient(90deg, #f3d27a 0%, #eab308 55%, #f59e0b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .hero-sub {
-  font-size: 1rem;
-  line-height: 1.65;
-  color: #475569;
-  margin: 0 0 26px;
-  max-width: 540px;
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.68;
+  color: #cbd5e1;
+  max-width: 560px;
 }
 
 .hero-sub strong {
-  color: #0F172A;
+  color: #f8fafc;
+  font-weight: 700;
 }
 
 .hero-ctas {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 26px;
+  flex-wrap: wrap;
+  margin-top: 4px;
 }
 
-.hero-cta-main,
-.hero-cta-sub {
-  padding: 13px 22px;
-  font-size: 0.94rem;
+.hero-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #eab308 0%, #d97706 100%);
+  color: #0b1120;
+  font-size: 0.92rem;
   font-weight: 800;
-  border-radius: 14px;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -8px rgba(234, 179, 8, 0.45);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.hero-btn-gold:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.hero-btn-gold.full-width {
+  width: 100%;
+}
+
+.hero-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.hero-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .hero-stats {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto 1fr;
+  width: 100%;
+  max-width: 540px;
+  display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 16px;
   padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid #E2E8F0;
-  border-radius: 18px;
-  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.1);
+  margin-top: 6px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .stat-item {
@@ -367,303 +432,262 @@ const handleOrderActive = () => {
 }
 
 .stat-num {
-  font-size: 1.28rem;
+  font-size: 1.2rem;
   font-weight: 900;
-  color: #1D4ED8;
+  color: #f3d27a;
   letter-spacing: -0.02em;
 }
 
 .stat-label {
   font-size: 0.76rem;
-  color: #64748B;
-  font-weight: 600;
+  color: #94a3b8;
 }
 
 .stat-divider {
   width: 1px;
-  height: 32px;
-  background: #E2E8F0;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
-/* Right Showroom Card */
-.featured-offer-box {
-  position: relative;
-  background: #FFFFFF;
-  border: 1.5px solid #E2E8F0;
-  border-radius: 24px;
+/* Cột phải: Thẻ Showroom Tối Sang Trọng */
+.hero-showcase-side {
+  min-width: 0;
+}
+
+.studio-card {
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
   padding: 14px;
-  box-shadow: 0 24px 52px -18px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 28px 60px -20px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.combo-switcher {
+.studio-switcher {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  padding: 5px;
-  background: #F1F5F9;
+  padding: 4px;
   border-radius: 14px;
-  margin-bottom: 12px;
+  background: rgba(255, 255, 255, 0.05);
 }
 
-.switcher-pill {
-  border: none;
-  background: transparent;
+.studio-pill {
+  padding: 8px 6px;
   border-radius: 10px;
-  padding: 7px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  color: #475569;
-  transition: all 0.2s ease;
-  font-family: inherit;
+  transition: all 0.16s ease;
 }
 
-.switcher-pill strong {
+.studio-pill strong {
   font-size: 0.9rem;
-  font-weight: 800;
-  color: #0F172A;
+  color: #e2e8f0;
 }
 
-.switcher-pill span {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: #64748B;
+.studio-pill span {
+  font-size: 0.72rem;
 }
 
-.switcher-pill.active {
-  background: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+.studio-pill.active {
+  background: rgba(234, 179, 8, 0.14);
+  border-color: rgba(234, 179, 8, 0.45);
 }
 
-.switcher-pill.active strong {
-  color: #1D4ED8;
+.studio-pill.active strong {
+  color: #f3d27a;
 }
 
-.showcase-media {
+.studio-media {
   position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 16px;
+  border-radius: 15px;
   overflow: hidden;
-  background: #0F172A;
+  aspect-ratio: 16 / 10;
+  background: #0b1120;
 }
 
-.showcase-img {
+.studio-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.featured-offer-box:hover .showcase-img {
-  transform: scale(1.03);
-}
-
-.media-overlay-top {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.box-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
-  color: #FFFFFF;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
-}
-
-.meta-wave {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(8px);
-  color: #86EFAC;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.meta-wave .eq-bars span {
-  background: #4ADE80;
-}
-
-.media-overlay-bottom {
+.studio-media-bar {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 22px 12px 10px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.82) 100%);
+  padding: 28px 14px 12px;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 11, 20, 0.88) 100%);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.room-tag {
-  background: rgba(255, 255, 255, 0.92);
-  color: #0F172A;
+.studio-tag-gold {
   font-size: 0.72rem;
   font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #0b1120;
+  background: #f3d27a;
   padding: 4px 10px;
   border-radius: 999px;
 }
 
-.free-tag {
-  color: #FEF08A;
-  font-size: 0.74rem;
+.studio-tag-room {
+  font-size: 0.78rem;
   font-weight: 700;
+  color: #f8fafc;
 }
 
-.showcase-body {
-  padding: 14px 4px 4px;
+.studio-body {
+  padding: 2px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.featured-combo-heading {
-  margin: 0 0 6px;
+.studio-heading {
+  margin: 0;
   font-size: 1.18rem;
-  font-weight: 900;
-  color: #0F172A;
+  font-weight: 800;
+  color: #ffffff;
   letter-spacing: -0.015em;
 }
 
-.box-tagline {
-  margin: 0 0 14px;
-  font-size: 0.82rem;
-  line-height: 1.48;
-  color: #475569;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.studio-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #94a3b8;
 }
 
-.price-row {
+.studio-price-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
-  border: 1px solid #FDE68A;
-  margin-bottom: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.price-val {
-  font-size: 1.48rem;
+.studio-price {
+  font-size: 1.38rem;
   font-weight: 900;
-  color: #DC2626;
-  line-height: 1.1;
+  color: #f3d27a;
   letter-spacing: -0.02em;
 }
 
-.savings-val {
-  margin-top: 3px;
+.studio-save {
   font-size: 0.76rem;
-  font-weight: 800;
-  color: #15803D;
+  font-weight: 700;
+  color: #34d399;
+  margin-top: 2px;
 }
 
-.fast-bonus-chip {
+.studio-bonus {
   text-align: right;
   padding: 6px 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px dashed #D97706;
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px dashed rgba(234, 179, 8, 0.35);
   display: flex;
   flex-direction: column;
-  gap: 1px;
 }
 
-.fast-bonus-chip span {
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: #92400E;
+.studio-bonus span {
+  font-size: 0.68rem;
   text-transform: uppercase;
+  color: #cbd5e1;
 }
 
-.fast-bonus-chip strong {
-  font-size: 0.86rem;
-  font-weight: 900;
-  color: #B45309;
+.studio-bonus strong {
+  font-size: 0.88rem;
+  color: #f3d27a;
 }
 
-.showcase-actions .full-width {
-  width: 100%;
-  justify-content: center;
-  padding: 13px 18px;
-  font-size: 0.94rem;
-  border-radius: 14px;
+.studio-highlights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-@media (max-width: 992px) {
-  .hero-section {
-    padding: 28px 0 38px;
-  }
+.studio-highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
 
+.hl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #eab308;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.studio-dual-actions {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+@media (max-width: 960px) {
   .hero-grid {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-
-  .hero-title {
-    font-size: 1.95rem;
-  }
-
   .hero-stats {
-    padding: 12px 14px;
-    gap: 8px;
-  }
-
-  .stat-num {
-    font-size: 1.08rem;
-  }
-
-  .stat-label {
-    font-size: 0.7rem;
+    max-width: none;
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
+  .hero-section {
+    padding: 28px 0 36px;
+  }
   .hero-ctas {
-    flex-direction: column;
-  }
-
-  .hero-cta-main,
-  .hero-cta-sub {
     width: 100%;
-    justify-content: center;
-  }
-
-  .price-row {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
-
-  .fast-bonus-chip {
+  .hero-btn-gold,
+  .hero-btn-glass {
     width: 100%;
-    text-align: left;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
+    height: 46px;
+  }
+  .hero-stats {
+    padding: 14px;
+    gap: 10px;
+  }
+  .stat-num {
+    font-size: 1.05rem;
+  }
+  .studio-dual-actions {
+    grid-template-columns: 1fr;
   }
 }
 </style>
