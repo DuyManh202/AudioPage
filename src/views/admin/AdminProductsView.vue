@@ -988,7 +988,8 @@ const handleDelete = async (id) => {
 .prod-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 3px;
 }
 
 .prod-meta {
@@ -1324,7 +1325,8 @@ const handleDelete = async (id) => {
 .img-preview-frame img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 8px;
 }
 
 .vid-preview-frame {

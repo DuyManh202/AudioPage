@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 40;
+  z-index: 0;
   pointer-events: none;
   opacity: 0.88;
 }

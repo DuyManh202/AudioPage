@@ -14,7 +14,7 @@
     </div>
 
     <!-- Ảnh sản phẩm vuông vức, bấm mở chi tiết -->
-    <router-link :to="`/san-pham/${product.id}`" class="card-thumb" :class="{ 'is-contain-thumb': isContainThumb }" :aria-label="product.name">
+    <router-link :to="`/san-pham/${product.id}`" class="card-thumb" :aria-label="product.name">
       <div class="thumb-stage-glow" aria-hidden="true"></div>
       <img :src="product.image" :alt="product.name" loading="lazy" decoding="async" width="380" height="380" />
       <span v-if="product.videoUrl" class="video-indicator-badge">
@@ -110,8 +110,6 @@ const props = defineProps({
 const cartStore = useCartStore()
 
 const isContactPrice = computed(() => !(Number(props.product.price) > 0))
-const isContainThumb = computed(() => String(props.product.image || '').includes('dbacoustic.vn'))
-
 const discountPercent = computed(() => {
   const price = Number(props.product.price || 0)
   const original = Number(props.product.originalPrice || 0)
@@ -233,7 +231,7 @@ const handleAddToCart = () => {
   margin: 0 10px;
   border-radius: 10px;
   aspect-ratio: 4 / 3;
-  background: #f8fafc;
+  background: #ffffff;
   overflow: hidden;
   border: 1px solid #edf2f7;
 }
@@ -250,21 +248,8 @@ const handleAddToCart = () => {
   position: relative;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform 0.42s var(--ease-spring);
-}
-
-.card-thumb.is-contain-thumb {
-  background: #ffffff;
-}
-
-.card-thumb.is-contain-thumb img {
   object-fit: contain;
-  padding: 6px;
-}
-
-.product-card:hover .card-thumb img {
-  transform: scale(1.06);
+  padding: 8px;
 }
 
 .video-indicator-badge {

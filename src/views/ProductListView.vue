@@ -889,6 +889,8 @@ const resetFilter = () => {
    2. KHUNG LỌC BỘ CHỌN THIẾT BỊ (APPLE iOS HIG STYLE)
    ========================================================================== */
 .filter-panel {
+  position: relative;
+  z-index: 5;
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(25px) saturate(180%);
   -webkit-backdrop-filter: blur(25px) saturate(180%);
@@ -1181,7 +1183,7 @@ const resetFilter = () => {
   left: 0;
   min-width: 195px;
   z-index: 150;
-  background: rgba(255, 255, 255, 0.96);
+  background: #ffffff;
   backdrop-filter: blur(25px) saturate(190%);
   -webkit-backdrop-filter: blur(25px) saturate(190%);
   border: 1px solid rgba(0, 0, 0, 0.08);
