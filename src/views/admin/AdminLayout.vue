@@ -110,16 +110,6 @@
         </router-link>
 
         <router-link
-          v-if="can('ai-chat')"
-          to="/admin/chatbot-billing"
-          class="nav-item"
-          @click="mobileNavOpen = false"
-        >
-          <AdminIcon name="orders" :size="18" />
-          <span class="nav-text">Thu Phí Chatbot AI</span>
-        </router-link>
-
-        <router-link
           v-if="can('articles')"
           to="/admin/articles"
           class="nav-item"
@@ -588,11 +578,6 @@
                 <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="msheet-tile ms-purple" @click="closeMobileSheet">
                   <span class="msheet-tile-ico"><AdminIcon name="bot" :size="21" /></span>
                   <span class="msheet-tile-name">Trợ lý AI</span>
-                </router-link>
-
-                <router-link v-if="can('ai-chat')" to="/admin/chatbot-billing" class="msheet-tile ms-green" @click="closeMobileSheet">
-                  <span class="msheet-tile-ico"><AdminIcon name="orders" :size="21" /></span>
-                  <span class="msheet-tile-name">Cước AI 1tr</span>
                 </router-link>
 
                 <router-link v-if="can('combos')" to="/admin/combos" class="msheet-tile ms-gold" @click="closeMobileSheet">

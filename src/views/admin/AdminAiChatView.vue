@@ -25,14 +25,6 @@
         </div>
 
         <div class="xsm-ai-top-btns">
-          <router-link
-            to="/admin/chatbot-billing"
-            class="xsm-ai-circle-btn"
-            aria-label="Thanh toán gói Chatbot 1tr/tháng"
-            title="Gia hạn Chatbot 1tr/tháng"
-          >
-            <AdminIcon name="orders" :size="17" />
-          </router-link>
           <button
             type="button"
             class="xsm-ai-circle-btn"
@@ -133,10 +125,6 @@
       </div>
 
       <div class="ai-hero-actions">
-        <router-link to="/admin/chatbot-billing" class="ai-btn ai-btn-secondary">
-          <AdminIcon name="orders" :size="15" />
-          <span>Gói cước 1tr/tháng</span>
-        </router-link>
         <button
           type="button"
           class="ai-btn ai-btn-secondary ai-btn-mono"
