@@ -258,4 +258,17 @@ router.onError(() => {
   finishSystemLoading()
 })
 
+// Tự động tải lại trang 1 lần nếu Vercel vừa deploy bản mới làm đổi mã hash file JS (tránh trắng/đứng trang Admin)
+router.onError((error, to) => {
+  const msg = String(error?.message || '')
+  const isChunkErr = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)
+  if (isChunkErr && typeof window !== 'undefined') {
+    const key = 'ta_chunk_reload_' + (to?.fullPath || window.location.pathname)
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1')
+      window.location.assign(to?.fullPath || window.location.href)
+    }
+  }
+})
+
 export default router
