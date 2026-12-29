@@ -97,6 +97,12 @@ const routes = [
         meta: { requiresAuth: true, menuKey: 'ai-chat' }
       },
       {
+        path: 'chatbot-billing',
+        name: 'AdminChatbotBilling',
+        component: () => import('../views/admin/AdminChatbotBillingView.vue'),
+        meta: { requiresAuth: true, menuKey: 'ai-chat' }
+      },
+      {
         path: 'facebook-care',
         name: 'AdminFacebookCare',
         component: () => import('../views/admin/AdminFacebookCareView.vue'),

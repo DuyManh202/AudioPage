@@ -110,6 +110,16 @@
         </router-link>
 
         <router-link
+          v-if="can('ai-chat')"
+          to="/admin/chatbot-billing"
+          class="nav-item"
+          @click="mobileNavOpen = false"
+        >
+          <AdminIcon name="orders" :size="18" />
+          <span class="nav-text">Thu Phí Chatbot AI</span>
+        </router-link>
+
+        <router-link
           v-if="can('articles')"
           to="/admin/articles"
           class="nav-item"
@@ -578,6 +588,11 @@
                 <router-link v-if="can('ai-chat')" to="/admin/ai-chat" class="msheet-tile ms-purple" @click="closeMobileSheet">
                   <span class="msheet-tile-ico"><AdminIcon name="bot" :size="21" /></span>
                   <span class="msheet-tile-name">Trợ lý AI</span>
+                </router-link>
+
+                <router-link v-if="can('ai-chat')" to="/admin/chatbot-billing" class="msheet-tile ms-green" @click="closeMobileSheet">
+                  <span class="msheet-tile-ico"><AdminIcon name="orders" :size="21" /></span>
+                  <span class="msheet-tile-name">Cước AI 1tr</span>
                 </router-link>
 
                 <router-link v-if="can('combos')" to="/admin/combos" class="msheet-tile ms-gold" @click="closeMobileSheet">
@@ -1255,6 +1270,7 @@ watch(() => authStore.token, (val) => {
 
 const currentRouteTitle = computed(() => {
   if (route.path.includes('articles')) return 'Bài Viết Kiến Thức & SEO'
+  if (route.path.includes('chatbot-billing')) return 'Thanh Toán & Gia Hạn Chatbot AI'
   if (route.path.includes('ai-chat')) return 'Trợ Lý AI Chatbot'
   if (route.path.includes('festive-effects')) return 'Hiệu Ứng Lễ Hội'
   if (route.path.includes('work-schedule')) return 'Lịch Hỗ Trợ & Duyệt Hẹn'
@@ -1273,6 +1289,7 @@ const currentRouteTitle = computed(() => {
 
 const mobileRouteTitle = computed(() => {
   if (route.path.includes('articles')) return 'Bài viết SEO'
+  if (route.path.includes('chatbot-billing')) return 'Cước AI 1tr/tháng'
   if (route.path.includes('ai-chat')) return 'Trợ lý AI'
   if (route.path.includes('festive-effects')) return 'Hiệu ứng lễ hội'
   if (route.path.includes('work-schedule')) return 'Lịch hỗ trợ'

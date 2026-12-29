@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { randomUUID } from 'crypto'
-import { createHmac, timingSafeEqual } from 'crypto'
+import { createHash, createHmac, timingSafeEqual } from 'crypto'
 import { gzipSync } from 'zlib'
 import { query, withTransaction } from './db.js'
 import { findProvince, VIETNAM_PROVINCES, normalizeVietnamText } from './vietnamProvinces.js'
@@ -496,11 +496,105 @@ const getMetaPageAccessToken = async (forceRefresh = false) => {
   return ''
 }
 
+const CHATBOT_BILLING_SETTING_KEY = 'chatbot_subscription_v1'
+const DEFAULT_CHATBOT_SUBSCRIPTION = {
+  planName: 'Gói Chatbot AI 24/7 (Messenger + Comment + Web)',
+  monthlyPrice: 1000000,
+  enforceExpiry: false,
+  expiresAt: null,
+  bankId: 'MB',
+  accountNo: '',
+  accountName: '',
+  contactPhone: '0984.259.898',
+  ownerPinHash: '',
+  payments: []
+}
+let cachedChatbotSub = null
+let cachedChatbotSubTs = 0
+
+const hashOwnerPin = (pin) => createHash('sha256').update(`ta_cb_pin::${String(pin || '').trim()}`).digest('hex')
+
+const getChatbotSubscription = async (forceRefresh = false) => {
+  if (!forceRefresh && cachedChatbotSub && Date.now() - cachedChatbotSubTs < 30000) {
+    return cachedChatbotSub
+  }
+  const raw = await getSystemSetting(CHATBOT_BILLING_SETTING_KEY, null)
+  let parsed = raw
+  if (typeof raw === 'string') {
+    try { parsed = JSON.parse(raw) } catch { parsed = null }
+  }
+  const merged = {
+    ...DEFAULT_CHATBOT_SUBSCRIPTION,
+    ...(parsed && typeof parsed === 'object' ? parsed : {}),
+    payments: Array.isArray(parsed?.payments) ? parsed.payments : []
+  }
+  cachedChatbotSub = merged
+  cachedChatbotSubTs = Date.now()
+  return merged
+}
+
+const saveChatbotSubscription = async (nextState) => {
+  const clean = {
+    ...DEFAULT_CHATBOT_SUBSCRIPTION,
+    ...nextState,
+    monthlyPrice: Math.max(100000, Math.round(Number(nextState?.monthlyPrice || 1000000))),
+    enforceExpiry: Boolean(nextState?.enforceExpiry),
+    payments: Array.isArray(nextState?.payments) ? nextState.payments.slice(0, 50) : []
+  }
+  await setSystemSetting(CHATBOT_BILLING_SETTING_KEY, clean)
+  cachedChatbotSub = clean
+  cachedChatbotSubTs = Date.now()
+  return clean
+}
+
+const verifyChatbotOwnerPin = (sub, inputPin) => {
+  const pin = String(inputPin || '').trim()
+  if (!pin) return false
+  const envPin = String(process.env.CHATBOT_BILLING_PIN || '').trim()
+  if (envPin && pin === envPin) return true
+  if (!sub?.ownerPinHash) return false
+  return hashOwnerPin(pin) === sub.ownerPinHash
+}
+
+const computeSubscriptionSnapshot = (sub) => {
+  const now = Date.now()
+  const expMs = sub?.expiresAt ? Date.parse(sub.expiresAt) : NaN
+  const hasExpiry = Number.isFinite(expMs)
+  const daysLeft = hasExpiry ? Math.ceil((expMs - now) / (24 * 3600 * 1000)) : null
+  const isExpired = Boolean(sub?.enforceExpiry && (!hasExpiry || expMs <= now))
+  const status = !sub?.enforceExpiry
+    ? 'UNLIMITED'
+    : (isExpired ? 'EXPIRED' : (daysLeft !== null && daysLeft <= 5 ? 'EXPIRING_SOON' : 'ACTIVE'))
+  return {
+    planName: sub.planName || DEFAULT_CHATBOT_SUBSCRIPTION.planName,
+    monthlyPrice: Number(sub.monthlyPrice || 1000000),
+    enforceExpiry: Boolean(sub.enforceExpiry),
+    expiresAt: sub.expiresAt || null,
+    daysLeft,
+    isExpired,
+    status,
+    bankId: sub.bankId || 'MB',
+    accountNo: sub.accountNo || '',
+    accountName: sub.accountName || '',
+    contactPhone: sub.contactPhone || '0984.259.898',
+    hasOwnerPin: Boolean(sub.ownerPinHash || String(process.env.CHATBOT_BILLING_PIN || '').trim()),
+    payments: sub.payments || []
+  }
+}
+
+const isChatbotSubscriptionActive = async () => {
+  const sub = await getChatbotSubscription()
+  if (!sub.enforceExpiry) return true
+  const expMs = sub.expiresAt ? Date.parse(sub.expiresAt) : NaN
+  return Number.isFinite(expMs) && expMs > Date.now()
+}
+
 const isFacebookMessengerConfigured = () => Boolean(process.env.META_PAGE_ID && /^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION || ''))
 const canReadFacebookPageInbox = () => Boolean(process.env.META_PAGE_ID && /^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION || ''))
 const isFacebookAiEnabled = async () => {
   const apiKey = await getGeminiApiKey()
   if (!apiKey) return false
+  if (!(await isChatbotSubscriptionActive())) return false
   const enabled = await getSystemSetting('facebook_ai_enabled', false)
   return Boolean(enabled)
 }
@@ -511,10 +605,12 @@ const isFacebookAiTestOnly = async () => {
 const isFacebookCommentAiEnabled = async () => {
   const apiKey = await getGeminiApiKey()
   if (!apiKey) return false
+  if (!(await isChatbotSubscriptionActive())) return false
   const enabled = await getSystemSetting('facebook_comment_ai_enabled', false)
   return Boolean(enabled)
 }
 const isWebAiEnabled = async () => {
+  if (!(await isChatbotSubscriptionActive())) return false
   const enabled = await getSystemSetting('web_ai_enabled', false)
   return Boolean(enabled)
 }
@@ -7963,6 +8059,207 @@ app.post('/api/v1/admin/ai-settings', authenticateAdmin, authorizeRoles('SUPER_A
         maskedKey,
         model: currentModel || 'gemini-3.8-flash'
       }
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// =========================================================================
+// QUẢN LÝ GÓI THUÊ BAO & THANH TOÁN CHATBOT AI (1.000.000đ / THÁNG - VIETQR)
+// =========================================================================
+app.get('/api/v1/admin/chatbot-billing', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = await getChatbotSubscription(true)
+    res.json({ success: true, data: computeSubscriptionSnapshot(sub) })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+app.post('/api/v1/admin/chatbot-billing/create-order', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = await getChatbotSubscription(true)
+    if (!sub.accountNo || !sub.bankId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Chủ sở hữu Chatbot chưa cấu hình số tài khoản ngân hàng nhận tiền.'
+      })
+    }
+    const allowedMonths = [1, 3, 6, 12]
+    const months = allowedMonths.includes(Number(req.body?.months)) ? Number(req.body.months) : 1
+    const monthlyPrice = Number(sub.monthlyPrice || 1000000)
+    const amount = months * monthlyPrice
+    const shortCode = String(Math.floor(1000 + Math.random() * 9000))
+    const orderId = `CB-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${shortCode}`
+    const transferContent = `GIAHAN AI ${months}T ${shortCode}`
+    const qrParams = new URLSearchParams({
+      amount: String(amount),
+      addInfo: transferContent,
+      accountName: sub.accountName || ''
+    })
+    const vietQrUrl = `https://img.vietqr.io/image/${encodeURIComponent(sub.bankId)}-${encodeURIComponent(sub.accountNo)}-compact2.png?${qrParams.toString()}`
+
+    const order = {
+      id: orderId,
+      months,
+      amount,
+      transferContent,
+      vietQrUrl,
+      bankId: sub.bankId,
+      accountNo: sub.accountNo,
+      accountName: sub.accountName,
+      status: 'PENDING',
+      createdBy: req.admin?.full_name || req.admin?.username || 'Admin',
+      createdAt: new Date().toISOString(),
+      approvedAt: null,
+      note: String(req.body?.note || '').trim().slice(0, 200)
+    }
+
+    const next = await saveChatbotSubscription({
+      ...sub,
+      payments: [order, ...(sub.payments || [])].slice(0, 50)
+    })
+
+    res.json({
+      success: true,
+      message: 'Đã tạo yêu cầu gia hạn & mã VietQR thành công.',
+      order,
+      data: computeSubscriptionSnapshot(next)
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Thiết lập hoặc đổi Mã PIN Chủ Sở Hữu (người thu phí Chatbot)
+app.post('/api/v1/admin/chatbot-billing/owner/setup-pin', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = await getChatbotSubscription(true)
+    const newPin = String(req.body?.newPin || '').trim()
+    const currentPin = String(req.body?.currentPin || '').trim()
+    if (newPin.length < 6) {
+      return res.status(400).json({ success: false, message: 'Mã PIN chủ sở hữu phải từ 6 ký tự trở lên.' })
+    }
+    if (sub.ownerPinHash && !verifyChatbotOwnerPin(sub, currentPin)) {
+      return res.status(403).json({ success: false, message: 'Mã PIN hiện tại không đúng.' })
+    }
+    const next = await saveChatbotSubscription({
+      ...sub,
+      ownerPinHash: hashOwnerPin(newPin)
+    })
+    res.json({
+      success: true,
+      message: sub.ownerPinHash ? 'Đã đổi Mã PIN chủ sở hữu thành công.' : 'Đã thiết lập Mã PIN chủ sở hữu thành công.',
+      data: computeSubscriptionSnapshot(next)
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Chủ sở hữu cấu hình số tài khoản ngân hàng, giá gói, bật/tắt tự khóa khi hết hạn & ngày hết hạn
+app.post('/api/v1/admin/chatbot-billing/owner/config', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = await getChatbotSubscription(true)
+    if (!verifyChatbotOwnerPin(sub, req.body?.ownerPin)) {
+      return res.status(403).json({ success: false, message: 'Mã PIN chủ sở hữu không chính xác.' })
+    }
+    const next = { ...sub }
+    if (typeof req.body?.planName === 'string' && req.body.planName.trim()) {
+      next.planName = req.body.planName.trim().slice(0, 120)
+    }
+    if (req.body?.monthlyPrice !== undefined) {
+      next.monthlyPrice = Math.max(100000, Math.round(Number(req.body.monthlyPrice) || 1000000))
+    }
+    if (typeof req.body?.bankId === 'string' && req.body.bankId.trim()) {
+      next.bankId = req.body.bankId.trim().toUpperCase().slice(0, 20)
+    }
+    if (typeof req.body?.accountNo === 'string') {
+      next.accountNo = req.body.accountNo.replace(/\s+/g, '').slice(0, 32)
+    }
+    if (typeof req.body?.accountName === 'string') {
+      next.accountName = req.body.accountName.trim().toUpperCase().slice(0, 80)
+    }
+    if (typeof req.body?.contactPhone === 'string') {
+      next.contactPhone = req.body.contactPhone.trim().slice(0, 30)
+    }
+    if (typeof req.body?.enforceExpiry === 'boolean') {
+      next.enforceExpiry = req.body.enforceExpiry
+    }
+    if (req.body?.addDays && Number(req.body.addDays) > 0) {
+      const baseMs = next.expiresAt && Date.parse(next.expiresAt) > Date.now()
+        ? Date.parse(next.expiresAt)
+        : Date.now()
+      next.expiresAt = new Date(baseMs + Number(req.body.addDays) * 24 * 3600 * 1000).toISOString()
+    } else if (typeof req.body?.expiresAt === 'string' && req.body.expiresAt.trim()) {
+      const parsedMs = Date.parse(req.body.expiresAt.trim())
+      if (Number.isFinite(parsedMs)) {
+        next.expiresAt = new Date(parsedMs).toISOString()
+      }
+    }
+
+    const saved = await saveChatbotSubscription(next)
+    res.json({
+      success: true,
+      message: 'Đã lưu cấu hình thu phí Chatbot AI thành công.',
+      data: computeSubscriptionSnapshot(saved)
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message })
+  }
+})
+
+// Chủ sở hữu duyệt / từ chối hóa đơn chuyển khoản → tự động cộng ngày sử dụng Chatbot
+app.post('/api/v1/admin/chatbot-billing/owner/approve', authenticateAdmin, async (req, res) => {
+  try {
+    const sub = await getChatbotSubscription(true)
+    if (!verifyChatbotOwnerPin(sub, req.body?.ownerPin)) {
+      return res.status(403).json({ success: false, message: 'Mã PIN chủ sở hữu không chính xác.' })
+    }
+    const orderId = String(req.body?.orderId || '').trim()
+    const action = String(req.body?.action || 'APPROVE').toUpperCase()
+    const payments = [...(sub.payments || [])]
+    const idx = payments.findIndex(p => p.id === orderId)
+    if (idx === -1) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn thanh toán này.' })
+    }
+    if (payments[idx].status === 'PAID') {
+      return res.status(400).json({ success: false, message: 'Đơn này đã được duyệt trước đó rồi.' })
+    }
+
+    let nextExpiresAt = sub.expiresAt
+    if (action === 'APPROVE') {
+      const months = Number(payments[idx].months || 1)
+      const baseMs = sub.expiresAt && Date.parse(sub.expiresAt) > Date.now()
+        ? Date.parse(sub.expiresAt)
+        : Date.now()
+      nextExpiresAt = new Date(baseMs + months * 30 * 24 * 3600 * 1000).toISOString()
+      payments[idx] = {
+        ...payments[idx],
+        status: 'PAID',
+        approvedAt: new Date().toISOString()
+      }
+    } else {
+      payments[idx] = {
+        ...payments[idx],
+        status: 'REJECTED',
+        approvedAt: new Date().toISOString()
+      }
+    }
+
+    const saved = await saveChatbotSubscription({
+      ...sub,
+      expiresAt: nextExpiresAt,
+      payments
+    })
+
+    res.json({
+      success: true,
+      message: action === 'APPROVE'
+        ? `Đã xác nhận thanh toán và cộng thêm ${payments[idx].months * 30} ngày sử dụng Chatbot AI!`
+        : 'Đã từ chối đơn thanh toán.',
+      data: computeSubscriptionSnapshot(saved)
     })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
