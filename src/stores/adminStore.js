@@ -144,7 +144,13 @@ export const useAdminStore = defineStore('admin', {
 
   actions: {
     showNotice(text, type = 'success') {
-      this.adminNotice = { text, type, id: Date.now() }
+      if (text && typeof text === 'object') {
+        const resolvedText = String(text.message || text.text || text.title || '')
+        const resolvedType = text.type || type || 'success'
+        this.adminNotice = { text: resolvedText, type: resolvedType, id: Date.now() }
+      } else {
+        this.adminNotice = { text: String(text || ''), type, id: Date.now() }
+      }
       if (noticeTimer) clearTimeout(noticeTimer)
       noticeTimer = setTimeout(() => {
         this.adminNotice = null
