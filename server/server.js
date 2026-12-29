@@ -582,7 +582,32 @@ const computeSubscriptionSnapshot = (sub) => {
   }
 }
 
+const MANHMIND_CHATBOT_API = String(process.env.MANHMIND_CHATBOT_API || 'https://manhmind.asia').replace(/\/+$/, '')
+const MANHMIND_LICENSE_KEY = String(process.env.MANHMIND_LICENSE_KEY || 'CB-LIVE-TUAUDIO-2026').trim()
+let cachedRemoteLicense = { active: true, ts: 0 }
+
+const checkManhmindLicense = async (force = false) => {
+  if (!force && cachedRemoteLicense.ts && Date.now() - cachedRemoteLicense.ts < 60000) {
+    return cachedRemoteLicense.active
+  }
+  try {
+    const res = await fetch(`${MANHMIND_CHATBOT_API}/api/public/status?key=${encodeURIComponent(MANHMIND_LICENSE_KEY)}`, {
+      signal: AbortSignal.timeout(4500)
+    })
+    const json = await res.json().catch(() => null)
+    if (json && typeof json.active === 'boolean') {
+      cachedRemoteLicense = { active: json.active, ts: Date.now() }
+      return json.active
+    }
+  } catch (err) {
+    console.warn('[ManhMind License Check Warning]:', err.message)
+  }
+  return cachedRemoteLicense.active
+}
+
 const isChatbotSubscriptionActive = async () => {
+  const remoteActive = await checkManhmindLicense()
+  if (!remoteActive) return false
   const sub = await getChatbotSubscription()
   if (!sub.enforceExpiry) return true
   const expMs = sub.expiresAt ? Date.parse(sub.expiresAt) : NaN
@@ -3486,9 +3511,51 @@ app.post('/api/v1/orders', publicSubmissionRateLimit, async (req, res) => {
 })
 
 // ==========================================
-// 1.4 AI CHATBOT TÚ AUDIO (BẢO VỆ CHỐNG SPAM & TỰ ĐỘNG TƯ VẤN)
+// 1.4 AI CHATBOT TÚ AUDIO (KẾT NỐI QUA SERVER ĐỘC LẬP MANHMIND.ASIA)
 // ==========================================
-app.post('/api/v1/ai-chat', aiChatProtection, handleAiChatRequest)
+app.post('/api/v1/ai-chat', aiChatProtection, async (req, res, next) => {
+  try {
+    const message = String(req.body?.message || '').trim()
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history.map(m => ({ role: m.role === 'model' || m.role === 'assistant' ? 'assistant' : 'user', text: String(m.text || m.content || '') }))
+      : []
+    if (!message) return next()
+
+    const upstream = await fetch(`${MANHMIND_CHATBOT_API}/api/public/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        licenseKey: MANHMIND_LICENSE_KEY,
+        channel: 'WEB',
+        message,
+        history
+      }),
+      signal: AbortSignal.timeout(15000)
+    })
+    const payload = await upstream.json().catch(() => ({}))
+
+    // Nếu bị khóa hoặc hết hạn gói 1.000.000đ/tháng trên manhmind.asia -> dừng ngay, không fallback
+    if (upstream.status === 402 || upstream.status === 403 || payload?.expired) {
+      cachedRemoteLicense = { active: false, ts: Date.now() }
+      return res.json({
+        success: true,
+        reply: 'Dạ hiện trợ lý AI đang tạm dừng bảo trì. Bác vui lòng gọi hoặc nhắn Zalo 0984.259.898 để chuyên gia Tú Audio hỗ trợ trực tiếp nhé ạ!'
+      })
+    }
+
+    if (upstream.ok && payload?.success && payload?.reply) {
+      cachedRemoteLicense = { active: true, ts: Date.now() }
+      return res.json({
+        success: true,
+        reply: payload.reply,
+        model: payload.model || 'manhmind-ai'
+      })
+    }
+  } catch (err) {
+    console.warn('[ManhMind Web Chat Proxy Warning]:', err.message)
+  }
+  return handleAiChatRequest(req, res, next)
+})
 
 // ==========================================
 // 2. ADMIN APIS (QUẢN TRỊ BẢO MẬT BẰNG JWT)
