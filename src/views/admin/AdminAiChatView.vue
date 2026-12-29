@@ -136,22 +136,6 @@
         </p>
       </article>
     </div>
-
-    <!-- CHÂN TRANG GỌN: HỖ TRỢ KỸ THUẬT -->
-    <div class="ai-foot-bar">
-      <span class="ai-foot-note">
-        Cần cập nhật kịch bản tư vấn hoặc hỗ trợ kỹ thuật Chatbot?
-        <template v-if="supportZalo"> Liên hệ Zalo: <strong>{{ supportZalo }}</strong></template>
-      </span>
-      <div class="ai-foot-links">
-        <router-link to="/admin/facebook-care" class="ai-btn ghost sm">
-          Mở Chăm sóc Facebook
-        </router-link>
-        <a :href="PAY_URL" target="_blank" rel="noopener noreferrer" class="ai-btn ghost sm">
-          Thanh toán / Gia hạn ↗
-        </a>
-      </div>
-    </div>
   </div>
 </template>
 
