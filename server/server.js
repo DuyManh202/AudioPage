@@ -8334,8 +8334,32 @@ app.post('/api/v1/admin/chatbot-billing/owner/approve', authenticateAdmin, async
 })
 
 // ==========================================
+// ==========================================
 // ĐÀO TẠO TÂM LÝ KHÁCH HÀNG & KỊCH BẢN CHỐT SALE AI (AI TRAINING HUB)
 // ==========================================
+async function syncTrainingRulesToManhmind() {
+  try {
+    const res = await query('SELECT id, title, persona_type, psychological_trigger, customer_keywords, suggested_response, is_active FROM ai_training_rules ORDER BY created_at ASC, id ASC')
+    const trainingRules = (res.rows || []).map(r => ({
+      id: r.id,
+      title: r.title,
+      trigger: r.customer_keywords || '',
+      instruction: [r.suggested_response, r.psychological_trigger && r.psychological_trigger !== 'Tình huống khách hỏi thực tế' ? `Lưu ý tâm lý: ${r.psychological_trigger}` : ''].filter(Boolean).join('\n'),
+      active: Boolean(r.is_active)
+    }))
+    const syncRes = await fetch(`${MANHMIND_CHATBOT_API}/api/public/training-rules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: MANHMIND_LICENSE_KEY, trainingRules }),
+      signal: AbortSignal.timeout(8000)
+    })
+    return syncRes.ok
+  } catch (err) {
+    console.warn('[ManhMind Training Sync Warning]:', err.message)
+    return false
+  }
+}
+
 app.get('/api/v1/admin/ai-training', authenticateAdmin, authorizeRoles('SUPER_ADMIN', 'SALES'), async (req, res) => {
   try {
     const result = await query('SELECT * FROM ai_training_rules ORDER BY created_at ASC, id ASC')
@@ -8352,15 +8376,13 @@ app.post('/api/v1/admin/ai-training', authenticateAdmin, authorizeRoles('SUPER_A
   try {
     const { title, personaType, psychologicalTrigger, customerKeywords, suggestedResponse, isActive } = req.body
     if (!title || !title.trim()) {
-      return res.status(400).json({ success: false, message: 'Tiêu đề kịch bản tâm lý không được để trống.' })
-    }
-    if (!psychologicalTrigger || !psychologicalTrigger.trim()) {
-      return res.status(400).json({ success: false, message: 'Phân tích tâm lý & đòn bẩy không được để trống.' })
+      return res.status(400).json({ success: false, message: 'Tiêu đề kịch bản không được để trống.' })
     }
     if (!suggestedResponse || !suggestedResponse.trim()) {
-      return res.status(400).json({ success: false, message: 'Câu trả lời mẫu phong cách anh Tú không được để trống.' })
+      return res.status(400).json({ success: false, message: 'Hướng dẫn câu trả lời cho AI không được để trống.' })
     }
 
+    const triggerText = String(psychologicalTrigger || '').trim() || 'Tình huống khách hỏi thực tế'
     const id = 'rule-' + randomUUID().slice(0, 8)
     const result = await query(`
       INSERT INTO ai_training_rules (id, title, persona_type, psychological_trigger, customer_keywords, suggested_response, is_active, created_at, updated_at)
@@ -8370,16 +8392,17 @@ app.post('/api/v1/admin/ai-training', authenticateAdmin, authorizeRoles('SUPER_A
       id,
       title.trim(),
       (personaType || 'CHUYEN_SAU').trim().toUpperCase(),
-      psychologicalTrigger.trim(),
+      triggerText,
       (customerKeywords || '').trim(),
       suggestedResponse.trim(),
       typeof isActive === 'boolean' ? isActive : true
     ])
 
     clearAiPsychologicalTrainingCache()
+    syncTrainingRulesToManhmind()
     res.json({
       success: true,
-      message: 'Thêm kịch bản tâm lý mới thành công!',
+      message: 'Thêm kịch bản huấn luyện AI thành công!',
       data: result.rows[0]
     })
   } catch (err) {
@@ -8394,7 +8417,7 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
 
     const existing = await query('SELECT id FROM ai_training_rules WHERE id = $1', [id])
     if (!existing.rows.length) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy kịch bản tâm lý này.' })
+      return res.status(404).json({ success: false, message: 'Không tìm thấy kịch bản huấn luyện này.' })
     }
 
     await query(`
@@ -8410,7 +8433,7 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
     `, [
       title ? title.trim() : null,
       personaType ? personaType.trim().toUpperCase() : null,
-      psychologicalTrigger ? psychologicalTrigger.trim() : null,
+      typeof psychologicalTrigger === 'string' && psychologicalTrigger.trim() ? psychologicalTrigger.trim() : null,
       typeof customerKeywords === 'string' ? customerKeywords.trim() : null,
       suggestedResponse ? suggestedResponse.trim() : null,
       typeof isActive === 'boolean' ? isActive : null,
@@ -8419,9 +8442,10 @@ app.put('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('SUPE
     const result = await query('SELECT * FROM ai_training_rules WHERE id = $1', [id])
 
     clearAiPsychologicalTrainingCache()
+    syncTrainingRulesToManhmind()
     res.json({
       success: true,
-      message: 'Cập nhật kịch bản tâm lý thành công!',
+      message: 'Cập nhật kịch bản huấn luyện thành công!',
       data: result.rows[0]
     })
   } catch (err) {
@@ -8434,13 +8458,14 @@ app.delete('/api/v1/admin/ai-training/:id', authenticateAdmin, authorizeRoles('S
     const { id } = req.params
     const result = await query('DELETE FROM ai_training_rules WHERE id = $1 RETURNING id', [id])
     if (!result.rows.length) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy kịch bản tâm lý cần xóa.' })
+      return res.status(404).json({ success: false, message: 'Không tìm thấy kịch bản cần xóa.' })
     }
 
     clearAiPsychologicalTrainingCache()
+    syncTrainingRulesToManhmind()
     res.json({
       success: true,
-      message: 'Đã xóa kịch bản tâm lý thành công!'
+      message: 'Đã xóa kịch bản huấn luyện thành công!'
     })
   } catch (err) {
     res.status(500).json({ success: false, message: err.message })
@@ -8453,12 +8478,14 @@ app.post('/api/v1/admin/ai-training/train', authenticateAdmin, authorizeRoles('S
     const activeRules = await query('SELECT COUNT(*) as count FROM ai_training_rules WHERE is_active = TRUE')
     const count = Number(activeRules.rows[0]?.count || 0)
     
-    // Nạp mới vào bộ nhớ
+    // Nạp mới vào bộ nhớ + đồng bộ sang ManhMind AI
     await getAiPsychologicalTrainingContext()
+    const synced = await syncTrainingRulesToManhmind()
 
     res.json({
       success: true,
-      message: `Đã nạp ${count} kịch bản tâm lý thành công vào toàn bộ hệ thống AI (Website, Messenger, Comment Facebook)!`,
+      syncedToCloud: synced,
+      message: `Đã áp dụng ${count} kịch bản huấn luyện vào toàn bộ hệ thống AI (Website, Messenger, Bình luận Facebook)!`,
       activeCount: count
     })
   } catch (err) {
