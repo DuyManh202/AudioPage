@@ -137,9 +137,32 @@
       </article>
     </div>
 
+    <!-- TAB CHUYỂN NHANH TRÊN MOBILE / TABLET -->
+    <div class="ai-mobile-tabs" role="tablist" aria-label="Chế độ xem Trợ lý AI">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobileTab === 'rules'"
+        :class="['ai-m-tab', { active: mobileTab === 'rules' }]"
+        @click="mobileTab = 'rules'"
+      >
+        <span>Huấn luyện AI</span>
+        <span class="ai-m-badge">{{ activeRulesCount }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobileTab === 'sandbox'"
+        :class="['ai-m-tab', { active: mobileTab === 'sandbox' }]"
+        @click="mobileTab = 'sandbox'"
+      >
+        <span>Thử nhắn với AI</span>
+      </button>
+    </div>
+
     <!-- PHẦN KHÁCH TỰ HUẤN LUYỆN AI + THỬ CHAT NGAY -->
     <div class="ai-train-layout">
-      <section class="ai-train-card">
+      <section class="ai-train-card" :class="{ 'm-hidden': mobileTab !== 'rules' }">
         <div class="ai-train-head">
           <div>
             <div class="ai-train-title-row">
@@ -268,7 +291,7 @@
       </section>
 
       <!-- KHUNG THỬ NHẮN VỚI AI NGAY -->
-      <aside class="ai-sandbox-card">
+      <aside class="ai-sandbox-card" :class="{ 'm-hidden': mobileTab !== 'sandbox' }">
         <div class="ai-sandbox-head">
           <div>
             <h2>Thử Nhắn Với AI</h2>
@@ -324,6 +347,7 @@ const busy = ref(false)
 const loaded = ref(false)
 const savingKey = ref('')
 const supportZalo = ref('')
+const mobileTab = ref('rules')
 
 const tenant = ref({
   companyName: 'Tú Audio',
@@ -970,11 +994,13 @@ onMounted(() => {
 .ai-rule-title-wrap strong {
   font-size: 0.9rem;
   color: #0f172a;
+  overflow-wrap: anywhere;
 }
 .ai-kw-line {
   font-size: 0.76rem;
   color: #00897b;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .ai-rule-controls {
   display: flex;
@@ -1059,17 +1085,115 @@ onMounted(() => {
   border-color: #00a88f;
 }
 
+.ai-mobile-tabs {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: #e6ebf2;
+}
+.ai-m-tab {
+  height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.ai-m-tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+.ai-m-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .spinning { animation: spin 0.9s linear infinite; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 @media (max-width: 960px) {
-  .ai-channels-grid { grid-template-columns: 1fr; }
+  .ai-channels-grid { grid-template-columns: 1fr; gap: 10px; }
+  .ai-mobile-tabs { display: grid; }
   .ai-train-layout { grid-template-columns: 1fr; }
+  .m-hidden { display: none !important; }
 }
 @media (max-width: 768px) {
-  .ai-clean-page { padding-bottom: 84px; }
+  .ai-clean-page { gap: 12px; padding-bottom: 96px; }
+  .ai-clean-head { gap: 10px; }
+  .ai-clean-title { font-size: 1.24rem; }
+  .ai-clean-sub { font-size: 0.81rem; }
+  .ai-head-right { width: 100%; justify-content: space-between; }
+  .ai-plan-chip { flex: 1; justify-content: center; height: 38px; font-size: 0.78rem; padding: 0 10px; }
+  .ai-head-right .ai-btn { height: 38px; }
+
+  .ai-expired-banner,
+  .ai-warn-banner { padding: 13px 14px; border-radius: 14px; }
+  .ai-expired-banner .ai-btn,
+  .ai-warn-banner .ai-btn { width: 100%; height: 40px; }
+
+  /* 3 thẻ kênh AI gọn gàng trên mobile */
+  .ai-ch-card { padding: 13px 14px; border-radius: 14px; gap: 8px; }
+  .ai-ch-ico { width: 34px; height: 34px; border-radius: 9px; }
+  .ai-ch-brand { gap: 10px; }
+  .ai-ch-brand strong { font-size: 0.9rem; }
+  .ai-ch-desc { font-size: 0.79rem; line-height: 1.44; }
+
+  /* Card huấn luyện & form dễ bấm, chống Safari auto-zoom */
+  .ai-train-card,
+  .ai-sandbox-card { padding: 14px; border-radius: 14px; gap: 12px; }
+  .ai-train-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ai-train-actions .ai-btn { width: 100%; height: 40px; font-size: 0.82rem; }
+  .ai-form-grid { grid-template-columns: 1fr; }
+  .ai-rule-form { padding: 12px; }
+  .ai-field input,
+  .ai-field textarea,
+  .ai-sandbox-form input { font-size: 16px; }
+  .ai-form-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  .ai-form-foot .ai-btn { width: 100%; height: 40px; }
+
+  /* Thẻ kịch bản tối ưu chạm trên mobile */
+  .ai-rule-item { padding: 12px; gap: 8px; }
+  .ai-rule-top { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ai-rule-controls {
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px dashed #e6ebf2;
+    gap: 8px;
+  }
+  .ai-rule-controls .ai-switch.sm { margin-right: auto; }
+  .ai-rule-controls .ai-btn.xs { height: 34px; padding: 0 12px; font-size: 0.8rem; }
+  .ai-rule-body { font-size: 0.84rem; overflow-wrap: anywhere; }
+
+  /* Khung chat thử trên mobile */
+  .ai-sandbox-messages {
+    height: min(50dvh, 360px);
+    -webkit-overflow-scrolling: touch;
+    padding: 10px;
+  }
+  .ai-sb-msg { max-width: 90%; font-size: 0.85rem; }
+  .ai-sandbox-form input { height: 42px; }
+  .ai-sandbox-form .ai-btn { height: 42px; padding: 0 16px; font-size: 0.86rem; }
+
   .ai-foot-links { width: 100%; }
   .ai-foot-links .ai-btn { flex: 1; }
-  .ai-form-grid { grid-template-columns: 1fr; }
 }
 </style>
